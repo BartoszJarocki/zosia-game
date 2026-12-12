@@ -522,7 +522,7 @@ class SyllableTrain extends Mission {
   /** The word card on a post past the train's last wagon: a tap brings back the example (showExample). */
   makeCard() {
     const card = new THREE.Group();
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshStandardMaterial({ roughness: 0.6 }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshStandardMaterial({ roughness: 0.6, alphaTest: 0.5 }));
     face.position.set(0, 2.3, 0.06);
     card.add(face, mesh(rbox(1.94, 1.94, 0.1, 0.06), mat('#e2e8f0'), { y: 2.3 }), mesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), mat('#64748b'), { y: 0.7, z: -0.06 }));
     card.position.set(this.cardX, 0, -2.4);
@@ -551,7 +551,7 @@ class SyllableTrain extends Mission {
   makeBlock(w, color, i, n) {
     const { size, front } = this.layout;
     const b = new THREE.Mesh(rbox(SYL_W, SYL_H, 1, 0.14), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(SYL_W * 0.94, SYL_H * 0.9), new THREE.MeshStandardMaterial({ map: syllableFace(w.syllable, { bg: color }), roughness: 0.45 }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(SYL_W * 0.94, SYL_H * 0.9), new THREE.MeshStandardMaterial({ map: syllableFace(w.syllable, { bg: color }), roughness: 0.45, alphaTest: 0.5 }));
     face.position.z = 0.505;
     b.add(face);
     b.castShadow = b.receiveShadow = true;
