@@ -18,17 +18,20 @@ const DSF = Number(process.env.DSF || 2);
 const SUGGEST = process.env.SUGGEST || null;
 mkdirSync(OUT, { recursive: true });
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || '/usr/bin/chromium',
+  args: process.env.CHROME ? ['--enable-unsafe-swiftshader'] : ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+});
 const report = [];
 for (const [w, h] of SIZES) {
   for (const q of QS) {
     const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: DSF, hasTouch: true });
     const page = await context.newPage();
     const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('pageerror', (e) => { errors.push(e.message); console.error(e); });
     await page.goto(`${BASE}/?q=${q}`);
     await page.waitForSelector('.start .play', { timeout: 30000 });
-    await page.waitForTimeout(1200);
+
     if (SUGGEST) await page.evaluate((kind) => { window.__pup.dev.suggestOnce = kind; }, SUGGEST);
     const b = await page.locator('.play').boundingBox();
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
@@ -48,10 +51,18 @@ for (const [w, h] of SIZES) {
         for (const dx of [-r, r]) for (const dz of [-r, r]) for (const y of [0, hh]) { const v = o.position.clone(); v.x += dx; v.z += dz; v.y = y; pts.push(px(v)); }
         if (Math.min(...pts.map((p) => p.x)) < 0 || Math.max(...pts.map((p) => p.x)) > innerWidth || Math.min(...pts.map((p) => p.y)) < 0 || Math.max(...pts.map((p) => p.y)) > innerHeight) cut.push(Object.entries(s.markers).map(([kind, { marker }]) => [kind, Math.hypot(marker.position.x - o.position.x, marker.position.z - o.position.z)]).sort((a, b) => a[1] - b[1])[0][0]);
       }
-      return { suggested: s.suggested || null, marks, cut };
+      const paw = s.focus?.children.find(o => o.isSprite);
+      const cue = paw && px(paw.getWorldPosition(paw.position.clone()));
+      return { suggested: s.suggested || null, cue, marks, cut };
     });
     const outside = where.marks.filter((m) => m.x < 0 || m.y < 0 || m.x > w || m.y > h).map((m) => m.kind);
-    report.push({ file, q, w, h, suggested: where.suggested, starsOutsideTheScreen: outside, placesCut: where.cut, errors });
+    if (SUGGEST && SUGGEST !== where.suggested) errors.push('wrong invitation');
+    if (where.suggested && !where.cue) errors.push('missing paw');
+    if (where.cue && process.env.TAP_PAW) {
+      await page.touchscreen.tap(where.cue.x, where.cue.y);
+      await page.waitForFunction(kind => window.__pup.getStage()?.kind === kind, where.suggested);
+    }
+    report.push({ file, q, w, h, suggested: where.suggested, cue: where.cue, starsOutsideTheScreen: outside, placesCut: where.cut, errors });
     writeFileSync(`${OUT}/${label}-${q}-${w}x${h}.json`, JSON.stringify({ ...where, errors }, null, 1));
     await context.close();
   }
@@ -63,3 +74,4 @@ for (const [w, h] of SIZES) {
 }
 writeFileSync(`${OUT}/${label}-report.json`, JSON.stringify(report, null, 1));
 console.log(report.map((r) => `${r.file} suggested=${r.suggested} outside=[${r.starsOutsideTheScreen}] cut=[${r.placesCut}] errors=${r.errors.length}`).join('\n'));
+if (report.some(r => r.errors.length)) process.exitCode = 1;

@@ -321,7 +321,7 @@ function makeBunting(length) {
 const KITTEN_TREE = new THREE.Vector3(-9.8, 0, 11.2);
 const BALLOON_HILL = new THREE.Vector3(-13.5, 0, 8);
 
-/** Show an event on the island. Returns { nudge() } (a little sound when the hub reminds her). */
+/** A story can point at its own character instead of the destination star. */
 export function addEvent(hub, event) {
   const go = () => hub.go(event.mission);
   if (event.id === 'lost-kitten') return lostKitten(hub, go);
@@ -373,9 +373,8 @@ function lostKitten(hub, go) {
   k.userData.tick = (dt, t) => { k.userData.idle(t); k.rotation.z = Math.sin(t * 2.2) * 0.08; }; // a bit wobbly up there
   hub.scene.add(k);
   hub.tappable(k, go);
-  alertBubble(hub, perch.clone().add(new THREE.Vector3(0, 2.1, 0)), go);
   setTimeout(() => hub.alive && sfx.meow(), 1200);
-  return { nudge: () => sfx.meow() };
+  return { focus: { marker: k, paw: { size: 1.4, at: [0, 1.72] } }, nudge: () => sfx.meow() };
 }
 
 function escapingBalloons(hub, go) {
