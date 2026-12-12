@@ -473,7 +473,7 @@ export class CountingMission extends Mission {
     const max = Math.max(this.L.howMany[1] + 1, n + 1);
     const colors = shuffle(TILE_COLORS);
     const blocks = numberChoices(n, max, 3, true).map((num, i) => {
-      const m = new THREE.MeshStandardMaterial({ map: glyphTexture(String(num), { bg: colors[i], dots: this.L.slots ? num : 0 }), roughness: 0.45 }); // (the helping hand: dots too)
+      const m = new THREE.MeshStandardMaterial({ map: glyphTexture(String(num), { solid: true, bg: colors[i], dots: this.L.slots ? num : 0 }), roughness: 0.45 }); // (the helping hand: dots too)
       const b = new THREE.Mesh(rbox(BLOCK, BLOCK, BLOCK, 0.13), m);
       b.castShadow = true;
       b.position.set(TRAY.x + (i - 1) * 1.6, BLOCK / 2, BLOCK_Z);

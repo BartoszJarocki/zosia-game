@@ -38,7 +38,7 @@ function dotCenters(dots, layout, withText) {
 
 /** A cone's sign with its first `lit` dots glowing yellow (counting them one by one). */
 function litSign(text, { bg, dots, layout, lit }) {
-  const base = glyphTexture(text, { bg, dots, layout });
+  const base = glyphTexture(text, { solid: true, bg, dots, layout });
   if (!lit) return base;
   const cv = document.createElement('canvas');
   cv.width = cv.height = 512;

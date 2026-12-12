@@ -343,7 +343,7 @@ export class BlackHoleMission extends Mission {
       this.count(++tapped);
     }));
     this.blocks = awayChoices({ was, left }).map((num, i) => {
-      const map = glyphTexture(String(num), { bg: TILE_COLORS[i], dots: this.L.slots ? num : 0 });
+      const map = glyphTexture(String(num), { solid: true, bg: TILE_COLORS[i], dots: this.L.slots ? num : 0 });
       const b = mesh(rbox(1.75, 1.75, 0.25, 0.16), new THREE.MeshBasicMaterial({ map }), { x: (i - 1) * 2.6, y: 0.35, z: TILE_Z, rx: -Math.PI / 2, shadow: false });
       b.userData.num = num; b.userData.tapHeight = 0;
       this.scene.add(b);
