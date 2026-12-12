@@ -711,7 +711,7 @@ function makeRoad(curve, width = 2.2) {
 /** Strip animation data so a decorative model can be merged into the static scenery. */
 function plain(root) { root.traverse((o) => { o.userData = {}; }); }
 function glyphBlock(text, bg, size = 1.3) {
-  const m = new THREE.MeshStandardMaterial({ map: glyphTexture(text, { bg }), roughness: 0.45 });
+  const m = new THREE.MeshStandardMaterial({ map: glyphTexture(text, { solid: true, bg }), roughness: 0.45 });
   const b = new THREE.Mesh(rbox(size, size, size, 0.12), m);
   b.castShadow = b.receiveShadow = true;
   return b;

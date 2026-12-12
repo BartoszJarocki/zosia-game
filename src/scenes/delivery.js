@@ -63,7 +63,7 @@ function makeParcel(emoji, bg) {
 function makeMailbox(letter, color) {
   const g = new THREE.Group();
   g.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.3, 10), mat('#6b7280'), { y: 0.65 }));
-  const face = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { bg: color }), roughness: 0.45 });
+  const face = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { solid: true, bg: color }), roughness: 0.45 });
   const body = mat(color, { roughness: 0.4 });
   const box = new THREE.Mesh(rbox(1.5, 1.3, 1.1, 0.16), [body, body, body, body, face, body]);
   box.castShadow = true;
@@ -88,7 +88,7 @@ export class DeliveryMission extends Mission {
     po.position.set(0, 0, -6.5);
     po.scale.setScalar(2.1);
     this.scene.add(po);
-    this.scene.add(mesh(rbox(2.6, 0.8, 0.12, 0.08), new THREE.MeshStandardMaterial({ map: glyphTexture('📮', { bg: '#dc2626' }), roughness: 0.5 }), { y: 4.6, z: -4.3 }));
+    this.scene.add(mesh(rbox(2.6, 0.8, 0.12, 0.08), new THREE.MeshStandardMaterial({ map: glyphTexture('📮', { solid: true, bg: '#dc2626' }), roughness: 0.5 }), { y: 4.6, z: -4.3 }));
     const fence = makeFence(16);
     fence.position.set(0, 0, -4.2);
     this.scene.add(fence);

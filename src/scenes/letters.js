@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { animate, ease, hop, wait } from '../engine.js';
 import { makeKitten, rbox } from '../models.js';
-import { makeBush } from '../world/nature.js';
+import { makeBush, makeMeadowDetail } from '../world/nature.js';
 import { makeFence, makeBench, makeLamp } from '../world/props.js';
 import { glyphTexture, TILE_COLORS } from '../textures.js';
 import { letterWord, showLetter } from '../config.js';
@@ -94,7 +94,11 @@ export class LettersMission extends Mission {
   doneLine() { return T.kittensPlay(); }
 
   build() {
-    this.meadow({ clear: [[0, 0, 8]] });
+    this.meadow({ groundColor: '#70ac7d', clear: [[0, 0, 8]] });
+    this.scene.add(makeMeadowDetail({
+      center: [0, 4.5], radius: 5.2, blades: 85, flowers: 17,
+      reject: (x, z) => Math.abs(x) < 3.2 || z < 3.5 || z > 6,
+    }));
     this.addHeroes(new THREE.Vector3(-5.4, 0, 1.6), 0.55, new THREE.Vector3(5.4, 0, 1.3), -0.55);
     // the park: picket fence, flowering bushes, benches, lamps
     const fence = makeFence(18);
@@ -133,11 +137,11 @@ export class LettersMission extends Mission {
       const kitten = makeKitten(FUR[this.saved.length % FUR.length]);
       kitten.visible = false;
       this.scene.add(kitten);
-      this.shadowUnder(kitten, 0.45, 0.3);
+      this.shadowUnder(kitten, 0.55, 0.42);
       const offKitten = this.onUpdate((dt, t) => kitten.userData.idle(t));
 
       opts.forEach((letter, i) => {
-        const m = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { bg: colors[i] }), roughness: 0.45 });
+        const m = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { solid: true, bg: colors[i] }), roughness: 0.45 });
         const b = new THREE.Mesh(rbox(2, 2, 2, 0.22), m);
         b.castShadow = b.receiveShadow = true;
         b.position.x = (i - (n - 1) / 2) * gap;
@@ -146,7 +150,7 @@ export class LettersMission extends Mission {
         b.userData.letter = letter;
         this.scene.add(b);
         blocks.push(b);
-        this.shadowUnder(b, 1.35, 0.3);
+        this.shadowUnder(b, 1.65, 0.52);
         this.dropIn(b, 1, i * 120).then(() => sfx.pop());
 
         this.tappable(b, async () => {

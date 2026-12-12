@@ -179,7 +179,7 @@ class LetterTrain extends Mission {
       this.train.updateMatrixWorld(true);
       [...this.word].forEach((letter, i) => {
         if (this.fill.includes(i)) return;
-        const b = new THREE.Mesh(rbox(1.25, 1.25, 1.25, 0.14), new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { bg: colors0[i % colors0.length] }), roughness: 0.45 }));
+        const b = new THREE.Mesh(rbox(1.25, 1.25, 1.25, 0.14), new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { solid: true, bg: colors0[i % colors0.length] }), roughness: 0.45 }));
         b.castShadow = true;
         b.position.copy(this.train.localToWorld(this.train.userData.slots[i].clone()));
         this.scene.add(b);
@@ -195,7 +195,7 @@ class LetterTrain extends Mission {
     const colors = shuffle(TILE_COLORS);
     const perRow = Math.ceil(letters.length / rows);
     this.blocks = letters.map((letter, i) => {
-      const m = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { bg: colors[i % colors.length] }), roughness: 0.45 });
+      const m = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { solid: true, bg: colors[i % colors.length] }), roughness: 0.45 });
       const b = new THREE.Mesh(rbox(1.25, 1.25, 1.25, 0.14), m);
       b.castShadow = b.receiveShadow = true;
       const row = Math.floor(i / perRow), col = i % perRow, inRow = Math.min(perRow, letters.length - row * perRow);
@@ -521,7 +521,7 @@ class SyllableTrain extends Mission {
   /** The word card on a post past the train's last wagon: a tap brings back the example (showExample). */
   makeCard() {
     const card = new THREE.Group();
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshStandardMaterial({ roughness: 0.6 }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshStandardMaterial({ roughness: 0.6, alphaTest: 0.5 }));
     face.position.set(0, 2.3, 0.06);
     card.add(face, mesh(rbox(1.94, 1.94, 0.1, 0.06), mat('#e2e8f0'), { y: 2.3 }), mesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), mat('#64748b'), { y: 0.7, z: -0.06 }));
     card.position.set(this.cardX, 0, -2.4);
@@ -550,7 +550,7 @@ class SyllableTrain extends Mission {
   makeBlock(w, color, i, n) {
     const { size, front } = this.layout;
     const b = new THREE.Mesh(rbox(SYL_W, SYL_H, 1, 0.14), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(SYL_W * 0.94, SYL_H * 0.9), new THREE.MeshStandardMaterial({ map: syllableFace(w.syllable, { bg: color }), roughness: 0.45 }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(SYL_W * 0.94, SYL_H * 0.9), new THREE.MeshStandardMaterial({ map: syllableFace(w.syllable, { bg: color }), roughness: 0.45, alphaTest: 0.5 }));
     face.position.z = 0.505;
     b.add(face);
     b.castShadow = b.receiveShadow = true;

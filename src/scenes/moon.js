@@ -112,7 +112,7 @@ export class MoonMission extends Mission {
 
     this.flag = new THREE.Group();
     this.flag.add(mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.5, 12), mat('#86739d'), { y: 1.25, shadow: false }));
-    const flagMap = glyphTexture('🚀', { bg: '#6366f1' });
+    const flagMap = glyphTexture('🚀', { solid: true, bg: '#6366f1' });
     this.maps.push(flagMap);
     this.flag.add(mesh(rbox(1.2, 0.85, 0.08, 0.06), new THREE.MeshBasicMaterial({ map: flagMap }), { x: 0.6, y: 2, shadow: false }));
     this.flag.position.set(6.3, 0, 0.1);
@@ -329,7 +329,7 @@ export class MoonMission extends Mission {
     }));
     const max = Math.max(this.L.howMany[1] + 1, n + 1);
     this.blocks = numberChoices(n, max, 3, true).map((num, i) => {
-      const map = glyphTexture(String(num), { bg: TILE_COLORS[i], dots: this.L.slots ? num : 0 });
+      const map = glyphTexture(String(num), { solid: true, bg: TILE_COLORS[i], dots: this.L.slots ? num : 0 });
       this.maps.push(map);
       const b = mesh(rbox(1.35, 1.35, 1.35, 0.16), new THREE.MeshStandardMaterial({ map, roughness: 0.6 }), { x: (i - 1) * 2.15, y: 0.675, z: 3.7, shadow: false });
       b.userData.num = num;
