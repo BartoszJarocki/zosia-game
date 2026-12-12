@@ -228,6 +228,7 @@ export function makeCloud({ scale = 1, seed = Math.floor(Math.random() * 1000) }
 export function makeHills({ radius = 70, count = 12, color = '#7baa98', height = [6, 14], seed = 3, trees = true } = {}) {
   const r = rng(seed);
   const g = new THREE.Group();
+  const pine = trees && new THREE.ConeGeometry(1, 3.6, 8);
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2 + r() * 0.3;
     const w = 14 + r() * 16, h = height[0] + r() * (height[1] - height[0]);
@@ -237,11 +238,11 @@ export function makeHills({ radius = 70, count = 12, color = '#7baa98', height =
     g.add(hill);
     if (trees) {
       for (let k = 0; k < 5; k++) {
-        const t = makeTree({ type: r() < 0.5 ? 'pine' : 'round', scale: 1.6 + r(), seed: i * 10 + k });
+        const pointed = r() < 0.5, size = 1.6 + r();
         const aa = a + (r() - 0.5) * 0.1, rr = radius - w * 0.25 + (r() - 0.5) * 6;
-        t.position.set(Math.cos(aa) * rr, 0, Math.sin(aa) * rr);
-        t.traverse((o) => { o.castShadow = false; });
-        g.add(t);
+        const x = Math.cos(aa) * rr, z = Math.sin(aa) * rr;
+        if (pointed) g.add(m(pine, std('#367e73'), x, 1.8 * size, z, size, false));
+        else g.add(m(blobGeometry(k, { detail: 1 }), leafMat(LEAVES[k % LEAVES.length]), x, 1.6 * size, z, [size, 1.6 * size, size], false));
       }
     }
   }
