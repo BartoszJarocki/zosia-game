@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Post } from './fx/post.js';
 import { windTime } from './world/nature.js';
-import { optimizeScene } from './fx/optimize.js';
+import { disposeScene, optimizeScene } from './fx/optimize.js';
 import { CONFIG } from './config.js';
 import { startDrag } from './input/drag.js';
 import { strayTarget } from './input/stray.js';
@@ -115,10 +115,6 @@ export function setStage(stage) {
   const merged = optimizeScene(stage.scene); // fewer draw calls = much less CPU work per frame
   if (PERF) PERF.merged = merged;
   post.setScene(stage.scene, stage.post);
-}
-
-function disposeScene(scene) {
-  scene.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
 }
 
 // Keep the important width in view on both landscape and portrait iPads.

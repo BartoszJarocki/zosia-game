@@ -163,3 +163,10 @@ export function flatten(group) {
   // drop now-empty sub-groups
   [...group.children].forEach((c) => { if (!c.isMesh && c.children.length === 0) c.removeFromParent(); });
 }
+
+export function disposeScene(scene) {
+  scene.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+  });
+}
