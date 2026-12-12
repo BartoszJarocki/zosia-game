@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mat, mesh, sphere, cyl, rbox, star } from './models.js';
-import { pupHeadTexture, furTexture, hairTexture } from './textures.js';
+import { pupHeadTexture, furTexture, hairTexture, texture } from './textures.js';
 import { CONFIG } from './config.js';
 import { flatten } from './fx/optimize.js';
 
@@ -122,7 +122,7 @@ function giveLife(who, head, headY) {
 // =====================================================================
 //  CHASE: German Shepherd police pup
 // =====================================================================
-export function makePup() {
+export function makePup({ seated = false } = {}) {
   const C = { tan: '#cf8a45', brown: '#5b3216', light: '#f2cf9c', cream: '#f7e2bf' };
   const pup = new THREE.Group();
   const tan = fur(C.tan, furTexture(C.tan));
@@ -134,14 +134,15 @@ export function makePup() {
   const black = gloss('#140c07');
 
   // ---- body (sitting) ----
-  pup.add(mesh(sphere(0.52, 32), tan, { y: 0.62, s: [1, 1.08, 0.92] }));
-  pup.add(mesh(sphere(0.5, 32), brown, { y: 0.74, z: -0.2, s: [0.96, 0.86, 0.8] })); // back saddle
-  pup.add(mesh(sphere(0.34, 24), cream, { y: 0.62, z: 0.3, s: [1, 1.25, 0.62] })); // chest
+  const detail = seated ? 0.5 : 1;
+  pup.add(mesh(sphere(0.52, 32 * detail), tan, { y: 0.62, s: [1, 1.08, 0.92] }));
+  pup.add(mesh(sphere(0.5, 32 * detail), brown, { y: 0.74, z: -0.2, s: [0.96, 0.86, 0.8] })); // back saddle
+  pup.add(mesh(sphere(0.34, 24 * detail), cream, { y: 0.62, z: 0.3, s: [1, 1.25, 0.62] })); // chest
   // blue police vest
   const vestM = blue.clone();
   vestM.side = THREE.DoubleSide;
-  pup.add(mesh(new THREE.CylinderGeometry(0.53, 0.57, 0.4, 32, 1, true), vestM, { y: 0.56 }));
-  pup.add(mesh(new THREE.TorusGeometry(0.53, 0.03, 8, 32), cloth('#fcd34d'), { y: 0.76, rx: Math.PI / 2 })); // yellow trim
+  pup.add(mesh(new THREE.CylinderGeometry(0.53, 0.57, 0.4, 32 * detail, 1, true), vestM, { y: 0.56 }));
+  pup.add(mesh(new THREE.TorusGeometry(0.53, 0.03, 8, 32 * detail), cloth('#fcd34d'), { y: 0.76, rx: Math.PI / 2 })); // yellow trim
   const vestBadge = shieldBadge(gold, blue, 0.13);
   vestBadge.position.set(0.27, 0.58, 0.52);
   vestBadge.rotation.y = 0.4;
@@ -153,23 +154,24 @@ export function makePup() {
   tag.position.set(0, 0.95, 0.4);
   tag.rotation.x = -0.2;
   pup.add(tag);
-  // pup pack
-  const pack = new THREE.Group();
-  pack.add(mesh(rbox(0.62, 0.46, 0.3, 0.1), blue));
-  pack.add(mesh(rbox(0.5, 0.12, 0.32, 0.05), cloth('#fcd34d'), { y: 0.12 }));
-  for (const x of [-0.18, 0.18]) pack.add(mesh(cyl(0.07, 0.07, 0.34, 16), navy, { x, y: -0.08, z: -0.1, rx: Math.PI / 2 }));
-  pack.position.set(0, 0.98, -0.5);
-  pack.rotation.x = 0.2;
-  pup.add(pack);
+  if (!seated) {
+    const pack = new THREE.Group();
+    pack.add(mesh(rbox(0.62, 0.46, 0.3, 0.1), blue));
+    pack.add(mesh(rbox(0.5, 0.12, 0.32, 0.05), cloth('#fcd34d'), { y: 0.12 }));
+    for (const x of [-0.18, 0.18]) pack.add(mesh(cyl(0.07, 0.07, 0.34, 16), navy, { x, y: -0.08, z: -0.1, rx: Math.PI / 2 }));
+    pack.position.set(0, 0.98, -0.5);
+    pack.rotation.x = 0.2;
+    pup.add(pack);
+  }
   // front legs + paws
   for (const x of [-0.22, 0.22]) {
-    pup.add(mesh(cyl(0.11, 0.13, 0.5, 16), tan, { x, y: 0.26, z: 0.34 }));
-    pup.add(mesh(sphere(0.15, 16), cream, { x, y: 0.06, z: 0.42, s: [1, 0.6, 1.25] }));
+    pup.add(mesh(cyl(0.11, 0.13, 0.5, 16 * detail), tan, { x, y: 0.26, z: 0.34 }));
+    pup.add(mesh(sphere(0.15, 16 * detail), cream, { x, y: 0.06, z: 0.42, s: [1, 0.6, 1.25] }));
   }
   // haunches + back feet
   for (const x of [-0.42, 0.42]) {
-    pup.add(mesh(sphere(0.27, 20), tan, { x, y: 0.26, z: -0.02, s: [0.75, 0.85, 1.25] }));
-    pup.add(mesh(sphere(0.15, 16), cream, { x: x * 1.05, y: 0.06, z: 0.2, s: [0.9, 0.55, 1.4] }));
+    pup.add(mesh(sphere(0.27, 20 * detail), tan, { x, y: 0.26, z: -0.02, s: [0.75, 0.85, 1.25] }));
+    pup.add(mesh(sphere(0.15, 16 * detail), cream, { x: x * 1.05, y: 0.06, z: 0.2, s: [0.9, 0.55, 1.4] }));
   }
   // bushy tail
   const tailG = new THREE.Group();
@@ -183,7 +185,7 @@ export function makePup() {
   head.position.set(0, 1.5, 0.04);
   pup.add(head);
   const HS = [1.06, 0.95, 0.95], HR = 0.55;
-  head.add(mesh(sphere(HR, 48), fur('#ffffff', pupHeadTexture(C)), { s: HS }));
+  head.add(mesh(sphere(HR, 48 * detail), fur('#ffffff', pupHeadTexture(C)), { s: HS }));
   // cheeks + muzzle
   for (const side of [-1, 1]) head.add(mesh(sphere(0.2, 20), tan, { x: side * 0.24, y: -0.2, z: 0.3, s: [1, 0.8, 0.8] }));
   head.add(mesh(sphere(0.27, 28), cream, { y: -0.2, z: 0.38, s: [1.1, 0.78, 1] }));
@@ -214,8 +216,9 @@ export function makePup() {
   earShape.quadraticCurveTo(-0.24, 0.42, 0.02, 0.66);
   earShape.quadraticCurveTo(0.22, 0.4, 0.24, 0);
   earShape.quadraticCurveTo(0, -0.05, -0.24, 0);
-  const earGeo = new THREE.ExtrudeGeometry(earShape, { depth: 0.06, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 3, curveSegments: 16 });
-  const innerGeo = new THREE.ExtrudeGeometry(earShape, { depth: 0.02, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 16 });
+  const curveSegments = 16 * detail;
+  const earGeo = new THREE.ExtrudeGeometry(earShape, { depth: 0.06, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 3, curveSegments });
+  const innerGeo = new THREE.ExtrudeGeometry(earShape, { depth: 0.02, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2, curveSegments });
   const ears = [];
   for (const side of [-1, 1]) {
     const ear = new THREE.Group();
@@ -231,10 +234,10 @@ export function makePup() {
   const cap = new THREE.Group();
   cap.position.set(0, 0.47, 0.02);
   cap.rotation.x = -0.18;
-  cap.add(mesh(cyl(0.4, 0.31, 0.2, 36), blue, { y: 0.08 }));
-  cap.add(mesh(sphere(0.43, 36), blue, { y: 0.19, s: [1, 0.3, 1] }));
-  cap.add(mesh(cyl(0.315, 0.315, 0.09, 36), navy, { y: -0.02 }));
-  const visor = mesh(sphere(0.34, 32), mat('#0b1a45', { roughness: 0.25 }), { y: -0.07, z: 0.16, s: [1, 0.12, 0.85], rx: 0.28 });
+  cap.add(mesh(cyl(0.4, 0.31, 0.2, 36 * detail), blue, { y: 0.08 }));
+  cap.add(mesh(sphere(0.43, 36 * detail), blue, { y: 0.19, s: [1, 0.3, 1] }));
+  cap.add(mesh(cyl(0.315, 0.315, 0.09, 36 * detail), navy, { y: -0.02 }));
+  const visor = mesh(sphere(0.34, 32 * detail), mat('#0b1a45', { roughness: 0.25 }), { y: -0.07, z: 0.16, s: [1, 0.12, 0.85], rx: 0.28 });
   cap.add(visor);
   const capBadge = shieldBadge(gold, blue, 0.14);
   capBadge.position.set(0, 0.1, 0.35);
@@ -247,7 +250,7 @@ export function makePup() {
   const tongue = head.children.find((c) => c.material?.color?.getHexString?.() === 'f06b86');
   pup.userData.parts = { head, tail: tailG, ears };
   pup.userData.mergeOK = true; // only groups + the (unique) tongue are animated
-  noTinyShadows(pup);
+  noTinyShadows(pup, seated);
   pup.userData.idle = (t) => {
     const happy = isHappy(pup);
     tailG.rotation.z = Math.sin(t * (happy ? 18 : 9)) * (happy ? 0.7 : 0.45);
@@ -289,12 +292,11 @@ function shieldBadge(gold, blue, size = 0.14) {
 // =====================================================================
 //  ZOSIA
 // =====================================================================
-export function makeGirl(look = CONFIG.avatar) {
+export function makeGirl(look = CONFIG.avatar, { seated = false } = {}) {
   const g = new THREE.Group();
   const skin = skinM(look.skin);
   const hairMap = hairTexture(look.hair);
   const hair = pmat('hair' + look.hair, () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: hairMap, roughness: 0.5, sheen: 1, sheenColor: new THREE.Color('#fff4c8'), sheenRoughness: 0.35 }));
-  const hairStrand = pmat('strand' + look.hair, () => new THREE.MeshPhysicalMaterial({ color: look.hair, roughness: 0.45, sheen: 1, sheenColor: new THREE.Color('#fff4c8') }));
   const shirt = cloth(look.shirt);
   const pants = cloth(look.pants);
   const cuff = cloth(new THREE.Color(look.shirt).lerp(new THREE.Color('#fff6eb'), 0.35).getStyle());
@@ -305,6 +307,9 @@ export function makeGirl(look = CONFIG.avatar) {
     const leg = new THREE.Group();
     leg.position.set(x, 0.66, 0);
     leg.add(mesh(cyl(0.105, 0.085, 0.6, 16), pants, { y: -0.3 }));
+    g.add(leg);
+    legs.push(leg);
+    if (seated) continue;
     const shoe = new THREE.Group();
     shoe.add(mesh(sphere(0.12, 16), gloss(look.shoes), { z: 0.04, s: [0.95, 0.62, 1.45] }));
     shoe.add(mesh(cyl(0.12, 0.12, 0.04, 16), mat('#f472b6'), { y: -0.06, z: 0.04, s: [0.95, 1, 1.45] }));
@@ -312,8 +317,6 @@ export function makeGirl(look = CONFIG.avatar) {
     shoe.rotation.y = Math.sign(x) * 0.14;
     shoe.position.y = -0.6;
     leg.add(shoe);
-    g.add(leg);
-    legs.push(leg);
   }
 
   // ---- pink T-shirt (boxy, slightly flared) ----
@@ -322,27 +325,16 @@ export function makeGirl(look = CONFIG.avatar) {
   g.add(body);
   const profile = [[0, 0], [0.34, 0], [0.36, 0.04], [0.34, 0.2], [0.31, 0.42], [0.3, 0.56], [0.24, 0.66], [0.12, 0.7], [0, 0.7]]
     .map(([r, y]) => new THREE.Vector2(r, y));
-  body.add(mesh(new THREE.LatheGeometry(profile, 40), shirt));
+  const detail = seated ? 0.5 : 1;
+  const torso = new THREE.LatheGeometry(profile, 40 * detail, seated ? -Math.PI : 0);
+  if (seated) {
+    const { uv, position } = torso.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i) / 0.7);
+  }
+  body.add(mesh(torso, seated ? printedShirt(look.shirt) : shirt));
   body.add(mesh(new THREE.TorusGeometry(0.115, 0.022, 8, 24), shirt, { y: 0.69, rx: Math.PI / 2 })); // neckline rib
   body.add(mesh(cyl(0.07, 0.08, 0.14, 16), skin, { y: 0.74 })); // neck
-  // embroidered flowers with red leaves
-  const spots = [[20, 0.5], [-35, 0.42], [5, 0.25], [-15, 0.12], [40, 0.18], [-50, 0.22], [60, 0.4], [-5, 0.52]];
-  const flowers = new THREE.Group();
-  body.add(flowers);
-  for (const [lon, y] of spots) {
-    const f = flower(0.044);
-    const r = 0.34 - (y - 0.2) * 0.12;
-    const a = lon * D2R;
-    f.position.set(Math.sin(a) * (r + 0.005), y, Math.cos(a) * (r + 0.005));
-    f.rotation.y = a;
-    flowers.add(f);
-  }
-  const stitch = new THREE.CapsuleGeometry(0.007, 0.028, 2, 4).rotateZ(Math.PI / 2);
-  for (let i = 0; i < 36; i++) {
-    const a = i * Math.PI / 18;
-    flowers.add(mesh(stitch, mat('#ffffff'), { x: 0.36 * Math.sin(a), y: 0.045, z: 0.36 * Math.cos(a), ry: a, shadow: false }));
-  }
-  flatten(flowers);
+  if (!seated) embroider(body);
   // arms with rolled-up sleeves
   const arms = [];
   for (const side of [-1, 1]) {
@@ -363,7 +355,7 @@ export function makeGirl(look = CONFIG.avatar) {
   head.position.y = 1.78;
   g.add(head);
   const HR = 0.45, HS = [1, 1.04, 0.96];
-  head.add(mesh(sphere(HR, 48), skin, { s: HS }));
+  head.add(mesh(sphere(HR, 48 * detail), skin, { s: HS }));
   // ears
   for (const side of [-1, 1]) head.add(onSurface(mesh(sphere(0.075, 12), skin, { s: [0.8, 1.1, 0.5] }), HR, HS, -6, side * 86, -0.01));
   // eyes (big brown, with lashes)
@@ -401,17 +393,22 @@ export function makeGirl(look = CONFIG.avatar) {
   head.add(mouth);
 
   // ---- hair: pulled back, middle part, flyaways, two clips ----
-  head.add(mesh(sphere(0.465, 48), hair, { y: 0.1, z: -0.1 }));
+  head.add(mesh(sphere(0.465, 48 * detail), hair, { y: 0.1, z: -0.1 }));
   for (const side of [-1, 1]) {
-    head.add(mesh(sphere(0.3, 32), hair, { x: side * 0.19, y: 0.3, z: 0.12, s: [0.95, 0.5, 0.75], rz: side * -0.45 }));
-    // wisps by the temples and ears
-    head.add(tube([[side * 0.3, 0.26, 0.24], [side * 0.39, 0.1, 0.2], [side * 0.42, -0.08, 0.14], [side * 0.4, -0.22, 0.12]], 0.013, hairStrand));
-    head.add(tube([[side * 0.34, 0.2, 0.18], [side * 0.43, 0.0, 0.08], [side * 0.44, -0.16, 0.02], [side * 0.41, -0.3, 0.05]], 0.011, hairStrand));
-    head.add(tube([[side * 0.25, 0.34, 0.26], [side * 0.33, 0.2, 0.3], [side * 0.36, 0.06, 0.28]], 0.009, hairStrand));
+    head.add(mesh(sphere(0.3, 32 * detail), hair, { x: side * 0.19, y: 0.3, z: 0.12, s: [0.95, 0.5, 0.75], rz: side * -0.45 }));
   }
-  // flyaways on top
-  head.add(tube([[0.02, 0.54, 0.02], [0.08, 0.575, -0.06], [0.15, 0.55, -0.14]], 0.006, hairStrand));
-  head.add(tube([[-0.12, 0.53, 0.04], [-0.18, 0.56, -0.04], [-0.23, 0.53, -0.12]], 0.005, hairStrand));
+  if (!seated) {
+    const hairStrand = pmat('strand' + look.hair, () => new THREE.MeshPhysicalMaterial({ color: look.hair, roughness: 0.45, sheen: 1, sheenColor: new THREE.Color('#fff4c8') }));
+    for (const side of [-1, 1]) {
+      // wisps by the temples and ears
+      head.add(tube([[side * 0.3, 0.26, 0.24], [side * 0.39, 0.1, 0.2], [side * 0.42, -0.08, 0.14], [side * 0.4, -0.22, 0.12]], 0.013, hairStrand));
+      head.add(tube([[side * 0.34, 0.2, 0.18], [side * 0.43, 0.0, 0.08], [side * 0.44, -0.16, 0.02], [side * 0.41, -0.3, 0.05]], 0.011, hairStrand));
+      head.add(tube([[side * 0.25, 0.34, 0.26], [side * 0.33, 0.2, 0.3], [side * 0.36, 0.06, 0.28]], 0.009, hairStrand));
+    }
+    // flyaways on top
+    head.add(tube([[0.02, 0.54, 0.02], [0.08, 0.575, -0.06], [0.15, 0.55, -0.14]], 0.006, hairStrand));
+    head.add(tube([[-0.12, 0.53, 0.04], [-0.18, 0.56, -0.04], [-0.23, 0.53, -0.12]], 0.005, hairStrand));
+  }
   // little ponytail
   const tail = new THREE.Group();
   tail.position.set(0, -0.02, -0.5);
@@ -442,7 +439,7 @@ export function makeGirl(look = CONFIG.avatar) {
   };
   g.userData.parts = { head, arms, legs, body };
   g.userData.mergeOK = true;
-  noTinyShadows(g);
+  noTinyShadows(g, seated);
   g.userData.idle = (t) => {
     legs.forEach((l) => (l.rotation.x = 0));
     head.rotation.z = Math.sin(t * 1.6) * 0.05;
@@ -476,15 +473,66 @@ export function makeGirl(look = CONFIG.avatar) {
 }
 
 /** Eyes, lashes, badges… are too small to cast a visible shadow: skip them in the shadow pass. */
-function noTinyShadows(root) {
+function noTinyShadows(root, seated) {
+  const minRadius = seated ? 0.4 : 0.12;
   const s = new THREE.Vector3();
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (!o.isMesh) return;
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     o.getWorldScale(s);
-    if (o.geometry.boundingSphere.radius * Math.max(s.x, s.y, s.z) < 0.12) o.castShadow = false;
+    if (o.geometry.boundingSphere.radius * Math.max(s.x, s.y, s.z) < minRadius) o.castShadow = false;
   });
+}
+
+const shirtFlowers = [[20, 0.5], [-35, 0.42], [5, 0.25], [-15, 0.12], [40, 0.18], [-50, 0.22], [60, 0.4], [-5, 0.52]];
+
+function printedShirt(color) {
+  return pmat('print' + color, () => {
+    const shirt = cloth(color).clone();
+    shirt.color.set('#ffffff');
+    shirt.map = texture(256, (c, size) => {
+      c.fillStyle = color;
+      c.fillRect(0, 0, size, size);
+      c.scale(size / (2 * Math.PI * 0.33), size / 0.7);
+      const dot = (x, y, r, fill) => {
+        c.fillStyle = fill;
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+      };
+      for (const [lon, y] of shirtFlowers) {
+        const x = (Math.PI + lon * D2R) * 0.33;
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * 2 / 5;
+          dot(x + Math.cos(a) * 0.029, 0.7 - y - Math.sin(a) * 0.029, 0.022, '#ffffff');
+        }
+        dot(x, 0.7 - y, 0.014, '#f59e0b');
+        for (const side of [-1, 1]) dot(x + side * 0.04, 0.7 - y + 0.046, 0.017, '#c0392b');
+      }
+    });
+    shirt.map.anisotropy = 4;
+    return shirt;
+  });
+}
+
+function embroider(body) {
+  const flowers = new THREE.Group();
+  body.add(flowers);
+  for (const [lon, y] of shirtFlowers) {
+    const f = flower(0.044);
+    const r = 0.34 - (y - 0.2) * 0.12;
+    const a = lon * D2R;
+    f.position.set(Math.sin(a) * (r + 0.005), y, Math.cos(a) * (r + 0.005));
+    f.rotation.y = a;
+    flowers.add(f);
+  }
+  const stitch = new THREE.CapsuleGeometry(0.007, 0.028, 2, 4).rotateZ(Math.PI / 2);
+  for (let i = 0; i < 36; i++) {
+    const a = i * Math.PI / 18;
+    flowers.add(mesh(stitch, mat('#ffffff'), { x: 0.36 * Math.sin(a), y: 0.045, z: 0.36 * Math.cos(a), ry: a, shadow: false }));
+  }
+  flatten(flowers);
 }
 
 function flower(r) {

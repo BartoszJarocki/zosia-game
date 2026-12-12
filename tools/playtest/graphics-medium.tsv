@@ -1,0 +1,15 @@
+scene	measure per frame	original median	updated median	original samples	updated samples
+Island	total draw calls	562	511	562 562 562 562 562	511 511 511 501 511
+Island	total triangles	529946	400774	529946 529946 529946 529946 529946	400774 400774 400774 395006 400774
+Island	rider draw calls	131	95	131 131 131 131 131	95 95 95 85 95
+Island	rider triangles	105910	41094	105910 105910 105910 105910 105910	41094 41094 41094 35326 41094
+Island	star shadow draws	12	0	12 12 12 12 12	0 0 0 0 0
+Island	effects draw calls	17	15	17 17 17 17 17	15 15 15 15 15
+Kitty Park question	total draw calls	219	216	225 216 224 219 217	220 215 214 218 216
+Kitty Park question	total triangles	281179	203111	288167 280607 283291 281179 279943	203419 202291 202695 204235 203111
+Kitty Park reward	reward star draw calls	26	1	26 26 26 26 26	1 1 1 1 1
+Kitty Park reward	reward star triangles	208	208	208 208 208 208 208	208 208 208 208 208
+Sea map while waiting	total draw calls	93	80	93 93 93 93 93	80 80 80 80 80
+Sea map while waiting	effects draw calls	15	2	15 15 15 15 15	2 2 2 2 2
+Space map while waiting	total draw calls	80	67	80 80 80 79 80	67 66 67 67 67
+Space map while waiting	effects draw calls	15	2	15 15 15 15 15	2 2 2 2 2

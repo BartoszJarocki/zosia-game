@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Stage, animate, ease, addSkyAndLights, hop, wait, camera } from '../engine.js';
-import { makeTruck, seatRiders, makeKitten, makeBone, makeCone, makeBalloon, makeStone, makeTrain, star, mat, mesh, rbox } from '../models.js';
+import { makeTruck, seatRiders, makeKitten, makeBone, makeCone, makeBalloon, makeStone, makeTrain, starShape, mat, mesh, rbox } from '../models.js';
 import { makePup, makeGirl } from '../characters.js';
 import { makeTree, makeBush, makeRock, makeCloud, makeHills, makeMeadowDetail, makeButterfly, makeBird, contactShadow } from '../world/nature.js';
 import { makeLookout, makeHouse, makePupHouse, makeLighthouse, makeBoat, makeWindmill, makeFence } from '../world/props.js';
@@ -37,8 +37,6 @@ import { PLACES, placesIn } from '../places.js';
 const START = new THREE.Vector3(0, 0, 0);
 const HOME_VIEW = { pos: new THREE.Vector3(0, 27, 31), look: new THREE.Vector3(0, 2.2, 1.2) };
 const portrait = () => innerHeight > innerWidth;
-// The stars glow from within, but not as much as the bloom pass needs to smear them (it starts at about 2.0 here, measured at ?q=high).
-const STAR_GLOW = 1;
 const PAW_BASE = 1.5; // the paw is this much bigger than its star
 
 // Letter games on the left, number games on the right.
@@ -76,7 +74,7 @@ export class Hub extends Stage {
     this.invite = []; // what the hub is offering ("Może do Kociego Parku? Dotknij gwiazdki!"), until she picks a place
     // portrait: a little wider than landscape, so the places at the sides (Kitty Park, the balloons, the river, the Treat House) are not cut
     this.view = { pos: HOME_VIEW.pos.clone(), look: HOME_VIEW.look.clone(), get minWidth() { return portrait() ? 42 : 40; } };
-    this.post = { tilt: 0.6, focus: 0.5, band: 0.42 }; // the rocket, the harbour and the lighthouse reach the top edge: only the very edges soften
+    this.post = { tilt: 0 };
     this.stray = STRAY.island; // a tap on the sea or the grass starts no drive
     this.drift = 0.25;
   }
@@ -164,6 +162,7 @@ export class Hub extends Stage {
 
     // places
     const builders = { rocket: makeLaunchPad, harbour: makeHarbour, letters: makeLetterPark, balloons: makeBalloonHill, name: makeNameTrain, cones: makeConeRoad, stones: makeRiver, counting: makeTreatHouse, delivery: makePostOffice, picnic: makePicnic, garage: makeGarageLandmark };
+    this.starMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.placeGroups = {};
     for (const kind of placesIn('island')) this.addPlace(kind, (this.placeGroups[kind] = builders[kind]?.())); // (the Lookout is already standing)
     this.addKeepsakes();
@@ -234,8 +233,8 @@ export class Hub extends Stage {
     const sh = contactShadow(2.6, 0.4);
     s.add(sh);
     this.onUpdate(() => sh.position.set(truck.position.x, 0.12, truck.position.z));
-    const girl = (this.girl = makeGirl());
-    const pup = (this.pup = makePup());
+    const girl = (this.girl = makeGirl(CONFIG.avatar, { seated: true }));
+    const pup = (this.pup = makePup({ seated: true }));
     seatRiders(truck, girl, pup);
     this.cheerUntil = 0;
     this.speed = 0;
@@ -346,6 +345,7 @@ export class Hub extends Stage {
   }
 
   exit() {
+    this.starMat.dispose();
     this.dropToys?.();
     clearInterval(this.idleTimer);
     this.night?.restore(); // (the windows' glass is shared with every scene)
@@ -363,8 +363,8 @@ export class Hub extends Stage {
     const marker = new THREE.Group();
     marker.position.set(mx, my, mz);
     const size = p.starSize || 0.95;
-    const big = star('#fde047', size, 0.28);
-    big.material = (this.starMat ||= new THREE.MeshStandardMaterial({ color: '#ffe14a', emissive: '#ffcc00', emissiveIntensity: STAR_GLOW, roughness: 0.5 }));
+    const big = new THREE.Mesh(markerStar, this.starMat);
+    big.scale.set(size, size, 1);
     big.userData.dynamic = true;
     marker.add(big);
     const pawSize = PAW_BASE + size;
@@ -376,7 +376,7 @@ export class Hub extends Stage {
         marker.position.y = my + Math.sin(t * 3 + p.pos.x) * 0.3;
       }
       marker.scale.setScalar(portrait() ? 1.35 : 1);
-      marker.lookAt(this.cameraPosition.x, marker.position.y, this.cameraPosition.z);
+      marker.lookAt(this.cameraPosition);
     });
     // invisible tap zone, so the landmark itself stays plain scenery (and can be merged into a few meshes)
     const [hr, hh] = p.hit || [3.0, 3.2]; // about the place itself (its star is tappable too)
@@ -512,7 +512,7 @@ export class Hub extends Stage {
       s.environmentIntensity = from.env * (1 - 0.5 * k);
       glass.emissive.lerpColors(from.glow, to.glow, k);
       glass.emissiveIntensity = from.glowI + (1.4 - from.glowI) * k;
-      this.starMat.emissiveIntensity = STAR_GLOW * (1 - 0.7 * k);
+      this.starMat.color.setScalar(1 - 0.7 * k);
     };
     // the sea and the grass fill the picture, not the sky, so an evening tint over the canvas is what says "night" (style.css)
     const picture = document.getElementById('game');
@@ -684,17 +684,50 @@ function zTexture() {
   return zTex;
 }
 
-// ---------- road ribbon ----------
+const markerStar = makeMarkerStar();
+
+function makeMarkerStar() {
+  const g = new THREE.ExtrudeGeometry(starShape(), {
+    depth: 0.28, bevelThickness: 0.04, bevelSegments: 1, bevelSize: 0.09, bevelOffset: -0.07,
+  });
+  g.center();
+  const { position } = g.attributes;
+  const face = new THREE.Color('#ffbb18'), tip = new THREE.Color('#fff59b'), rim = new THREE.Color('#ac510e');
+  const colors = new Float32Array(position.count * 3);
+  const color = new THREE.Color();
+  for (let i = 0; i < position.count; i++) {
+    if (i < g.groups[0].count) color.lerpColors(face, tip, (position.getY(i) + 1) / 2);
+    else color.copy(rim);
+    color.toArray(colors, i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.userData.shared = true;
+  return g;
+}
+
 function makeRoad(curve, width = 2.2) {
-  const pts = curve.getSpacedPoints(60);
+  const extensionPastParking = 1.8;
+  const segments = curve.points.length === 2 ? 1 : 32;
+  const pts = curve.getSpacedPoints(segments);
+  const tan = curve.getTangentAt(1);
+  const end = pts[segments].addScaledVector(tan, extensionPastParking);
   const pos = [], idx = [];
-  const tan = new THREE.Vector3();
   pts.forEach((p, i) => {
-    curve.getTangentAt(i / (pts.length - 1), tan);
+    curve.getTangentAt(i / segments, tan);
     const nx = tan.z, nz = -tan.x;
     pos.push(p.x + nx * width / 2, 0.08, p.z + nz * width / 2, p.x - nx * width / 2, 0.08, p.z - nz * width / 2);
     if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   });
+  const last = segments * 2;
+  let prev = last;
+  for (let i = 1; i < 12; i++) {
+    const angle = Math.PI * i / 12;
+    const side = Math.cos(angle) * width / 2, forward = Math.sin(angle) * width / 2;
+    const next = pos.length / 3;
+    pos.push(end.x + tan.z * side + tan.x * forward, 0.08, end.z - tan.x * side + tan.z * forward);
+    idx.push(last + 1, next, prev);
+    prev = next;
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);

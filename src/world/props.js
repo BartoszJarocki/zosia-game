@@ -144,13 +144,15 @@ export function makeFence(length = 6, color = '#ffffff') {
   const f = new THREE.Group();
   const w = std(color, { roughness: 0.6 });
   const n = Math.round(length / 0.45);
-  const post = rbox(0.18, 0.9, 0.08, 0.04);
+  const post = new RoundedBoxGeometry(0.18, 0.9, 0.08, 1, 0.04);
+  const cap = new THREE.ConeGeometry(0.13, 0.16, 4);
+  const rail = new RoundedBoxGeometry(length + 0.1, 0.1, 0.06, 1, 0.03);
   for (let i = 0; i <= n; i++) {
     const p = m(post, w, { x: -length / 2 + (i * length) / n, y: 0.45 });
     f.add(p);
-    f.add(m(new THREE.ConeGeometry(0.13, 0.16, 4), w, { x: p.position.x, y: 0.97, ry: Math.PI / 4, s: [1, 1, 0.45] }));
+    f.add(m(cap, w, { x: p.position.x, y: 0.97, ry: Math.PI / 4, s: [1, 1, 0.45] }));
   }
-  for (const y of [0.3, 0.68]) f.add(m(rbox(length + 0.1, 0.1, 0.06, 0.03), w, { y, z: -0.06 }));
+  for (const y of [0.3, 0.68]) f.add(m(rail, w, { y, z: -0.06 }));
   return f;
 }
 

@@ -360,7 +360,9 @@ export class Mission extends Stage {
       c.userData.mergeOK = true;
       this.scene.add(c);
     }
-    for (let i = 0; i < 3; i++) this.scene.add(makeButterfly({ center: [(i - 1) * 6, -1 - i], radius: 3 + i, height: 1 + i * 0.4, color: ['#f472b6', '#fbbf24', '#60a5fa'][i] }));
+    for (const side of [-1, 1]) {
+      this.scene.add(makeButterfly({ center: [side * 8.6, -4.5], radius: 1.6, height: 2.5, color: side < 0 ? '#f472b6' : '#60a5fa' }));
+    }
     for (let i = 0; i < 3; i++) this.scene.add(makeBird({ radius: 30 + i * 6, height: 18 + i * 2, seed: i * 2.1 }));
   }
 

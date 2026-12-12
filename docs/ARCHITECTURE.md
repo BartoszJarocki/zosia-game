@@ -28,7 +28,7 @@ Tests: `npm test` (Node's built-in runner, `tests/`).
 - `engine.setStage(stage)`: marks the old stage `alive = false`, calls `exit()`, disposes its geometry,
   clears all tweens, then `enter()` → `collect()` (finds `userData.tick` objects) → `optimizeScene()` → post-processing setup.
 - `main.js` wraps every switch in `pawWipe()` (`game.hub()`, `game.startMission(kind)`); the wipe ignores requests while running.
-- **Stage** (engine.js): `scene`, `view {pos, look, minWidth}` (camera framing, read every frame), `post` (tilt-shift settings),
+- **Stage** (engine.js): `scene`, `view {pos, look, minWidth}` (camera framing, read every frame), `post` (tilt-shift settings and an optional `bloom()` predicate evaluated each frame),
   `tappable(obj, fn)` / `untap`, `onUpdate(fn)` (returns an unsubscribe), `update(dt, t)`.
 - Async flows check `this.alive` after every `await`; tweens of a dead stage never resolve, which ends those flows.
 
@@ -66,7 +66,7 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 |---|---|---|
 | `pup-patrol-progress` | `{ v: 3, missions: { [kind]: { level, good, lastAcc } }, items: { [prefix+item]: { n, ok } }, skills, sessions }` (see `progress/migrations.js`) | `progress.js` |
 | `pup-patrol-badges` | `{ [kind]: count }` | `ui.js` (`badges`) |
-| `pup-patrol-quality-v2` | `'low' / 'medium' / 'high' / 'medium-locked'` | `fx/post.js` (the v1 key is dropped once, because the old watcher could lock it wrongly) |
+| `pup-patrol-quality-v2` | `'low' / 'medium' / 'high' / 'medium-locked' / 'low-locked'` | `fx/post.js` and `fx/quality.js`. Both locked values cap automatic recovery at medium after a drop from high. |
 
 - Migration exists once: a missing/old `progress` is rebuilt from badge counts (`level = 1 + badges / 2`), so stars are never lost.
 - Writes are synchronous on every change, wrapped in try/catch (private mode etc.).

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { animate, ease, hop, wait } from '../engine.js';
+import { sparkle } from '../fx/particles.js';
 import { makeKitten, rbox } from '../models.js';
 import { makeBush, makeMeadowDetail } from '../world/nature.js';
 import { makeFence, makeBench, makeLamp } from '../world/props.js';
@@ -166,17 +167,21 @@ export class LettersMission extends Mission {
             // block flies up, kitty appears
             kitten.position.set(b.position.x, 0, b.position.z - 0.2);
             kitten.rotation.y = 0;
-            const y0 = b.position.y;
+            const y0 = b.position.y, turn0 = b.rotation.y;
             animate(700, (t) => {
               b.position.y = y0 + t * 5;
-              b.rotation.y += 0.25;
+              b.rotation.y = turn0 + t * 2 * Math.PI;
               b.scale.setScalar(Math.max(0.001, 1 - t));
-            }, ease.in);
+            }, ease.out);
             kitten.visible = true;
             kitten.scale.setScalar(0.001);
             animate(600, (t) => kitten.scale.setScalar(0.001 + t * 1.3), ease.back);
-            setTimeout(() => this.meow(), 250);
-            this.success(new THREE.Vector3(b.position.x, 1.6, b.position.z), { big: true });
+            this.success(null, { big: true });
+            setTimeout(() => {
+              if (!this.alive || this.leaving) return;
+              this.meow();
+              sparkle(this, new THREE.Vector3(b.position.x, 1.85, b.position.z), { count: 26 });
+            }, 250);
             this.lookAt(kitten);
             blocks.filter((x) => x !== b && x.parent).forEach((x) => this.shrinkAway(x, 500));
             // the first time "Znalazłaś kotka! Es jak ser!" (that is the praise); then shorter, "Brawo! Es jak ser!",

@@ -1,5 +1,5 @@
 // Post-processing: bloom (glowy stars, sirens, sparkles), tilt-shift (toy-diorama look),
-// soft ambient occlusion on strong devices, and a final colour grade + vignette.
+// and a final colour grade + vignette.
 // Quality adapts to the device: it watches the frame rate and steps down if needed (fx/quality.js).
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -7,7 +7,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { createWatch, judgeFrame } from './quality.js';
+import { QUALITY, createWatch, judgeFrame } from './quality.js';
 
 const TiltShader = {
   uniforms: { tDiffuse: { value: null }, delta: { value: new THREE.Vector2() }, focus: { value: 0.5 }, band: { value: 0.18 }, amount: { value: 0 } },
@@ -46,7 +46,6 @@ const GradeShader = {
     }`,
 };
 
-const TIERS = ['low', 'medium', 'high'];
 // (-v2: the first watcher took the calm 30 fps for a slow device, so what it stored, its lock included, is dropped)
 const QKEY = 'pup-patrol-quality-v2';
 
@@ -55,23 +54,28 @@ export class Post {
     this.renderer = renderer;
     this.camera = camera;
     this.scene = null;
-    this.opts = { tilt: 0, focus: 0.5, band: 0.18, ao: true };
     this.auto = preferred === 'auto';
-    let stored = null;
-    try { stored = localStorage.getItem(QKEY); } catch {}
-    this.tier = this.auto ? (stored || 'medium') : preferred;
-    this.locked = !this.auto || stored === 'medium-locked';
-    if (this.tier === 'medium-locked') this.tier = 'medium';
+    let quality = preferred;
+    if (this.auto) {
+      try { quality = localStorage.getItem(QKEY); } catch {}
+    }
+    this.quality = Object.hasOwn(QUALITY, quality) ? quality : 'medium';
     this.watcher = createWatch();
     this.build();
   }
+
+  get tier() { return QUALITY[this.quality].tier; }
 
   build() {
     const r = this.renderer;
     const dpr = window.devicePixelRatio || 1;
     r.setPixelRatio({ low: 1, medium: Math.min(dpr, 1.5), high: Math.min(dpr, 2) }[this.tier]);
-    this.composer?.dispose?.();
-    this.composer = null;
+    if (this.composer) {
+      for (const pass of this.composer.passes) pass.dispose();
+      this.bloom.materialHighPassFilter.dispose(); // Three r186 omits it from UnrealBloomPass.dispose().
+      this.composer.dispose();
+      this.composer = this.renderPass = this.bloom = this.tiltH = this.tiltV = null;
+    }
     const w = window.innerWidth, h = window.innerHeight;
     r.setSize(w, h);
     if (this.tier === 'low') return;
@@ -80,7 +84,6 @@ export class Post {
     const c = (this.composer = new EffectComposer(r, rt));
     this.renderPass = new RenderPass(null, this.camera);
     c.addPass(this.renderPass);
-    this.aoPass = null; // (ambient occlusion removed: it re-rendered the scene every frame; contact shadows do the job)
     // high threshold: only truly bright things (stars, sparkles, lamps) glow
     this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.45, 0.35, 2.4);
     c.addPass(this.bloom);
@@ -89,18 +92,16 @@ export class Post {
     c.addPass(this.tiltH);
     c.addPass(this.tiltV);
     c.addPass(new OutputPass());
-    this.grade = new ShaderPass(GradeShader);
-    c.addPass(this.grade);
+    c.addPass(new ShaderPass(GradeShader));
     this.setScene(this.scene, this.opts);
     this.resize();
   }
 
   setScene(scene, opts = {}) {
     this.scene = scene;
-    this.opts = { ...this.opts, tilt: 0, focus: 0.5, band: 0.18, ...opts };
+    this.opts = { tilt: 0, focus: 0.5, band: 0.18, ...opts };
     if (!this.composer) return;
     this.renderPass.scene = scene;
-    if (this.aoPass) { this.aoPass.scene = scene; this.aoPass.enabled = this.opts.ao !== false; }
     for (const p of [this.tiltH, this.tiltV]) {
       p.uniforms.amount.value = this.opts.tilt;
       p.uniforms.focus.value = this.opts.focus;
@@ -114,7 +115,6 @@ export class Post {
     this.renderer.setSize(w, h);
     if (!this.composer) return;
     this.composer.setSize(w, h);
-    this.aoPass?.setSize(w, h);
     const px = 3.2 / this.renderer.getPixelRatio();
     this.tiltH.uniforms.delta.value.set(px / w, 0);
     this.tiltV.uniforms.delta.value.set(0, px / h);
@@ -123,22 +123,21 @@ export class Post {
   /** full: this frame and the one before were rendered at full rate (not the calm 30 fps). */
   render(dt, full) {
     if (!this.scene) return;
-    if (this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    if (this.composer) {
+      this.bloom.enabled = this.opts.bloom?.() ?? true;
+      this.composer.render(dt);
+    } else this.renderer.render(this.scene, this.camera);
     this.watch(dt, full);
   }
 
   // adapt quality to the device (only in 'auto')
   watch(dt, full) {
-    if (!this.auto || this.locked) return;
+    if (!this.auto) return;
     const verdict = judgeFrame(this.watcher, dt, full);
-    const i = TIERS.indexOf(this.tier);
-    if (verdict === 'slow' && i > 0) {
-      this.tier = TIERS[i - 1];
-      this.locked = this.tier !== 'low' ? true : this.locked; // don't bounce back up
-      this.store(this.locked && this.tier === 'medium' ? 'medium-locked' : this.tier);
-      this.build();
-    } else if (verdict === 'fast' && i < 2) { this.tier = TIERS[i + 1]; this.store(this.tier); this.build(); }
+    const next = verdict && QUALITY[this.quality][verdict];
+    if (!next) return;
+    this.quality = next;
+    try { localStorage.setItem(QKEY, next); } catch {}
+    this.build();
   }
-  store(v) { try { localStorage.setItem(QKEY, v); } catch {} }
 }
