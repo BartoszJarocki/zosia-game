@@ -40,33 +40,39 @@ function tube(points, radius, material, segs = 24) {
 }
 
 /** Big cartoon eye built along +Z, so it can be placed on a face. */
-function makeEye({ iris, size = 1, lashes = false, lashColor = '#2b1a10' }) {
+function makeEye({ iris, size = 1, lashSide = 0, lashColor = '#2b1a10' }) {
   const e = new THREE.Group();
   const inner = new THREE.Group(); // this one blinks
   e.add(inner);
   inner.add(mesh(sphere(0.1 * size, 24), gloss('#ffffff'), { s: [1, 1.12, 0.45], shadow: false }));
   inner.add(mesh(sphere(0.074 * size, 24), gloss(iris), { z: 0.028 * size, s: [1, 1.08, 0.4], shadow: false }));
   inner.add(mesh(sphere(0.052 * size, 20), gloss(new THREE.Color(iris).lerp(new THREE.Color('#000'), 0.35).getStyle()), { z: 0.034 * size, s: [1, 1.08, 0.4], shadow: false }));
-  inner.add(mesh(sphere(0.036 * size, 16), gloss('#0b0604'), { z: 0.045 * size, s: [1, 1.05, 0.4], shadow: false }));
-  inner.add(mesh(sphere(0.022 * size, 10), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), { x: 0.026 * size, y: 0.034 * size, z: 0.062 * size, shadow: false }));
-  inner.add(mesh(sphere(0.011 * size, 8), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), { x: -0.022 * size, y: -0.026 * size, z: 0.06 * size, shadow: false }));
-  if (lashes) {
+  inner.add(mesh(sphere(0.045 * size, 16), gloss('#190e13'), { z: 0.046 * size, s: [1, 1.05, 0.4], shadow: false }));
+  inner.add(mesh(sphere(0.022 * size, 10), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), { x: -0.024 * size, y: 0.034 * size, z: 0.062 * size, shadow: false }));
+  inner.add(mesh(sphere(0.011 * size, 8), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), { x: 0.022 * size, y: -0.026 * size, z: 0.061 * size, shadow: false }));
+  if (lashSide) {
     const lm = mat(lashColor);
     const lid = new THREE.Mesh(new THREE.TorusGeometry(0.098 * size, 0.012 * size, 6, 20, Math.PI * 0.9), lm);
     lid.rotation.z = Math.PI * 0.05;
     lid.position.z = 0.012 * size;
     inner.add(lid);
-    e.userData.lashes = [];
     for (const a of [0.2, 0.45]) {
       const l = mesh(new THREE.ConeGeometry(0.012 * size, 0.05 * size, 6), lm, { shadow: false });
       const ang = a * Math.PI;
-      l.position.set(Math.cos(ang) * 0.1 * size, Math.sin(ang) * 0.11 * size, 0.012 * size);
-      l.rotation.z = ang - Math.PI / 2;
+      l.position.set(lashSide * Math.cos(ang) * 0.1 * size, Math.sin(ang) * 0.11 * size, 0.012 * size);
+      l.rotation.z = lashSide * (ang - Math.PI / 2);
       inner.add(l);
-      e.userData.lashes.push(l);
     }
   }
+  const arc = Math.PI * 0.62;
+  const lid = new THREE.TorusGeometry(0.106 * size, 0.014 * size, 6, 12, arc);
+  lid.rotateZ((3 * Math.PI - arc) / 2);
+  lid.translate(0, 0.079 * size, 0.029 * size);
+  const closed = mesh(lid, mat(lashColor), { shadow: false });
+  closed.visible = false;
+  e.add(closed);
   e.userData.inner = inner;
+  e.userData.closed = closed;
   return e;
 }
 
@@ -74,9 +80,17 @@ function blinker(eyes, who) {
   let next = 2 + Math.random() * 3, closeAt = -1;
   return (t) => {
     if (t > next) { closeAt = t; next = t + 2.5 + Math.random() * 3.5; }
-    let k = closeAt > 0 && t - closeAt < 0.13 ? 0.08 : 1;
-    if (isHappy(who)) k = Math.min(k, 0.42); // happy squint
-    eyes.forEach((e) => (e.userData.inner.scale.y += (k - e.userData.inner.scale.y) * 0.5));
+    const happy = isHappy(who);
+    const blinking = closeAt > 0 && t - closeAt < 0.13;
+    const k = happy || blinking ? 0.08 : 1;
+    for (const eye of eyes) {
+      const { inner, closed } = eye.userData;
+      const previous = inner.scale.y;
+      inner.scale.y += (k - previous) * 0.5;
+      closed.scale.y = happy ? -1 : 1;
+      closed.visible = Math.min(previous, inner.scale.y) < 0.28;
+      inner.visible = !closed.visible;
+    }
   };
 }
 
@@ -126,8 +140,8 @@ export function makePup() {
   // blue police vest
   const vestM = blue.clone();
   vestM.side = THREE.DoubleSide;
-  pup.add(mesh(new THREE.CylinderGeometry(0.49, 0.57, 0.4, 32, 1, true), vestM, { y: 0.56 }));
-  pup.add(mesh(new THREE.TorusGeometry(0.49, 0.03, 8, 32), cloth('#fcd34d'), { y: 0.76, rx: Math.PI / 2 })); // yellow trim
+  pup.add(mesh(new THREE.CylinderGeometry(0.53, 0.57, 0.4, 32, 1, true), vestM, { y: 0.56 }));
+  pup.add(mesh(new THREE.TorusGeometry(0.53, 0.03, 8, 32), cloth('#fcd34d'), { y: 0.76, rx: Math.PI / 2 })); // yellow trim
   const vestBadge = shieldBadge(gold, blue, 0.13);
   vestBadge.position.set(0.27, 0.58, 0.52);
   vestBadge.rotation.y = 0.4;
@@ -237,6 +251,7 @@ export function makePup() {
   pup.userData.idle = (t) => {
     const happy = isHappy(pup);
     tailG.rotation.z = Math.sin(t * (happy ? 18 : 9)) * (happy ? 0.7 : 0.45);
+    head.position.y = 1.5 + Math.sin(t * 2.85) * 0.014;
     head.rotation.z = Math.sin(t * (happy ? 6 : 1.3)) * (happy ? 0.12 : 0.06);
     turn(0, Math.sin(t * 0.9) * 0.04);
     ears.forEach((e, i) => {
@@ -282,6 +297,7 @@ export function makeGirl(look = CONFIG.avatar) {
   const hairStrand = pmat('strand' + look.hair, () => new THREE.MeshPhysicalMaterial({ color: look.hair, roughness: 0.45, sheen: 1, sheenColor: new THREE.Color('#fff4c8') }));
   const shirt = cloth(look.shirt);
   const pants = cloth(look.pants);
+  const cuff = cloth(new THREE.Color(look.shirt).lerp(new THREE.Color('#fff6eb'), 0.35).getStyle());
 
   // ---- legs ----
   const legs = [];
@@ -292,6 +308,8 @@ export function makeGirl(look = CONFIG.avatar) {
     const shoe = new THREE.Group();
     shoe.add(mesh(sphere(0.12, 16), gloss(look.shoes), { z: 0.04, s: [0.95, 0.62, 1.45] }));
     shoe.add(mesh(cyl(0.12, 0.12, 0.04, 16), mat('#f472b6'), { y: -0.06, z: 0.04, s: [0.95, 1, 1.45] }));
+    shoe.add(mesh(sphere(0.045, 10), shirt, { y: 0.055, z: 0.13, rx: 0.33, s: [1.84, 0.32, 0.72], shadow: false }));
+    shoe.rotation.y = Math.sign(x) * 0.14;
     shoe.position.y = -0.6;
     leg.add(shoe);
     g.add(leg);
@@ -312,21 +330,26 @@ export function makeGirl(look = CONFIG.avatar) {
   const flowers = new THREE.Group();
   body.add(flowers);
   for (const [lon, y] of spots) {
-    const f = flower(0.04);
+    const f = flower(0.044);
     const r = 0.34 - (y - 0.2) * 0.12;
     const a = lon * D2R;
     f.position.set(Math.sin(a) * (r + 0.005), y, Math.cos(a) * (r + 0.005));
     f.rotation.y = a;
     flowers.add(f);
   }
-  flatten(flowers); // 8 embroidered flowers → 3 meshes
+  const stitch = new THREE.CapsuleGeometry(0.007, 0.028, 2, 4).rotateZ(Math.PI / 2);
+  for (let i = 0; i < 36; i++) {
+    const a = i * Math.PI / 18;
+    flowers.add(mesh(stitch, mat('#ffffff'), { x: 0.36 * Math.sin(a), y: 0.045, z: 0.36 * Math.cos(a), ry: a, shadow: false }));
+  }
+  flatten(flowers);
   // arms with rolled-up sleeves
   const arms = [];
   for (const side of [-1, 1]) {
     const arm = new THREE.Group();
     arm.position.set(side * 0.3, 0.58, 0);
     arm.add(mesh(sphere(0.12, 16), shirt, { y: -0.05, s: [1, 1.15, 1] }));
-    arm.add(mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 20), shirt, { y: -0.14, rx: Math.PI / 2 }));
+    arm.add(mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 20), cuff, { y: -0.14, rx: Math.PI / 2 }));
     arm.add(mesh(cyl(0.062, 0.055, 0.36, 12), skin, { y: -0.3 }));
     arm.add(mesh(sphere(0.07, 14), skin, { y: -0.5, s: [0.9, 1.05, 0.75] }));
     arm.add(mesh(sphere(0.03, 8), skin, { x: side * -0.05, y: -0.47, z: 0.03 })); // thumb
@@ -346,7 +369,7 @@ export function makeGirl(look = CONFIG.avatar) {
   // eyes (big brown, with lashes)
   const eyes = [];
   for (const side of [-1, 1]) {
-    const e = makeEye({ iris: look.eyes, size: 1.0, lashes: true, lashColor: '#3b2414' });
+    const e = makeEye({ iris: look.eyes, size: 1.0, lashSide: side, lashColor: '#3b2414' });
     onSurface(e, HR, HS, -3, side * 21, -0.02);
     head.add(e);
     eyes.push(e);
@@ -355,7 +378,6 @@ export function makeGirl(look = CONFIG.avatar) {
     brow.rotateZ(Math.PI * 0.12);
     head.add(brow);
   }
-  eyes[0].scale.x = -1; // mirror so both sets of lashes point outward
   // cheeks, nose
   for (const side of [-1, 1]) {
     head.add(onSurface(mesh(sphere(0.08, 16), mat('#ff9e9e', { transparent: true, opacity: 0.45, depthWrite: false }), { s: [1, 0.7, 0.25], shadow: false }), HR, HS, -15, side * 40, 0));
@@ -408,37 +430,47 @@ export function makeGirl(look = CONFIG.avatar) {
 
   const blink = blinker(eyes, g);
   const turn = giveLife(g, head, 1.78);
-  const rest = () => {
-    legs.forEach((l) => (l.rotation.x = 0));
-    arms.forEach((a) => (a.rotation.x = 0));
+  const breatheAndBlink = (t) => {
+    const inhale = Math.sin(t * 2.4);
+    body.scale.y = 1 + inhale * 0.019;
+    body.rotation.z = Math.sin(t * 1.35) * 0.024;
+    head.position.x = -body.rotation.z * 0.7;
+    head.position.y = 1.78 + inhale * 0.015;
+    tail.rotation.z = 0.13 * Math.sin(t * 1.6 - 0.5) - head.rotation.y * 0.22;
+    tail.rotation.x = 0.09 * Math.sin(t * 2.4 - 0.4);
+    blink(t);
   };
   g.userData.parts = { head, arms, legs, body };
   g.userData.mergeOK = true;
   noTinyShadows(g);
   g.userData.idle = (t) => {
-    rest();
+    legs.forEach((l) => (l.rotation.x = 0));
     head.rotation.z = Math.sin(t * 1.6) * 0.05;
     turn(Math.sin(t * 0.7) * 0.08, 0);
-    body.position.y = 0.62 + Math.sin(t * 3) * 0.006;
-    arms[0].rotation.z = -0.22 - Math.sin(t * 2) * 0.05;
-    arms[1].rotation.z = 0.22 + Math.sin(t * 2) * 0.05;
-    blink(t);
+    arms[0].rotation.z = -0.24 - Math.sin(t * 2) * 0.05;
+    arms[1].rotation.z = 0.25 + Math.sin(t * 2 + 0.6) * 0.05;
+    arms[0].rotation.x = -0.13 + Math.sin(t * 1.6) * 0.055;
+    arms[1].rotation.x = -0.06 - Math.sin(t * 1.6) * 0.055;
+    breatheAndBlink(t);
   };
   g.userData.cheer = (t) => {
-    rest();
+    legs.forEach((l) => (l.rotation.x = 0));
+    arms.forEach((a) => (a.rotation.x = 0));
     arms[0].rotation.z = -2.6 + Math.sin(t * 14) * 0.3;
     arms[1].rotation.z = 2.6 - Math.sin(t * 14) * 0.3;
     head.rotation.z = Math.sin(t * 7) * 0.1;
     turn(0, -0.1);
     g.userData.happyUntil = Math.max(g.userData.happyUntil || 0, now() + 0.2);
-    blink(t);
+    breatheAndBlink(t);
   };
   g.userData.walk = (t) => {
+    arms[0].rotation.z = -0.22;
+    arms[1].rotation.z = 0.22;
     legs[0].rotation.x = Math.sin(t * 12) * 0.55;
     legs[1].rotation.x = -Math.sin(t * 12) * 0.55;
     arms[0].rotation.x = -Math.sin(t * 12) * 0.45;
     arms[1].rotation.x = Math.sin(t * 12) * 0.45;
-    blink(t);
+    breatheAndBlink(t);
   };
   return g;
 }

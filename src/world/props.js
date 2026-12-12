@@ -165,11 +165,15 @@ export function makeBench() {
 
 export function makeLamp() {
   const l = new THREE.Group();
-  const iron = std('#1f2937', { metalness: 0.5, roughness: 0.35 });
+  const iron = std('#354961', { metalness: 0.3, roughness: 0.5 });
+  const brass = std('#eeb962', { metalness: 0.35, roughness: 0.42 });
   l.add(m(cyl(0.12, 0.16, 0.2, 12), iron, { y: 0.1 }));
   l.add(m(cyl(0.05, 0.06, 2.6, 10), iron, { y: 1.4 }));
-  l.add(m(new THREE.SphereGeometry(0.22, 16, 12), std('#fff6d6', { emissive: '#ffe9a8', emissiveIntensity: 3 }), { y: 2.85 }));
+  l.add(m(cyl(0.16, 0.09, 0.12, 12), brass, { y: 2.63 }));
+  l.add(m(new THREE.SphereGeometry(0.22, 16, 12), std('#fff6d6', { emissive: '#ffe9a8', emissiveIntensity: 1.6 }), { y: 2.85 }));
   l.add(m(new THREE.ConeGeometry(0.28, 0.2, 12), iron, { y: 3.1 }));
+  l.add(m(cyl(0.28, 0.28, 0.04, 12), brass, { y: 3 }));
+  l.add(m(new THREE.SphereGeometry(0.055, 8, 6), brass, { y: 3.19 }));
   return l;
 }
 

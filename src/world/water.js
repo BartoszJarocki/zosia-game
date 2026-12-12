@@ -61,7 +61,7 @@ export function makeWater({ repeat = 8, flow = [0.02, 0.012], stops, radial = fa
     map: gradientTex(stops || [[0, '#5fe0e6'], [0.5, '#27b3ea'], [1, '#1d78d6']], radial),
     roughness: 0.18, metalness: 0,
     normalMap: n1, normalScale: new THREE.Vector2(scale, scale),
-    clearcoat: 1, clearcoatRoughness: 0.03, clearcoatNormalMap: n2, clearcoatNormalScale: new THREE.Vector2(scale * 0.7, scale * 0.7),
+    clearcoat: 1, clearcoatRoughness: 0.22, clearcoatNormalMap: n2, clearcoatNormalScale: new THREE.Vector2(scale * 0.7, scale * 0.7),
     envMapIntensity: 1.2,
   });
   const update = (dt) => {
