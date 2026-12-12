@@ -65,8 +65,10 @@ function makeEye({ iris, size = 1, lashSide = 0, lashColor = '#2b1a10' }) {
     }
   }
   const arc = Math.PI * 0.62;
-  const closed = mesh(new THREE.TorusGeometry(0.106 * size, 0.009 * size, 6, 12, arc), mat(lashColor),
-    { y: 0.079 * size, z: 0.029 * size, rz: (3 * Math.PI - arc) / 2, shadow: false });
+  const lid = new THREE.TorusGeometry(0.106 * size, 0.014 * size, 6, 12, arc);
+  lid.rotateZ((3 * Math.PI - arc) / 2);
+  lid.translate(0, 0.079 * size, 0.029 * size);
+  const closed = mesh(lid, mat(lashColor), { shadow: false });
   closed.visible = false;
   e.add(closed);
   e.userData.inner = inner;
@@ -78,12 +80,14 @@ function blinker(eyes, who) {
   let next = 2 + Math.random() * 3, closeAt = -1;
   return (t) => {
     if (t > next) { closeAt = t; next = t + 2.5 + Math.random() * 3.5; }
-    let k = closeAt > 0 && t - closeAt < 0.13 ? 0.08 : 1;
-    if (isHappy(who)) k = Math.min(k, 0.42); // happy squint
+    const happy = isHappy(who);
+    const blinking = closeAt > 0 && t - closeAt < 0.13;
+    const k = happy || blinking ? 0.08 : 1;
     for (const eye of eyes) {
       const { inner, closed } = eye.userData;
       const previous = inner.scale.y;
       inner.scale.y += (k - previous) * 0.5;
+      closed.scale.y = happy ? -1 : 1;
       closed.visible = Math.min(previous, inner.scale.y) < 0.28;
       inner.visible = !closed.visible;
     }
