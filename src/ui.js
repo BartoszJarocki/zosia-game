@@ -19,33 +19,70 @@ const ZERO = Object.fromEntries(Object.keys(MISSIONS).map((k) => [k, 0]));
 const PAW_PATH = PAW_PARTS.map(([cx, cy, rx, ry, tilt]) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"${tilt ? ` transform="rotate(${tilt} ${cx} ${cy})"` : ''}/>`).join('');
 export const ICON = {
   paw: (c = 'currentColor') => `<svg viewBox="0 0 100 100" fill="${c}">${PAW_PATH}</svg>`,
-  home: '<svg viewBox="0 0 100 100"><path d="M50 14 L90 48 H78 V86 H22 V48 H10 Z" fill="#ef4444" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><rect x="40" y="58" width="20" height="28" rx="4" fill="#fff"/></svg>',
-  again: '<svg viewBox="0 0 100 100"><path d="M78 50 A28 28 0 1 1 64 25.8" fill="none" stroke="#2563eb" stroke-width="12" stroke-linecap="round"/><path d="M58 8 L84 22 L60 40 Z" fill="#2563eb"/></svg>',
+  home: `<svg viewBox="0 0 100 100" stroke="#813e32" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+    <path d="M66 31V16H78V42" fill="#db784a"/>
+    <path d="M17 45L50 17L83 45V81Q83 88 76 88H24Q17 88 17 81Z" fill="#ffce73"/>
+    <path d="M22 51L50 28L78 51V56L50 34L22 56" fill="#e69b4a" stroke="none"/>
+    <path d="M7 43L44 11Q50 6 56 11L93 43Q98 48 93 53Q89 58 83 54L50 26L17 54Q11 59 6 53Q2 48 7 43Z" fill="#f45343"/>
+    <path d="M13 46L46 17Q50 14 54 17" stroke="#ffac85" stroke-width="4" fill="none"/>
+    <path d="M38 87V68A12 12 0 0 1 62 68V87Z" fill="#3f90cc"/>
+    <circle cx="55" cy="73" r="3" fill="#fff6c2" stroke="none"/>
+    <circle cx="50" cy="43" r="6" fill="#fff6c2" stroke-width="3"/>
+  </svg>`,
+  again: `<svg viewBox="0 0 100 100" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+    <path d="M55 17V6L88 26L59 51L57 37A19 19 0 1 0 69 60C72 47 93 50 89 65A40 40 0 1 1 55 17Z" fill="#369cef" stroke="#224b94" stroke-width="5"/>
+    <path d="M18 45Q28 21 59 23M61 15L74 23" fill="none" stroke="#98eaff" stroke-width="5"/>
+  </svg>`,
   telescope: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 52 L30 88 M50 52 L72 88 M50 52 V88" fill="none" stroke="#805228" stroke-width="6" stroke-linecap="round"/><g transform="rotate(-28 50 40)"><rect x="18" y="31" width="58" height="23" rx="5" fill="#d6a653" stroke="#85582d" stroke-width="3"/><path d="M28 34 H68" stroke="#ffe6a6" stroke-width="5" stroke-linecap="round"/><rect x="70" y="27" width="12" height="31" rx="4" fill="#f3d28b" stroke="#85582d" stroke-width="3"/><rect x="10" y="35" width="12" height="15" rx="3" fill="#8b643c"/><path d="M79 32 V52" stroke="#a8e5ee" stroke-width="4" stroke-linecap="round"/></g></svg>',
-  speaker: '<svg viewBox="0 0 100 100"><path d="M18 38 H36 L58 20 V80 L36 62 H18 Z" fill="#1e4fbf"/><path d="M70 34 Q82 50 70 66 M78 24 Q98 50 78 76" fill="none" stroke="#1e4fbf" stroke-width="8" stroke-linecap="round"/></svg>',
+  speaker: `<svg viewBox="0 0 100 100" stroke="#245594" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M14 37H30L53 17V83L30 63H14Q9 63 9 58V42Q9 37 14 37Z" fill="#5bb5ef"/>
+    <path d="M68 35Q80 50 68 65M80 21Q105 50 80 79" fill="none"/>
+  </svg>`,
 };
+
+const STAR = `<svg viewBox="0 0 48 48" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20 6Q24 -2 28 6L33 16L43 17Q50 18 44 24L37 31L39 41Q40 48 33 44L24 39L15 44Q8 48 9 41L11 31L4 24Q-2 18 5 17L15 16Z"/>
+  <path d="M8 21L18 20L23 10" fill="none" stroke="#fffacc" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
 
 /** gained: how many of the lit stars are new (they pop in). */
 export const starsHTML = (level, cls = '', total = 3, gained = 0) =>
-  `<div class="stars ${cls}">${Array.from({ length: total }, (_, i) => `<span class="${i < level ? (i >= level - gained ? 'on new' : 'on') : ''}">★</span>`).join('')}</div>`;
+  `<div class="stars ${cls}" style="--stars: ${total}">${Array.from({ length: total }, (_, i) => `<span class="${i < level ? (i >= level - gained ? 'on new' : 'on') : ''}">${STAR}</span>`).join('')}</div>`;
+
+const SHIELD = 'M46 6Q50 4 54 6L87 17Q91 18 91 23V50Q91 85 54 103Q50 105 46 103Q9 85 9 50V23Q9 18 13 17Z';
+function shield(kind, color) {
+  return `<defs><linearGradient id="g-${kind}" x2="0" y2="1">
+    <stop stop-color="#fff" stop-opacity=".25"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+    <stop offset="1" stop-color="#421e49" stop-opacity=".32"/>
+  </linearGradient></defs>
+  <path d="${SHIELD}" fill="${color}" stroke="#87452f" stroke-width="10"/>
+  <path d="${SHIELD}" fill="url(#g-${kind})" stroke="#ffbf3e" stroke-width="7"/>
+  <path d="M11 43V23Q11 20 14 19L47 8Q50 7 53 8L86 19" fill="none" stroke="#fff0a0" stroke-linecap="round" stroke-width="2.8"/>
+  <path d="M50 13L84 24V50Q84 80 50 97Q16 80 16 50V24Z" fill="none" stroke="#fff2cf" stroke-opacity=".8" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 3.5"/>`;
+}
 
 export function badgeSVG(kind, badge = MISSIONS[kind]) {
-  const m = badge;
-  const fs = m.label.length > 3 ? 22 : m.label.length > 2 ? 30 : 42;
+  const { label, color } = badge;
+  const fs = label.length > 3 ? 22 : label.length > 2 ? 30 : 42;
   return `<svg viewBox="0 0 100 110" aria-hidden="true">
-    <defs><linearGradient id="g-${kind}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-    <path d="M50 4 L92 18 V52 C92 80 72 98 50 106 C28 98 8 80 8 52 V18 Z" fill="${m.color}" stroke="#fcd34d" stroke-width="7" stroke-linejoin="round"/>
-    <path d="M50 12 L84 23 V50 C84 58 82 64 79 70 C60 60 38 56 16 58 V23 Z" fill="url(#g-${kind})"/>
-    <text x="50" y="68" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="${fs}" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.2)" stroke-width="1.5">${m.label}</text></svg>`;
+    ${shield(kind, color)}
+    <text x="50" y="65" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="${fs}" font-weight="700" fill="#fffdf3" stroke="#50233766" stroke-width="3" paint-order="stroke">${label}</text>
+  </svg>`;
 }
 
 function nameBadge() {
   const n = (CONFIG.childName || '').toUpperCase();
-  return `<svg viewBox="0 0 220 240" class="name-badge" aria-hidden="true">
-    <defs><linearGradient id="nb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b7bf0"/><stop offset="1" stop-color="#173c9a"/></linearGradient></defs>
-    <path d="M110 8 L204 38 V112 C204 176 160 214 110 232 C60 214 16 176 16 112 V38 Z" fill="url(#nb)" stroke="#fcd34d" stroke-width="12" stroke-linejoin="round"/>
-    <g transform="translate(60 40) scale(1)" fill="#fcd34d">${PAW_PATH}</g>
-    <text x="110" y="178" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${n.length > 6 ? 34 : 44}" fill="#fff" letter-spacing="2">${n}</text></svg>`;
+  return `<svg viewBox="-32 -2 164 114" class="name-badge" aria-hidden="true">
+    ${shield('start', '#2765bd')}
+    <g transform="translate(27 13) scale(.46)" fill="#ffdb58" stroke="#69374b" stroke-width="3">${PAW_PATH}</g>
+    <g stroke="#813642" stroke-width="2" stroke-linejoin="round">
+      <path d="M-5 66L-30 70L-19 82L-25 98L8 92V83H92V92L125 98L119 82L130 70L105 66Z" fill="#d53e4e"/>
+      <path d="M-5 86L8 92V82L-5 86M105 86L92 92V82Z" fill="#903448"/>
+      <path d="M-5 61Q50 52 105 61V86Q50 78 -5 86Z" fill="#ee5155"/>
+      <path d="M-3 63Q50 54 103 63" fill="none" stroke="#ffab87" stroke-width="1.6"/>
+    </g>
+    <text x="50" y="77" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${Math.min(21, 132 / n.length)}" fill="#fffbea" stroke="#9e3245" stroke-width="2" paint-order="stroke" letter-spacing=".7">${n}</text>
+  </svg>`;
 }
 
 // ---------- badges (per-device) ----------
@@ -94,6 +131,7 @@ function holdToLeave(btn, fn, ms = 800) {
     t = setTimeout(() => { stop(); sfx.pop(); fn(); }, ms);
   });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop);
+  return stop;
 }
 
 /** Sizes a pill ring to the shelf it surrounds, and tells the CSS how long its outline is. */
@@ -109,7 +147,12 @@ function fitPill(ring) {
   rect.style.transition = '';
 }
 
-export function clear() { ui.innerHTML = ''; }
+let cancelMissionHold = null;
+export function clear() {
+  cancelMissionHold?.();
+  cancelMissionHold = null;
+  ui.innerHTML = '';
+}
 
 /** "4e01bb5 · 6.10 22:51" — which version this is (for grown-ups; tiny and faint). */
 export function buildLabel() {
@@ -217,12 +260,12 @@ export function setParentOpener(fn) { onParent = fn; }
 
 export function missionHud({ rounds, level = 1, total = 3, bubbleAt = 'middle', onHome }) {
   clear();
-  const top = el(`<div class="topbar" style="--stars: ${total}">
+  const top = el(`<div class="topbar">
       <button class="round-btn home hold" aria-label="Home (hold)">${ICON.home}${RING}</button>
       <div class="paws">${Array.from({ length: rounds }, () => `<span class="paw">${ICON.paw()}</span>`).join('')}</div>
       <span class="spacer">${starsHTML(level, 'small', total)}</span>
     </div>`);
-  holdToLeave(top.querySelector('.home'), onHome);
+  cancelMissionHold = holdToLeave(top.querySelector('.home'), onHome);
   ui.append(top);
   ui.append(el(`<button class="bubble hidden ${bubbleAt}" aria-label="Say again"></button>`));
 }
@@ -280,13 +323,9 @@ export function hideBubble() { ui.querySelector('.bubble')?.classList.add('hidde
 /** No tap for this long after "Jeszcze raz czy na wyspę?": back to the island by itself. */
 export const CELEBRATION_IDLE_MS = 10000;
 
-/**
- * The badge, the stars, and two big buttons (again / the island) under them, clear of the heroes below.
- * talk: resolves when the badge line has been said (until a mission passes it, a guess at its length);
- * then Chase asks "Jeszcze raz czy na wyspę?", and with no tap for a while it is the island.
- */
 export function celebrate({ kind, level = 1, total = 3, gained = 0, onHome, onAgain, talk = null }) {
-  const c = el(`<div class="celebrate">
+  clear();
+  const c = el(`<div class="celebrate" data-kind="${kind}">
       <div class="rays"></div>
       <div class="big-badge"><div class="flip">${badgeSVG(kind)}</div>${starsHTML(level, '', total, gained)}</div>
       <div class="actions">
