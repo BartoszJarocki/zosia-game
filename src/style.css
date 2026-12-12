@@ -4,7 +4,7 @@
 :root {
   --blue: #1e4fbf;
   --ink: #1f2a44;
-  --btn: min(11vw, 11vh, 96px);
+  --btn: clamp(44px, 11vmin, 96px);
   --paper: linear-gradient(165deg, #fffef5 30%, #ffefce);
   --seam: #cc8e54;
   --edge: #93583d;
@@ -104,7 +104,7 @@ svg { display: block; }
 .topbar { gap: 10px; }
 .topbar .paws { flex: 0 1 auto; min-width: 0; pointer-events: none; }
 .topbar .paw { flex: 0 1 auto; min-width: 0; }
-.topbar .spacer { flex: none; }
+.topbar .spacer, .topbar .round-btn { flex: none; }
 .round-btn {
   width: var(--btn); height: var(--btn); border-radius: 50%;
   display: grid; place-items: center;
