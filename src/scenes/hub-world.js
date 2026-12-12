@@ -321,7 +321,6 @@ function makeBunting(length) {
 const KITTEN_TREE = new THREE.Vector3(-9.8, 0, 11.2);
 const BALLOON_HILL = new THREE.Vector3(-13.5, 0, 8);
 
-/** A story can point at its own character instead of the destination star. */
 export function addEvent(hub, event) {
   const go = () => hub.go(event.mission);
   if (event.id === 'lost-kitten') return lostKitten(hub, go);
