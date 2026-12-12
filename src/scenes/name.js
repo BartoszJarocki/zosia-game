@@ -138,9 +138,21 @@ class LetterTrain extends Mission {
     this.span = 1.9 + this.word.length * STEP; // engine front to last wagon
     // heroes stand nearer the camera than the point it frames, so they need ~20% more room than their x
     const minWidth = Math.max(14, this.span + 2, (this.layout.heroX + 1) * 2 / 0.8);
-    this.view = rows === 1 ? { pos: new THREE.Vector3(0, 6.2, 11.5), look: new THREE.Vector3(0, 1.4, 0.3), minWidth }
-      : tall ? { pos: new THREE.Vector3(0, 9, 11), look: new THREE.Vector3(0, 1, -1), minWidth } // (framed on the train: the rows sit nearer, so bigger)
-        : { pos: new THREE.Vector3(0, 9.4, 13), look: new THREE.Vector3(0, 0.8, 1.4), minWidth };
+    if (rows === 1) {
+      this.view = { pos: new THREE.Vector3(0, 6.2, 11.5), look: new THREE.Vector3(0, 1.4, 0.3), minWidth };
+    } else if (tall) {
+      const look = new THREE.Vector3(0, 1.6, 0);
+      this.view = { pos: new THREE.Vector3(0, 13, 19.5), look, minWidth };
+      // Mission.push restores pos after a zoom. A turn changes only the aim so it survives that reset.
+      const reframe = () => {
+        const height = minWidth / camera.aspect;
+        look.z = THREE.MathUtils.lerp(2, -1, THREE.MathUtils.smoothstep(height, 15, 20));
+      };
+      reframe();
+      this.onUpdate(reframe);
+    } else {
+      this.view = { pos: new THREE.Vector3(0, 10.4, 14), look: new THREE.Vector3(0, 1.7, 1), minWidth };
+    }
     this.post = { tilt: 0.35, focus: 0.42, band: 0.3 };
   }
 
