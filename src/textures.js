@@ -273,11 +273,17 @@ export function grassTexture(base = '#6fcf5c', repeat = 24) {
   if (cache.has(key)) return cache.get(key);
   const [cv, c] = canvas(256);
   c.fillStyle = base; c.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2600; i++) {
-    c.fillStyle = Math.random() < 0.5 ? shade(base, 0.12 + Math.random() * 0.12) : shade(base, -0.08 - Math.random() * 0.1);
-    c.globalAlpha = 0.6;
+  const light = shade(base, 0.1), dark = shade(base, -0.15);
+  c.globalAlpha = 0.48;
+  c.lineWidth = 1.6;
+  c.lineCap = 'round';
+  for (let i = 0; i < 1800; i++) {
+    c.strokeStyle = Math.random() < 0.5 ? light : dark;
     const x = Math.random() * 256, y = Math.random() * 256;
-    c.fillRect(x, y, 2, 3 + Math.random() * 3);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + Math.random() * 3 - 1.5, y + 1 + Math.random() * 2);
+    c.stroke();
   }
   c.globalAlpha = 1;
   const t = toTex(cv, { repeat });
