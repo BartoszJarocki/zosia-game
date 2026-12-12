@@ -9,7 +9,7 @@
     "preview": "vite preview --host",
     "voices": "node scripts/voices.mjs",
     "check": "node scripts/check-levels.mjs",
-    "test": "node --test tests/",
+    "test": "node --test",
     "playtest": "tools/playtest/batch.sh",
     "playcheck": "node tools/playtest/playcheck.mjs"
   },
