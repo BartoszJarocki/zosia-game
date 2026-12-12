@@ -233,8 +233,8 @@ export class Hub extends Stage {
     const sh = contactShadow(2.6, 0.4);
     s.add(sh);
     this.onUpdate(() => sh.position.set(truck.position.x, 0.12, truck.position.z));
-    const girl = (this.girl = makeGirl());
-    const pup = (this.pup = makePup());
+    const girl = (this.girl = makeGirl(CONFIG.avatar, { seated: true }));
+    const pup = (this.pup = makePup({ seated: true }));
     seatRiders(truck, girl, pup);
     this.cheerUntil = 0;
     this.speed = 0;
