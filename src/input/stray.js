@@ -4,10 +4,11 @@
 
 export const STRAY = { missions: 0.14, island: 0.05 };
 
-/** spots: [{ x, y, target }] in screen pixels. The target of the nearest spot inside the radius, else null. */
+/** The nearest forgiving target inside the radius, in screen pixels. */
 export function strayTarget(spots, tap, shortSide, share = STRAY.missions) {
   let best = share * shortSide, hit = null;
   for (const s of spots) {
+    if (s.directOnly) continue;
     const d = Math.hypot(s.x - tap.x, s.y - tap.y);
     if (d < best) { best = d; hit = s.target; }
   }

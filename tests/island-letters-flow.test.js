@@ -86,6 +86,32 @@ const sooner = async () => { for (let i = 0; i < 8; i++) await flush(); return '
 const stop = (s) => { s.alive = false; s.exit?.(); };
 const events = () => { const got = []; const off = learning.subscribe((e) => got.push(e)); return { got, off }; };
 
+test('Kitty Park: petting the first rescue keeps the next question and its first try', async () => {
+  const s = await make(LettersMission, 4);
+  const right = () => s.tappables.find(o => o.userData.letter === s.last);
+  const first = s.round(0);
+  await tap(right());
+  await first;
+  const second = s.round(1);
+  const cat = s.saved[0];
+  const { got, off } = events();
+  const q = s.learn.current;
+  const aid = { ...s.aid };
+  assert.ok(s.tappables.includes(cat));
+  tap(cat);
+  tap(cat);
+  assert.equal(s.learn.current, q);
+  assert.deepEqual(s.aid, aid);
+  assert.equal(got.length, 0);
+  await tap(right());
+  await second;
+  assert.deepEqual(got.map(e => [e.correct, e.firstTry, e.attempt]), [[true, true, 1]]);
+  await s.outro();
+  assert.ok(s.saved.every(k => !s.tappables.includes(k)));
+  off();
+  stop(s);
+});
+
 test('Kitty Park: only the first level shows the letter in the bubble; the others hold a picture and the voice names it', async () => {
   for (let level = 1; level <= LEVELS.letters.length; level++) {
     const row = LEVELS.letters[level - 1];
