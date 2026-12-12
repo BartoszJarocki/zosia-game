@@ -139,6 +139,22 @@ const bodyPosition = (kind) => new THREE.Vector3(LAYOUT[kind].at[0], LAYOUT[kind
 const footprint = (kind) => LAYOUT[kind].r * (RINGS[kind]?.ring.outer ?? ({ blackhole: 2.4, comet: 2, stars: 1.3 }[kind] || 1));
 const starPosition = (kind) => bodyPosition(kind).addScaledVector(MAP_UP, footprint(kind) + 1.4);
 
+function labelPosition(kind) {
+  const edge = kind === 'uranus' ? footprint(kind) : Math.max(2.4, LAYOUT[kind].r * 1.15);
+  return bodyPosition(kind).addScaledVector(MAP_UP, -edge - 0.96);
+}
+
+function mapLabels(view) {
+  const projection = new THREE.PerspectiveCamera(camera.fov, innerWidth / innerHeight, 0.1, 500);
+  projection.position.copy(view.pos);
+  projection.lookAt(view.look);
+  projection.updateMatrixWorld();
+  return ROAD_ORDER.map((kind) => {
+    const p = labelPosition(kind).project(projection);
+    return { kind, x: (1 + p.x) * 50, y: (1 - p.y) * 50 };
+  });
+}
+
 function corners(min, max) {
   const points = [];
   for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) points.push(new THREE.Vector3(x, y, z));
@@ -156,7 +172,10 @@ function discPoints(kind) {
 
 export function parkedPosition(kind) {
   const center = bodyPosition(kind);
-  const obstacles = ROAD_ORDER.flatMap((k) => [discPoints(k), faceBox(bodyPosition(k), footprint(k), footprint(k)), faceBox(starPosition(k), 1.1, 1.3)]).map((points) => {
+  const obstacles = ROAD_ORDER.flatMap((k) => [
+    discPoints(k), faceBox(bodyPosition(k), footprint(k), footprint(k)),
+    faceBox(starPosition(k), 1.1, 1.3), faceBox(labelPosition(k), k === 'blackhole' ? 5 : 3.2, 1.1),
+  ]).map((points) => {
     const xs = points.map((p) => p.dot(MAP_RIGHT)), ys = points.map((p) => p.dot(MAP_UP));
     return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
   });
@@ -233,6 +252,52 @@ function makeStars(face, r) {
   }
   g.userData.foot = r * 1.3;
   return g;
+}
+
+function makeMoons(earth, face, radius) {
+  const group = new THREE.Group();
+  group.quaternion.copy(face);
+  group.scale.setScalar(radius);
+  const sizes = earth ? [0.26] : [0.16, 0.11];
+  const material = new THREE.MeshStandardMaterial({ map: surface('moon'), color: earth ? '#ffffff' : '#e5c4a0' });
+  const moons = sizes.map((size, i) => {
+    const moon = mesh(new THREE.SphereGeometry(size, 24, 16), material, { shadow: false });
+    if (!earth) moon.scale.set(1.13, 0.86, 1);
+    group.add(moon);
+    const orbit = earth ? 1.48 : 1.39 + 0.31 * i;
+    const orbitLine = mesh(new THREE.RingGeometry(orbit - 0.006, orbit + 0.006, 128),
+      new THREE.MeshBasicMaterial({ color: '#b5e3ff', transparent: true, opacity: 0.48, side: THREE.DoubleSide }),
+      { rx: 1.22, shadow: false });
+    group.add(orbitLine);
+    return (t) => {
+      const angle = earth ? t * 0.48 : Math.PI * i - 0.32 + t * (i ? 0.09 : 0.14);
+      moon.position.set(orbit * Math.cos(angle), orbit * Math.sin(angle), 0).applyQuaternion(orbitLine.quaternion);
+      moon.rotation.y = -angle;
+    };
+  });
+  group.userData.move = (t) => moons.forEach((move) => move(t));
+  return group;
+}
+
+function makeRingPieces(axis, radius) {
+  const pieces = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial(), 136);
+  const piece = new THREE.Object3D();
+  for (let i = 0; i < pieces.count; i++) {
+    const a = i * 2.4, distance = 1.35 + (i % 19) * 0.038;
+    piece.position.set(distance * Math.cos(a), 0.045, distance * Math.sin(a));
+    piece.rotation.set(a, i, 0.3);
+    piece.scale.setScalar(0.026 + (i % 7) * 0.009);
+    piece.updateMatrix();
+    pieces.setMatrixAt(i, piece.matrix);
+    pieces.setColorAt(i, new THREE.Color(i % 6 ? '#bdeeff' : '#a36a4a'));
+  }
+  pieces.quaternion.copy(axis);
+  pieces.scale.setScalar(radius);
+  pieces.userData.move = (t) => {
+    pieces.quaternion.copy(axis);
+    pieces.rotateY(t * 0.28);
+  };
+  return pieces;
 }
 
 function makeSky() {
@@ -322,6 +387,7 @@ const SPACE = {
   kind: 'space-map',
   area: 'space',
   home: 'earth',
+  visitFirst: true,
   order: ROAD_ORDER,
   layout: LAYOUT,
   lines: SPACE_LINES,
@@ -356,16 +422,22 @@ export class Space extends AreaMap {
       home.position.copy(this.right).multiplyScalar(r * 0.42).addScaledVector(this.up, -r * 0.46).addScaledVector(forward(this.face), r * 0.74);
       g.add(home);
     }
+    if (kind === 'earth' || kind === 'mars') g.userData.detail = makeMoons(kind === 'earth', this.face, r);
+    if (kind === 'saturn') g.userData.detail = makeRingPieces(g.userData.spinner.parent.quaternion, r);
     if (kind === 'neptune') {
       const wind = new THREE.Group();
-      wind.userData.dynamic = true;
       wind.quaternion.copy(this.face);
       const material = new THREE.MeshBasicMaterial({ color: '#e1faff', transparent: true, opacity: 0.8 });
       for (let i = 0; i < 6; i++) wind.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 1 + i % 3 * 0.35, 6), material,
         { x: (i % 2 - 0.5) * r, y: (i - 2.5) * r * 0.3, z: r * 1.05, rz: Math.PI / 2, shadow: false }));
-      wind.visible = false;
-      g.add(wind);
-      this.wind = wind;
+      wind.userData.move = (t) => wind.position.copy(this.right).multiplyScalar(Math.sin(t * 7) * 0.8);
+      g.userData.detail = wind;
+    }
+    const detail = g.userData.detail;
+    if (detail) {
+      detail.visible = false;
+      detail.traverse((part) => { part.raycast = () => {}; });
+      g.add(detail);
     }
     return g;
   }
@@ -374,8 +446,9 @@ export class Space extends AreaMap {
     const badge = super.makeBadge(kind, stop);
     if (!badge) return null;
     const r = LAYOUT[kind].r;
-    badge.position.copy(this.right).multiplyScalar(-0.83 * r).addScaledVector(this.up, -0.65 * r).addScaledVector(MAP_FORWARD, r);
-    badge.scale.setScalar(0.85 * r);
+    const left = kind === 'saturn' ? 1.36 : kind === 'stars' ? 1.15 : 0.83;
+    badge.position.copy(this.right).multiplyScalar(-left * r).addScaledVector(this.up, -0.65 * r).addScaledVector(MAP_FORWARD, stop.userData.foot);
+    badge.scale.setScalar(Math.max(1.9, 0.85 * r));
     return badge;
   }
 
@@ -428,37 +501,52 @@ export class Space extends AreaMap {
 
   shrinkVehicle(t) { this.vehicle.scale.setScalar(1.05 - t * 0.5); }
 
-  resetVehicleLook() { this.rocket.userData.window.material.map = this.portrait.texture; }
+  showMap() {
+    this.hud?.remove();
+    this.hud = null;
+    if (this.marker) this.marker.visible = true;
+    if (this.detail) this.detail.visible = false;
+    this.detail = null;
+    super.showMap();
+  }
 
   hideOtherStops(kind) {
+    this.hud?.remove();
+    this.hud = null;
     this.road.visible = false;
     Object.entries(this.bodies).forEach(([k, g]) => { g.visible = k === kind; });
+    this.detail = this.bodies[kind].userData.detail;
+    this.marker = this.bodies[kind].children.find((o) => o.userData.badge || o.userData.home);
+    if (this.marker) this.marker.visible = false;
     this.rocket.visible = kind === 'sun';
   }
 
   visitView(kind) {
     const body = this.bodies[kind], r = body.userData.foot;
-    const look = body.position.clone();
+    const look = body.position.clone().addScaledVector(this.up, -r * 0.16);
     if (kind === 'sun') {
       look.addScaledVector(this.right, r * 0.65);
       this.rocket.position.copy(body.position).addScaledVector(this.right, r * 2.5).addScaledVector(this.up, -r * 0.7);
       this.rocket.scale.setScalar(r * 0.55);
     }
-    const distance = r * (kind === 'blackhole' ? 7 : kind === 'sun' ? 6 : 4.3);
-    return { pos: look.clone().addScaledVector(forward(this.face), distance), look, minWidth: r * (kind === 'sun' ? 6.3 : kind === 'blackhole' ? 4.8 : 2.9) };
+    const distance = r * (kind === 'sun' ? 6 : kind === 'saturn' ? 4.1 : 5.55);
+    const minWidth = kind === 'sun' ? 6.3 : kind === 'mars' || kind === 'earth' ? 3.95 : 2.9;
+    return { pos: look.clone().addScaledVector(forward(this.face), distance), look, minWidth: r * minWidth };
   }
 
   react() {
     const kind = this.visiting, body = this.bodies[kind];
+    this.hud?.fact(this.factIndex);
     sfx.pop();
+    if (this.detail) {
+      this.detail.visible = this.factIndex === 2;
+      if (this.detail.visible) {
+        this.detailStart = performance.now();
+        return;
+      }
+    }
     if (kind === 'sun') {
       hop(this.rocket, 0.18, 500);
-    } else if (kind === 'uranus') {
-      const spin = body.userData.spinner;
-      const start = spin.rotation.y;
-      animate(1600, (t) => { spin.rotation.y = start + t * TAU; });
-    } else if (kind === 'neptune') {
-      this.windUntil = performance.now() + 2200;
     } else if (kind === 'blackhole') {
       const glow = body.children.find((o) => o.isSprite);
       animate(1100, (t) => { glow.material.opacity = 0.28 + Math.sin(t * Math.PI) * 0.22; });
@@ -469,8 +557,21 @@ export class Space extends AreaMap {
   }
 
   showHud() {
-    spaceHud({ visiting: this.state === 'visiting', suggested: this.suggested === 'telescope',
-      onHome: () => this.returnHome(), onBack: () => this.backToMap(), onTelescope: () => this.openTelescope() });
+    const stop = this.visiting;
+    const active = () => this.alive && this.visiting === stop && !this.cameraMove;
+    this.hud = spaceHud({
+      labels: stop ? null : mapLabels(this.view), onStop: (kind) => this.tapStop(kind),
+      stop, visiting: !!stop, suggested: this.suggested === 'telescope',
+      onHome: () => this.returnHome(), onBack: () => this.backToMap(), onTelescope: () => this.openTelescope(),
+      onNext: () => { if (active()) this.fact(); },
+      onReplay: () => {
+        if (!active()) return;
+        this.detailStart = performance.now();
+        say(this.facts[stop][this.factIndex]);
+      },
+      onPlay: PLACES[stop]?.game ? () => { if (active()) this.game.startMission(stop); } : null,
+      onLand: stop === this.home ? () => { if (active()) return this.returnHome(); } : null,
+    });
   }
 
   openTelescope() {
@@ -487,8 +588,7 @@ export class Space extends AreaMap {
       else spin.rotation[g.userData.spinAxis || 'y'] += dt * (kind === 'venus' ? -0.07 : 0.12);
     }
     this.rocket.userData.flame.scale.y = 1 + Math.sin(t * 24) * 0.15;
-    this.wind.visible = this.visiting === 'neptune' && now < (this.windUntil || 0);
-    if (this.wind.visible) this.wind.position.copy(this.right).multiplyScalar(Math.sin(t * 7) * 0.8);
+    if (this.detail?.visible) this.detail.userData.move((now - this.detailStart) / 1000);
   }
 
   releaseWorld() {
@@ -617,7 +717,6 @@ export class Space extends AreaMap {
       this.map.visible = true;
       this.parkVehicle();
       this.changeState('waiting');
-      this.showHud();
       this.direct(SPACE_LINES.map);
     });
   }

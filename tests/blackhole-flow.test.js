@@ -47,7 +47,7 @@ registerHooks({ load(url, context, next) {
   };
     export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `
-    export const spaceHud = () => {}; export const launchHud = () => {};
+    export const spaceHud = (opts) => { globalThis.__hud = opts; }; export const launchHud = () => {};
     const earned = {};
     export const badges = { get: () => earned, add: (kind) => { earned[kind] = (earned[kind] || 0) + 1; return earned; } };
     export const missionHud = (options) => { globalThis.__hud = options; globalThis.__progress = []; globalThis.__celebration = null; };
@@ -517,6 +517,8 @@ test('the black hole stop starts the mission and returning parks the rocket ther
   const s = new Space({ startMission(kind) { missions.push(kind); } });
   s.enter();
   await s.tapStop('blackhole');
+  assert.deepEqual(missions, []);
+  globalThis.__hud.onPlay();
   assert.deepEqual(missions, ['blackhole']);
   assert.equal(s.routeIndex, 11);
   s.exit();

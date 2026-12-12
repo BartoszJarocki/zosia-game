@@ -7,6 +7,7 @@ import { stripeRows, patternUnit } from '../levels/jupiter.js';
 import { THINGS as SHALLOWS_THINGS } from '../levels/shallows.js';
 import { BOATS } from '../levels/port.js';
 import { numerals, STAR_COUNTS } from '../levels/stars.js';
+import { PLANETS } from '../levels/telescope.js';
 import { pick } from '../util.js';
 
 const NUM = ['zero', 'jeden', 'dwa', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem', 'osiem', 'dziewięć', 'dziesięć'];
@@ -283,6 +284,10 @@ export const SPACE_FACTS = {
     'Gwiazdy wyglądają jak kropeczki, bo są bardzo daleko.',
   ],
 };
+
+const ORDINALS = ['pierwsza', 'druga', 'trzecia', 'czwarta', 'piąta', 'szósta', 'siódma', 'ósma'];
+export const PLANET_ORDER_LINES = Object.fromEntries(PLANETS.map((kind, i) =>
+  [kind, `${TELESCOPE_NAMES[kind]} to ${ORDINALS[i]} planeta od Słońca.`]));
 
 export const SEA_LINES = {
   jackets: ['Zakładamy kamizelki!'],
@@ -769,6 +774,7 @@ export function allSegments(levels, allLetters) {
   add(Object.values(SPACE_INVITE).flat());
   add(Object.values(SPACE_TO));
   add(Object.values(SPACE_FACTS).flat());
+  add(Object.values(PLANET_ORDER_LINES));
   add(Object.values(SEA_LINES).flat());
   add(Object.values(SEA_INVITE).flat());
   add(Object.values(SEA_TO));

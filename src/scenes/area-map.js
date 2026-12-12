@@ -147,7 +147,10 @@ export class AreaMap extends Stage {
     window.addEventListener('pointerdown', this.activity, true);
     this.resize = () => {
       this.mapView = this.viewFor(innerWidth, innerHeight, this.at, this.suggested);
-      if (['waiting', 'flying'].includes(this.state) && !this.cameraMove) this.view = copyView(this.mapView);
+      if (['waiting', 'flying'].includes(this.state) && !this.cameraMove) {
+        this.view = copyView(this.mapView);
+        this.showHud();
+      }
     };
     window.addEventListener('resize', this.resize);
     if (this.state === 'launch') {
@@ -156,7 +159,6 @@ export class AreaMap extends Stage {
       this.startLaunch(first);
     } else {
       this.parkVehicle();
-      this.showHud();
       this.direct(this.returned ? this.lines.again : this.lines.map);
     }
     this.dullShadows();
@@ -200,7 +202,6 @@ export class AreaMap extends Stage {
     this.suggested = decision === 'invite' ? this.home : decision === 'suggest'
       ? this.suggest(session, this.order, this.at, getVisited(), games) : null;
     this.suggestion.visible = !!this.suggested && PLACES[this.suggested].stop !== false;
-    this.showHud();
     this.updateSuggestion(0);
     this.resize();
     if (decision === 'home') { this.returnHome(this.lines.goodnight); return; }
@@ -225,7 +226,7 @@ export class AreaMap extends Stage {
     }
     if (this.state === 'flying' && kind === this.heading) return;
     if (!['waiting', 'flying'].includes(this.state)) return;
-    if (kind === this.home) return this.returnHome();
+    if (kind === this.home && (!this.config.visitFirst || this.suggested === kind)) return this.returnHome();
     if (this.state === 'flying') hush(); // a new course: the line for the old stop stops
     this.changeState('flying');
     this.heading = kind;
@@ -275,27 +276,30 @@ export class AreaMap extends Stage {
     const session = getSession();
     session.lastActiveAt = Date.now();
     const visited = (session.visited ||= {});
+    const first = this.lines.more && !this.order.some((k) => visited[k]);
     visited[kind] = (visited[kind] || 0) + 1;
-    if (PLACES[kind].game) return this.game.startMission(kind); // (which records the visit)
-    recordVisit(kind);
+    if (PLACES[kind].game) {
+      if (!this.config.visitFirst) return this.game.startMission(kind);
+    } else recordVisit(kind);
     const revision = this.revision;
     this.hideOtherStops(kind);
     await this.moveView(this.visitView(kind));
     if (!this.alive || revision !== this.revision) return;
     const lines = this.facts[kind];
-    this.factIndex = lines.length > 2 ? 2 : lines.length > 1 ? 1 : 0;
+    this.factIndex = lines.length > 1 ? 1 : 0;
     this.showHud();
     this.activity();
-    say(this.facts[kind].slice(0, 2));
+    const intro = lines.slice(0, 2);
+    say(first ? [...intro, ...this.lines.more] : intro);
   }
 
   fact() {
+    if (!this.alive || !this.visiting || this.cameraMove) return;
     const lines = this.facts[this.visiting];
-    const line = lines[this.factIndex] ?? lines[0];
-    this.factIndex = lines.length > 1 && this.factIndex + 1 < lines.length ? this.factIndex + 1 : lines.length > 1 ? 1 : 0;
+    if (lines.length > 1) this.factIndex = this.factIndex < lines.length - 1 ? this.factIndex + 1 : 1;
     this.activity();
     this.react();
-    say(this.factLine(this.visiting, line));
+    say(lines[this.factIndex]);
   }
 
   showMap() {
@@ -315,7 +319,6 @@ export class AreaMap extends Stage {
     await this.moveView(this.mapView);
     if (!this.alive || revision !== this.revision) return;
     this.changeState('waiting');
-    this.showHud();
     this.direct(this.lines.again);
   }
 
@@ -352,7 +355,7 @@ export class AreaMap extends Stage {
     let left = Infinity, right = -Infinity;
     const p = new THREE.Vector3();
     stop.updateWorldMatrix(true, true);
-    stop.traverse((o) => {
+    stop.traverseVisible((o) => {
       if (!o.isMesh || o === stop.userData.hit || o.userData.patch) return;
       const at = o.geometry.getAttribute('position');
       for (let i = 0; i < at.count; i++) {
@@ -434,8 +437,6 @@ export class AreaMap extends Stage {
   stopFlight() {}
 
   resetVehicleLook() {}
-
-  factLine(kind, line) { return line; }
 
   showHud() {}
 

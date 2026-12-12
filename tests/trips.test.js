@@ -109,9 +109,12 @@ test('a flight goes straight to the stop she tapped with one line, and a tap on 
   assert.deepEqual(path.map((x, i) => i === 0 || x > path[i - 1]), path.map(() => true), 'never stops or turns back on the way');
   assert.equal(path.at(-1), stars);
   glide.resolve();
-  await trip;
-  assert.deepEqual(started, ['stars']);
   assert.deepEqual(lines, ['Lecimy do gwiazd!'], 'one line, no stop named on the way');
+
+  await settle();
+  await trip;
+  assert.equal(s.visiting, 'stars');
+  assert.deepEqual(started, []);
 
   const back = new Space({ startMission(kind) { started.push(kind); } });
   back.enter();
@@ -132,10 +135,13 @@ test('a flight goes straight to the stop she tapped with one line, and a tap on 
   turn.fn(0);
   assert.equal(back.routeIndex, midway, 'it turns where it is');
   play(turn);
+  assert.deepEqual(lines, ['Lecimy na Marsa!']);
+  await settle();
   await Promise.all([toStars, toMars]);
   assert.equal(back.routeIndex, mars);
-  assert.deepEqual(started, ['stars', 'mars']);
-  assert.deepEqual(lines, ['Lecimy na Marsa!']);
+  assert.deepEqual(started, []);
+  assert.equal(back.visiting, 'mars');
+  assert.equal(lines[1], 'To jest Mars.');
   s.exit(); back.exit();
 });
 
