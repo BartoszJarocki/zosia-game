@@ -6,6 +6,14 @@ const WINDOW_S = 3;  // judge every 3 s of full-rate frames
 const SLOW_FPS = 42; // under this: step down
 const FAST_FPS = 57; // over this two windows in a row: step up
 
+export const QUALITY = {
+  high: { tier: 'high', slow: 'medium-locked' },
+  medium: { tier: 'medium', slow: 'low', fast: 'high' },
+  low: { tier: 'low', fast: 'medium' },
+  'medium-locked': { tier: 'medium', slow: 'low-locked' },
+  'low-locked': { tier: 'low', fast: 'medium-locked' },
+};
+
 export const createWatch = () => ({ frames: 0, seconds: 0, fastWindows: 0 });
 
 /**

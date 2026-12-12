@@ -98,7 +98,7 @@ export class AreaMap extends Stage {
     this.visiting = null;
     this.revision = 0;
     this.view = launch ? copyView(this.padView()) : this.viewFor(globalThis.innerWidth || 1180, globalThis.innerHeight || 820, this.home, null);
-    this.post = { tilt: 0, ao: false };
+    this.post = { tilt: 0, bloom: () => this.state !== 'waiting' || !!this.cameraMove };
     this.drift = 0;
     this.routeIndex = this.order.indexOf(this.layout[at] ? at : this.home);
     this.returned = PLACES[at]?.game === true;
