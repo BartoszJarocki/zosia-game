@@ -413,17 +413,7 @@ function helmet(who, radius) {
   return g;
 }
 
-function sunglasses(pup) {
-  const g = new THREE.Group();
-  g.userData.dynamic = true;
-  for (const x of [-0.24, 0.24]) g.add(mesh(new THREE.SphereGeometry(0.2, 16, 12), mat('#192f50'), { x, y: 0.07, z: 0.58, s: [1.1, 0.72, 0.35], shadow: false }));
-  g.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 8), mat('#192f50'), { y: 0.07, z: 0.61, rz: Math.PI / 2, shadow: false }));
-  pup.userData.parts.head.add(g);
-  g.visible = false;
-  return g;
-}
-
-function crewPortrait(girl, pup, glasses, shaded) {
+function crewPortrait(girl, pup) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#244b87');
   scene.add(new THREE.HemisphereLight('#ffffff', '#a8c8ee', 2.4));
@@ -432,7 +422,6 @@ function crewPortrait(girl, pup, glasses, shaded) {
   scene.add(key);
   const saved = [girl, pup].map((g) => ({ parent: g.parent, position: g.position.clone(), scale: g.scale.clone() }));
   [girl, pup].forEach((g, i) => { scene.add(g); g.scale.setScalar(0.8); g.position.set(i ? 0.48 : -0.48, i ? -1.24 : -1.4, 0); });
-  glasses.visible = shaded;
   const cam = new THREE.OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0.1, 10);
   cam.position.set(0, 0, 5);
   const target = new THREE.WebGLRenderTarget(256, 256);
@@ -441,7 +430,6 @@ function crewPortrait(girl, pup, glasses, shaded) {
   renderer.render(scene, cam);
   renderer.setRenderTarget(previous);
   [girl, pup].forEach((g, i) => { saved[i].parent.add(g); g.position.copy(saved[i].position); g.scale.copy(saved[i].scale); });
-  glasses.visible = false;
   return target;
 }
 
@@ -503,7 +491,7 @@ export class Space extends AreaMap {
   }
 
   onVehicleReady() {
-    this.rocket.userData.window.material.map = this.portraits[0].texture;
+    this.rocket.userData.window.material.map = this.portrait.texture;
     this.rocket.userData.window.material.color.set('#ffffff');
     this.rocket.userData.window.material.needsUpdate = true;
   }
@@ -543,7 +531,7 @@ export class Space extends AreaMap {
 
   shrinkVehicle(t) { this.vehicle.scale.setScalar(1.05 - t * 0.5); }
 
-  resetVehicleLook() { this.rocket.userData.window.material.map = this.portraits[0].texture; }
+  resetVehicleLook() { this.rocket.userData.window.material.map = this.portrait.texture; }
 
   hideOtherStops(kind) {
     this.road.visible = false;
@@ -563,17 +551,15 @@ export class Space extends AreaMap {
     return { pos: look.clone().addScaledVector(forward(this.face), distance), look, minWidth: r * (kind === 'sun' ? 6.3 : kind === 'blackhole' ? 4.8 : 2.9) };
   }
 
-  factLine(kind, line) { return kind === 'sun' ? [line, ...SPACE_LINES.sunglasses] : line; }
-
   react() {
     const kind = this.visiting, body = this.bodies[kind];
     sfx.pop();
     if (kind === 'sun') {
-      this.rocket.userData.window.material.map = this.portraits[1].texture;
       hop(this.rocket, 0.18, 500);
     } else if (kind === 'uranus') {
-      const start = body.rotation.z;
-      animate(1600, (t) => { body.rotation.z = start + t * TAU; });
+      const spin = body.userData.spinner;
+      const start = spin.rotation.y;
+      animate(1600, (t) => { spin.rotation.y = start + t * TAU; });
     } else if (kind === 'neptune') {
       this.windUntil = performance.now() + 2200;
     } else if (kind === 'blackhole') {
@@ -608,7 +594,7 @@ export class Space extends AreaMap {
 
   releaseWorld() {
     this.launchUi?.remove();
-    this.portraits?.forEach((p) => p.dispose());
+    this.portrait.dispose();
     const textures = new Set();
     this.scene.traverse((o) => {
       for (const m of [o.material].flat().filter(Boolean)) {
@@ -626,9 +612,8 @@ export class Space extends AreaMap {
     this.crew.add(this.girl, this.pup);
     this.scene.add(this.crew);
     this.helmets = [helmet(this.girl, 0.76), helmet(this.pup, 0.9)];
-    this.glasses = sunglasses(this.pup);
     noShadows(this.crew);
-    this.portraits = [false, true].map((shaded) => crewPortrait(this.girl, this.pup, this.glasses, shaded));
+    this.portrait = crewPortrait(this.girl, this.pup);
     this.crew.visible = false;
   }
 
@@ -690,7 +675,7 @@ export class Space extends AreaMap {
   /** The crew is in the rocket: their faces in its window. */
   board() {
     this.crew.visible = false;
-    this.rocket.userData.window.material.map = this.portraits[0].texture;
+    this.rocket.userData.window.material.map = this.portrait.texture;
     this.rocket.userData.window.material.color.set('#ffffff');
     this.rocket.userData.window.material.needsUpdate = true;
   }

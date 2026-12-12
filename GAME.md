@@ -563,7 +563,7 @@ ring). Each piece mends a little of its hole; when the rings are whole, Saturn t
 
 ### 🤍 Pluto's Heart · `pluto`
 
-The rocket lands on Pluto, a small pale planet with a big, soft heart on its front, dim at first. Chase
+The rocket lands on Pluto, a pale dwarf planet with a big, soft heart on its front, dim at first. Chase
 watches from his round window. On the icy ground lie a few shapes, all one colour, and Chase asks for one
 by name ("Gdzie jest owal?"), a different one each round. Each shape she finds floats up into Pluto's heart,
 which shines a little brighter, and Chase names it ("Super! To jest owal!").
@@ -605,7 +605,7 @@ in the rocket and cheers.
 - **types**: each kind appears, kinds alternate, and the last round is always `drop` with auto on.
   `drop` asks "Wypuść trzy kamyki!": tap a pebble or drag it towards the window. Each pebble spirals
   into the black hole's glowing ring and lights one bead under the window, counted aloud, so she can
-  still count what she sent. "Czarna dziura świeci jak lampka!" comes once a visit, after her first drop.
+  still count what she sent. "Wokół czarnej dziury świeci gorący gaz." comes once a visit, after her first drop.
   `away` is taking away: the shelf fills with pebbles ("Trzy kamyki!"), the last ones lift off 0.4 s
   apart and spiral in, each leaving a pale outline where it lay ("Jeden wpadł."), then "Ile zostało?"
   and three numeral tiles: what is left, what there was, and a neighbour of what is left. She can tap

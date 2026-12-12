@@ -85,7 +85,13 @@ test('every launch, flight and fact line reaches the voice recorder as a sentenc
   assert.equal(SPACE_LINES.mars, undefined);
   assert.deepEqual(Object.keys(SPACE_INVITE), Object.keys(SPACE_TO));
   assert.equal(SPACE_TO.mars, 'Lecimy na Marsa!');
-  assert.deepEqual(SPACE_FACTS.sun, ['To jest Słońce.', 'Słońce to gwiazda.', 'Nie patrzymy prosto na Słońce.']);
+  assert.equal(SPACE_TO.earth, 'Lecimy na Ziemię!');
+  assert.ok(SPACE_LINES.more.length);
+  assert.ok(SPACE_FACTS.sun.includes('Nie patrzymy prosto na Słońce.'));
+  for (const [kind, lines] of Object.entries(SPACE_FACTS)) {
+    assert.equal(lines.length, 4, kind);
+    assert.equal(new Set(lines).size, 4, kind);
+  }
   assert.deepEqual(Object.keys(SPACE_FACTS), placesIn('space').filter((k) => PLACES[k].stop !== false));
 });
 

@@ -140,7 +140,7 @@ export const HOME_TASKS = {
 export const PLACE_LINES = Object.fromEntries(Object.entries(PLACE_TO).map(([k, to]) => [k, `Jedziemy ${to}!`]));
 
 const SPACE_DESTINATIONS = {
-  sun: 'w stronę Słońca', mercury: 'na Merkurego', venus: 'na Wenus',
+  sun: 'w stronę Słońca', mercury: 'na Merkurego', venus: 'na Wenus', earth: 'na Ziemię',
   moon: 'na Księżyc', mars: 'na Marsa', jupiter: 'do Jowisza',
   saturn: 'do Saturna', uranus: 'do Urana', neptune: 'do Neptuna',
   pluto: 'na Plutona', blackhole: 'zobaczyć czarną dziurę', comet: 'do komety', stars: 'do gwiazd',
@@ -159,7 +159,7 @@ export const SPACE_LINES = {
   home: ['Wracamy do domu!'],
   goodnight: ['Robi się późno. Wracamy do domu!'],
   inviteHome: ['Czas wracać do domu! Polecimy na Ziemię?'],
-  sunglasses: [`${pup} zakłada okulary przeciwsłoneczne!`],
+  more: ['Dotknij obrazka, a opowiem ci więcej!'],
 };
 
 export const SPACE_INVITE = Object.fromEntries(Object.entries(SPACE_DESTINATIONS).map(([kind, to]) => [kind, [`Może polecimy ${to}?`]]));
@@ -184,7 +184,7 @@ export const TELESCOPE_FEATURES = {
 };
 export const TELESCOPE_AFTER = {
   mercury: 'Merkurym', venus: 'Wenus', earth: 'Ziemi', mars: 'Marsie',
-  jupiter: 'Jowiszu', saturn: 'Saturnie', uranus: 'Uranie', neptune: 'Neptunie',
+  jupiter: 'Jowiszu', saturn: 'Saturnie', uranus: 'Uranie',
 };
 
 const STAR_PICTURE_LINES = {
@@ -195,21 +195,93 @@ const STAR_PICTURE_LINES = {
   dipper: 'To Wielki Wóz! Wielki Wóz to siedem gwiazd.',
 };
 
+const BLACK_HOLE_GLOW = 'Wokół czarnej dziury świeci gorący gaz.';
+
 export const SPACE_FACTS = {
-  sun: ['To jest Słońce.', 'Słońce to gwiazda.', 'Nie patrzymy prosto na Słońce.'],
-  mercury: ['To jest Merkury.', 'Merkury jest najbliżej Słońca.', 'To najmniejsza planeta.'],
-  venus: ['To jest Wenus.', 'Wenus to najgorętsza planeta.'],
-  earth: ['To nasza Ziemia.', 'Na Ziemi jest dużo wody.'],
-  moon: ['To jest Księżyc.', 'Księżyc świeci światłem Słońca.', 'Księżyc widać też w dzień.'],
-  mars: ['To jest Mars.', 'Mars jest czerwony jak rdza.', 'Mars ma dwa małe księżyce.'],
-  jupiter: ['To jest Jowisz.', 'Jowisz to największa planeta.', 'Czerwona plama to wielka burza.'],
-  saturn: ['To jest Saturn.', 'Saturn ma wielkie pierścienie.', 'Są z lodu i skał.'],
-  uranus: ['To jest Uran.', 'Uran toczy się jak piłka.'],
-  neptune: ['To jest Neptun.', 'Neptun jest najdalej od Słońca.', 'Tu wieją najmocniejsze wiatry.'],
-  pluto: ['To jest Pluton.', 'Pluton to planeta karłowata.', 'Pluton ma jasne serduszko.'],
-  blackhole: ['To jest czarna dziura.', 'Czarna dziura mocno przyciąga.', 'Jest bardzo, bardzo daleko.'],
-  comet: ['To jest kometa.', 'Kometa to kula lodu i pyłu.', 'Ogon rośnie blisko Słońca.'],
-  stars: ['To są gwiazdy.', 'Wielki Wóz to siedem gwiazd.'],
+  sun: [
+    'To jest Słońce.',
+    'Słońce to gwiazda, która daje nam światło i ciepło.',
+    'Wokół Słońca krąży osiem planet.',
+    'Nie patrzymy prosto na Słońce.',
+  ],
+  mercury: [
+    'To jest Merkury.',
+    'Te okrągłe dołki to kratery.',
+    'Kratery powstały, gdy w Merkurego uderzyły skały z kosmosu.',
+    'Merkury to najmniejsza planeta i jest najbliżej Słońca.',
+  ],
+  venus: [
+    'To jest Wenus.',
+    'Gęste chmury otulają całą Wenus.',
+    'Gazy wokół Wenus trzymają ciepło jak kołdra.',
+    'Na Wenus jest goręcej niż na Merkurym!',
+  ],
+  earth: [
+    'To nasza Ziemia.',
+    'Te niebieskie plamy to morza i oceany.',
+    'Wokół Ziemi krąży Księżyc.',
+    'Dzięki światłu Słońca na Ziemi rosną drzewa.',
+  ],
+  moon: [
+    'To jest Księżyc.',
+    'Na Księżycu są kratery, tak jak na Merkurym.',
+    'Księżyc odbija światło Słońca.',
+    'Księżyc widać też w dzień.',
+  ],
+  mars: [
+    'To jest Mars.',
+    'To rdza w pyle barwi Marsa na czerwono.',
+    'Mars ma dwa małe księżyce.',
+    'Na Marsie też jest lód!',
+  ],
+  jupiter: [
+    'To jest Jowisz.',
+    'Te kolorowe paski na Jowiszu to chmury.',
+    'Wielka Czerwona Plama to ogromna burza.',
+    'Jowisz jest największą planetą w Układzie Słonecznym.',
+  ],
+  saturn: [
+    'To jest Saturn.',
+    'Saturn ma wielkie pierścienie.',
+    'Pierścienie tworzą kawałki lodu i skał.',
+    'Niektóre bryły lodu są tak duże jak dom!',
+  ],
+  uranus: [
+    'To jest Uran.',
+    'Uran kręci się na boku.',
+    'Uran też ma pierścienie, ale są bardzo cienkie.',
+    'Na Uranie nie ma twardej ziemi, na której można stanąć.',
+  ],
+  neptune: [
+    'To jest Neptun.',
+    'Ze wszystkich planet Neptun jest najdalej od Słońca.',
+    'Na Neptunie wieją silniejsze wiatry niż na Ziemi!',
+    'Neptun ma pierścienie, ale trudno je zobaczyć.',
+  ],
+  pluto: [
+    'To jest Pluton.',
+    'Pluton to planeta karłowata.',
+    'Widzisz jasną plamę w kształcie serca?',
+    'Na Plutonie są góry z lodu!',
+  ],
+  blackhole: [
+    'To jest czarna dziura.',
+    'Z czarnej dziury nie wydostaje się nawet światło.',
+    BLACK_HOLE_GLOW,
+    'Ta czarna dziura jest bardzo daleko od Ziemi.',
+  ],
+  comet: [
+    'To jest kometa.',
+    'Gdy kometa zbliża się do Słońca, rośnie jej ogon.',
+    'W środku komety są lód i pył.',
+    'Słońce ogrzewa lód, a z lodu powstaje gaz.',
+  ],
+  stars: [
+    'To są gwiazdy.',
+    'Siedem gwiazd tworzy na niebie Wielki Wóz.',
+    'Gwiazdy świecą własnym światłem, tak jak Słońce.',
+    'Gwiazdy wyglądają jak kropeczki, bo są bardzo daleko.',
+  ],
 };
 
 export const SEA_LINES = {
@@ -357,13 +429,13 @@ export const T = {
   blackholeDrop: (n) => [`Wypuść ${NUM[n]} ${n === 1 ? 'kamyk' : n < 5 ? 'kamyki' : 'kamyków'}!`],
   blackholeDropShort: (n) => [`${cap(NUM[n])} ${n === 1 ? 'kamyk' : n < 5 ? 'kamyki' : 'kamyków'}!`],
   blackholeHelp: () => ['Dotknij kamyka, to poleci!'],
-  blackholeGlow: () => ['Czarna dziura świeci jak lampka!'],
+  blackholeGlow: () => [BLACK_HOLE_GLOW],
   blackholeButton: () => ['Dotknij guzika, kiedy skończysz!'],
   blackholeTooFew: () => ['Za mało! Wypuść jeszcze!'],
   blackholeTooMany: () => ['Za dużo! Policz jeszcze raz!'],
   blackholeFell: (k) => [`${cap(NUM[k])} ${k === 1 ? 'wpadł' : k < 5 ? 'wpadły' : 'wpadło'}.`],
   blackholeLeft: () => ['Ile zostało?'],
-  blackholeDone: () => ['Brawo! Czarna dziura świeci od twoich kamyków!'],
+  blackholeDone: () => ['Brawo! Policzyłaś kamyki!'],
   saturnStart: () => ['Jesteśmy przy Saturnie! Pierścienie się rozsypały. Pomożesz je naprawić?'],
   saturnNamed: (kind) => [SATURN[kind].name, SATURN[kind].ring],
   saturnWhich: () => ['Lód czy skała? Gdzie to pasuje?'],
