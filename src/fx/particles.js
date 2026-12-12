@@ -7,8 +7,8 @@ const hdr = (hex, k = 2.4) => new THREE.Color(hex).multiplyScalar(k);
 const GOLD = ['#ffd84a', '#fff1a8', '#ffb703'];
 const RAINBOW = ['#ff5d73', '#ffd84a', '#5ce1e6', '#7cff6b', '#c77dff', '#ff9f1c'];
 
-let starGeo = null;
-const getStarGeo = () => (starGeo ||= new THREE.ShapeGeometry(starShape(1, 0.45)));
+const starGeo = new THREE.ShapeGeometry(starShape(1, 0.45));
+starGeo.userData.shared = true;
 const matCache = new Map();
 const glow = (hex, k) => {
   const key = hex + k;
@@ -18,29 +18,39 @@ const glow = (hex, k) => {
 
 /** Burst of spinning stars at a point. */
 export function sparkle(stage, pos, { count = 18, colors = GOLD, size = 0.16, speed = 3, life = 0.95 } = {}) {
-  const parts = [];
-  for (let i = 0; i < count; i++) {
-    const p = new THREE.Mesh(getStarGeo(), glow(colors[i % colors.length], 2.6));
-    p.position.copy(pos);
+  const stars = new THREE.InstancedMesh(starGeo, glow('#ffffff', 2.6), count);
+  stars.frustumCulled = false;
+  const origin = pos.clone(), star = new THREE.Object3D();
+  const color = new THREE.Color();
+  const parts = Array.from({ length: count }, (_, i) => {
+    stars.setColorAt(i, color.set(colors[i % colors.length]));
     const a = Math.random() * Math.PI * 2, up = 0.35 + Math.random() * 0.9;
-    p.userData.v = new THREE.Vector3(Math.cos(a) * (1 - up * 0.5), up, Math.sin(a) * (1 - up * 0.5)).multiplyScalar(speed * (0.6 + Math.random() * 0.6));
-    p.userData.spin = (Math.random() - 0.5) * 12;
-    p.scale.setScalar(size);
-    stage.scene.add(p);
-    parts.push(p);
+    const velocity = new THREE.Vector3(Math.cos(a) * (1 - up * 0.5), up, Math.sin(a) * (1 - up * 0.5)).multiplyScalar(speed * (0.6 + Math.random() * 0.6));
+    return { velocity, spin: (Math.random() - 0.5) * 12 };
+  });
+
+  function pose(t) {
+    star.scale.setScalar(size * (1 - 0.7 * t / life));
+    for (let i = 0; i < count; i++) {
+      const { velocity, spin } = parts[i];
+      star.position.copy(origin).addScaledVector(velocity, t);
+      star.position.y -= 2.5 * t * t;
+      star.lookAt(stage.cameraPosition);
+      star.rotateZ(spin * t);
+      star.updateMatrix();
+      stars.setMatrixAt(i, star.matrix);
+    }
+    stars.instanceMatrix.needsUpdate = true;
   }
+  pose(0);
+  stage.scene.add(stars);
   let t = 0;
   const off = stage.onUpdate((dt) => {
     t += dt;
-    const k = Math.max(0, 1 - t / life);
-    for (const p of parts) {
-      p.userData.v.y -= 5 * dt;
-      p.position.addScaledVector(p.userData.v, dt);
-      p.rotation.z += p.userData.spin * dt;
-      p.lookAt(stage.cameraPosition);
-      p.scale.setScalar(size * (0.3 + 0.7 * k) * (k > 0 ? 1 : 0.0001));
-    }
-    if (t >= life) { parts.forEach((p) => p.removeFromParent()); off(); }
+    if (t < life) return pose(t);
+    stars.removeFromParent();
+    stars.dispose();
+    off();
   });
 }
 
