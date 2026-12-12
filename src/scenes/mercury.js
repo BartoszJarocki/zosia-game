@@ -152,7 +152,7 @@ export class MercuryMission extends Mission {
   async makeTiles(nums) {
     const colors = shuffle(TILE_COLORS);
     const blocks = nums.map((num, i) => {
-      const map = glyphTexture(String(num), { bg: colors[i], dots: this.L.labels === 'both' ? num : 0 });
+      const map = glyphTexture(String(num), { solid: true, bg: colors[i], dots: this.L.labels === 'both' ? num : 0 });
       this.roundMaps.push(map);
       const b = mesh(rbox(TILE, TILE, 0.32, 0.16), new THREE.MeshStandardMaterial({ map, roughness: 0.6 }), {
         x: (i - (nums.length - 1) / 2) * TILE_GAP, y: TILE / 2, z: TILE_Z, shadow: false,

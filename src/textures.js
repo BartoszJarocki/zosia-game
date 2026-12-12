@@ -20,19 +20,24 @@ export const DICE = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2
  * Big glyph on a colored rounded square. Optional dots underneath (for numbers): in rows of five, or as dice
  * pips (layout 'dice', 1–6: recognisable at a glance without counting). No text: the dots fill the square.
  */
-export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, border = '#ffffff', layout = 'line' } = {}) {
-  const key = [text, bg, fg, dots, border, layout].join('|');
+export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, border = '#ffffff', layout = 'line', solid = false } = {}) {
+  const key = [text, bg, fg, dots, border, layout, solid].join('|');
   if (cache.has(key)) return cache.get(key);
   const S = 512;
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const c = cv.getContext('2d');
   c.fillStyle = border;
-  roundRect(c, 0, 0, S, S, 70);
-  c.fill();
-  c.fillStyle = bg;
-  roundRect(c, 22, 22, S - 44, S - 44, 56);
-  c.fill();
+  if (solid) {
+    c.fillRect(0, 0, S, S);
+    paintBlock(c, bg);
+  } else {
+    roundRect(c, 0, 0, S, S, 70);
+    c.fill();
+    c.fillStyle = bg;
+    roundRect(c, 22, 22, S - 44, S - 44, 56);
+    c.fill();
+  }
   c.fillStyle = fg;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
@@ -42,6 +47,11 @@ export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, b
   c.lineWidth = 18;
   c.strokeStyle = 'rgba(0,0,0,0.25)';
   const ty = dots ? S * 0.42 : S * 0.54;
+  if (solid) {
+    c.fillStyle = 'rgba(65, 24, 21, 0.33)';
+    c.fillText(text, S / 2, ty + 13);
+    c.fillStyle = fg;
+  }
   c.strokeText(text, S / 2, ty);
   c.fillText(text, S / 2, ty);
   if (dots && layout === 'dice' && DICE[dots]) {
@@ -80,6 +90,33 @@ export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, b
   tex.anisotropy = 4;
   cache.set(key, tex);
   return tex;
+}
+
+function paintBlock(c, bg) {
+  c.save();
+  c.strokeStyle = 'rgba(177, 108, 48, 0.13)';
+  for (let y = 4; y < 512; y += 9) {
+    c.lineWidth = 2 + Math.sin(y);
+    c.beginPath();
+    c.moveTo(0, y);
+    c.bezierCurveTo(180, y + 13, 265, y - 10 + Math.cos(y) * 9, 512, y + 3);
+    c.stroke();
+  }
+  roundRect(c, 26, 26, 460, 460, 60);
+  const paint = c.createLinearGradient(0, 26, 0, 486);
+  paint.addColorStop(0, shade(bg, 0.12));
+  paint.addColorStop(0.42, bg);
+  paint.addColorStop(1, shade(bg, -0.22));
+  c.fillStyle = paint;
+  c.fill();
+  c.lineWidth = 6;
+  c.strokeStyle = 'rgba(90, 43, 13, 0.22)';
+  c.stroke();
+  roundRect(c, 35, 35, 442, 442, 52);
+  c.lineWidth = 4;
+  c.strokeStyle = 'rgba(255, 255, 225, 0.42)';
+  c.stroke();
+  c.restore();
 }
 
 export const TILE_COLORS = ['#ef4444', '#2563eb', '#16a34a', '#9333ea', '#f97316', '#db2777', '#0891b2'];

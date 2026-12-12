@@ -137,7 +137,7 @@ export class LettersMission extends Mission {
       const offKitten = this.onUpdate((dt, t) => kitten.userData.idle(t));
 
       opts.forEach((letter, i) => {
-        const m = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { bg: colors[i] }), roughness: 0.45 });
+        const m = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { solid: true, bg: colors[i] }), roughness: 0.45 });
         const b = new THREE.Mesh(rbox(2, 2, 2, 0.22), m);
         b.castShadow = b.receiveShadow = true;
         b.position.x = (i - (n - 1) / 2) * gap;

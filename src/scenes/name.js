@@ -179,7 +179,7 @@ class LetterTrain extends Mission {
       this.train.updateMatrixWorld(true);
       [...this.word].forEach((letter, i) => {
         if (this.fill.includes(i)) return;
-        const b = new THREE.Mesh(rbox(1.25, 1.25, 1.25, 0.14), new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { bg: colors0[i % colors0.length] }), roughness: 0.45 }));
+        const b = new THREE.Mesh(rbox(1.25, 1.25, 1.25, 0.14), new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { solid: true, bg: colors0[i % colors0.length] }), roughness: 0.45 }));
         b.castShadow = true;
         b.position.copy(this.train.localToWorld(this.train.userData.slots[i].clone()));
         this.scene.add(b);
@@ -195,7 +195,7 @@ class LetterTrain extends Mission {
     const colors = shuffle(TILE_COLORS);
     const perRow = Math.ceil(letters.length / rows);
     this.blocks = letters.map((letter, i) => {
-      const m = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { bg: colors[i % colors.length] }), roughness: 0.45 });
+      const m = new THREE.MeshStandardMaterial({ map: glyphTexture(showLetter(letter), { solid: true, bg: colors[i % colors.length] }), roughness: 0.45 });
       const b = new THREE.Mesh(rbox(1.25, 1.25, 1.25, 0.14), m);
       b.castShadow = b.receiveShadow = true;
       const row = Math.floor(i / perRow), col = i % perRow, inRow = Math.min(perRow, letters.length - row * perRow);

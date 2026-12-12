@@ -91,7 +91,7 @@ export class PicnicMission extends Mission {
   spread(n, at, { numeral = false, row = false, y = 0.16 } = {}) {
     const items = [];
     if (numeral) {
-      const card = new THREE.Mesh(rbox(2.2, 0.16, 2.2, 0.08), [mat('#fff'), mat('#fff'), new THREE.MeshStandardMaterial({ map: glyphTexture(String(n), { bg: NUMERAL_BG }) }), mat('#fff'), mat('#fff'), mat('#fff')]);
+      const card = new THREE.Mesh(rbox(2.2, 0.16, 2.2, 0.08), [mat('#fff'), mat('#fff'), new THREE.MeshStandardMaterial({ map: glyphTexture(String(n), { solid: true, bg: NUMERAL_BG }) }), mat('#fff'), mat('#fff'), mat('#fff')]);
       card.position.copy(at).setY(0.12);
       card.userData.treat = true;
       card.userData.num = n;
@@ -183,7 +183,7 @@ export class PicnicMission extends Mission {
         lined = true;
         sfx.whoosh();
         if (numerals) {
-          groups.forEach((g, i) => g.forEach((card) => { card.material[2].map = glyphTexture(String(counts[i]), { bg: NUMERAL_BG, dots: counts[i] }); hop(card, 0.3); }));
+          groups.forEach((g, i) => g.forEach((card) => { card.material[2].map = glyphTexture(String(counts[i]), { solid: true, bg: NUMERAL_BG, dots: counts[i] }); hop(card, 0.3); }));
           return;
         }
         groups.forEach((g, i) => g.forEach((b, k) => {

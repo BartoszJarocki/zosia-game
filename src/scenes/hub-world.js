@@ -86,7 +86,7 @@ export function addWorld(hub, world, unseen = [], { places, houses = [] }) {
     const letters = (CONFIG.childName || 'ABC').toUpperCase().slice(0, 3);
     const train = makeTrain(letters.length);
     [...letters].forEach((l, i) => {
-      const blk = new THREE.Mesh(rbox(0.95, 0.95, 0.95, 0.1), new THREE.MeshStandardMaterial({ map: glyphTexture(l, { bg: ['#9333ea', '#db2777', '#0891b2'][i] }), roughness: 0.45 }));
+      const blk = new THREE.Mesh(rbox(0.95, 0.95, 0.95, 0.1), new THREE.MeshStandardMaterial({ map: glyphTexture(l, { solid: true, bg: ['#9333ea', '#db2777', '#0891b2'][i] }), roughness: 0.45 }));
       blk.position.copy(train.userData.slots[i]).add(new THREE.Vector3(0, -0.15, 0));
       train.add(blk);
     });
