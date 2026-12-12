@@ -40,9 +40,11 @@ function bounds(s, aspect) {
   s.update(0, 0);
   frame(s);
   const projection = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  const bubbleBottom = aspect > 1 ? 228 / 820 : 250 / 1180;
-  const preloaded = s.placed.filter((p) => !p.mine).map((p) => p.block);
-  return [...s.blocks, ...preloaded].map((block) => {
+  const bubbleBottom = aspect > 1 ? 237 / 820 : 258 / 1180;
+  const objects = [...s.blocks];
+  for (const p of s.placed ?? []) if (!p.mine) objects.push(p.block);
+  if (s.card) objects.push(s.card);
+  return objects.map((block) => {
     const b = new Box3().setFromObject(block).applyMatrix4(projection);
     assert.ok(b.min.x >= -1 && b.max.x <= 1 && b.min.y >= -1 && b.max.y < 1 - 2 * bubbleBottom, `${s.word} at ${aspect}: ${JSON.stringify(b)}`);
     return b;
@@ -78,3 +80,17 @@ for (const [level, word] of [[4, 'ZOSIA'], [5, 'MAMA'], [6, 'BERNADKA'], [8, 'BE
     assert.deepEqual(loaded, [...word].map((c, i) => [i, c]));
   });
 }
+
+test('the syllable example card clears the expanded word bubble after a turn', async () => {
+  camera.aspect = tall;
+  CONFIG.level = 12;
+  const s = NameMission({});
+  s.meadow = noop;
+  s.build();
+  s.round(0);
+  await tick();
+  await tick();
+  s.card.userData.onTap(s.card);
+  bounds(s, wide);
+  bounds(s, tall);
+});

@@ -501,7 +501,7 @@ class SyllableTrain extends Mission {
     this.trainX = -(this.span / 2 - 1.1);
     this.cardX = this.trainX + 1.9 + (this.cars - 1) * STEP + 2;
     const minWidth = Math.max(14, (this.cardX + 1) * 2, ((this.layout.heroX + 1) * 2) / 0.8);
-    this.view = { pos: new THREE.Vector3(0, 6.2, 11.5), look: new THREE.Vector3(0, 1.4, 0.3), minWidth };
+    this.view = { pos: new THREE.Vector3(0, 7.1, 12.5), look: new THREE.Vector3(0, 2.4, 0.3), minWidth };
     this.post = { tilt: 0.35, focus: 0.42, band: 0.3 };
     this.blocks = [];
     this.ghosts = [];

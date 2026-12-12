@@ -125,6 +125,8 @@ for (const screen of screensArg.split(',')) {
         if (state.card) {
           await tap(state.card);
           await page.waitForFunction(() => window.__pup.getStage().example);
+          await page.waitForTimeout(500);
+          state = await capture('example');
         }
       }
       await tap(state.active.find((b) => b.letter === state.target));
