@@ -284,11 +284,11 @@ export class Hub extends Stage {
     dev.suggestOnce = null;
     const games = placesIn('island').filter((kind) => PLACES[kind].game);
     this.suggested = (games.includes(forced) && forced) || suggestNext(session, games);
-    if (this.suggested) this.highlight(this.suggested);
     // …told as a little story when there is one ("Ojej! Kotek potrzebuje pomocy!")
     const event = pickEvent({ step, suggested: this.suggested });
     session.pendingEvent = event?.id || null;
     const shown = event && addEvent(this, event);
+    if (this.suggested) this.highlight(shown?.focus ?? this.markers[this.suggested]);
     const invite = (this.invite = (event && T[event.line]()) || (step === 'finale' ? T.finaleCall() : this.suggested ? [...T.suggest(this.suggested), ...T.tapStar()] : []));
     if (end === 'goodnight') { sayGoodbye(session); this.goodnight(this.worldLines); return; }
     let line = [];
@@ -327,23 +327,20 @@ export class Hub extends Stage {
     }, 25000);
   }
 
-  /** The suggested place: Chase's paw print bounces by its star, and Chase keeps looking at it. */
-  highlight(kind) {
-    const m = this.markers?.[kind];
-    if (!m) return;
+  highlight({ marker, paw: { size, at: [x, y] } }) {
+    this.focus = marker;
     const paw = new THREE.Sprite(new THREE.SpriteMaterial({ map: pawTexture(), transparent: true, depthTest: false, depthWrite: false }));
-    paw.scale.setScalar(m.paw.size);
+    paw.scale.setScalar(size);
     paw.renderOrder = 6; // (always whole: nothing on the island stands in front of it)
-    m.marker.add(paw);
-    const [pawX, pawY] = m.paw.at;
+    marker.add(paw);
     const at = new THREE.Vector3();
     let next = 0.6;
     this.onUpdate((dt, t) => {
-      paw.position.set(pawX, pawY + Math.abs(Math.sin(t * 4.5)) * 0.9, 0);
+      paw.position.set(x, y + Math.abs(Math.sin(t * 4.5)) * size * 0.24, 0);
       paw.material.opacity = this.asleep ? 0 : 1;
-      if (t < next || this.busy) return;
+      if (t < next || this.busy || this.asleep) return;
       next = t + 2.4;
-      m.marker.getWorldPosition(at);
+      marker.getWorldPosition(at);
       this.pup.userData.lookAt(at, 2.6);
     });
   }
@@ -374,7 +371,7 @@ export class Hub extends Stage {
     (this.markers ||= {})[kind] = { marker, big, paw: { size: pawSize, at: p.pawAt || [0, size * 0.85 + pawSize / 2 + 0.15] } };
     this.scene.add(marker);
     this.onUpdate((dt, t) => {
-      if (!this.asleep) { // (they rest while the island sleeps)
+      if (!this.asleep && (!this.focus || this.focus === marker)) {
         big.rotation.y = Math.sin(t * 2 + p.pos.x) * 0.6;
         marker.position.y = my + Math.sin(t * 3 + p.pos.x) * 0.3;
       }

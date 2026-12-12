@@ -95,6 +95,40 @@ test('after the goodnight, a tap on a place wakes Chase and opens it in a new se
   assert.equal(getSessions().count, before + 1);
 });
 
+test('the paw and gaze point at the tree kitten and either route opens Kitty Park', async () => {
+  for (const route of ['kitten', 'star']) {
+    startSession();
+    dev.suggestOnce = 'letters';
+    const g = game();
+    const hub = open(new Hub(g));
+    const park = hub.markers.letters.marker;
+    const kitten = hub.tappables.find(o => o.userData.idle && o.position.z > 10 && o.position.x < 0);
+    assert.deepEqual(hub.invite, T.eventKitten());
+    assert.ok(kitten.children.some(o => o.isSprite));
+    assert.ok(!park.children.some(o => o.isSprite));
+    hub.update(0.05, 2);
+    assert.ok(hub.pup.userData.gaze.distanceTo(kitten.position) < 0.01);
+    const y = park.position.y;
+    hub.update(0.05, 3);
+    assert.equal(park.position.y, y);
+    (route === 'kitten' ? kitten : park).userData.onTap();
+    await until(() => g.opened.length, 'Kitty Park opens');
+    assert.deepEqual(g.opened, ['letters']);
+  }
+});
+
+test('a plain invitation animates only the suggested star', () => {
+  startSession();
+  dev.suggestOnce = 'garage';
+  const hub = open(new Hub(game()));
+  const heights = () => Object.values(hub.markers).map(m => m.marker.position.y);
+  hub.update(0.05, 1);
+  const first = heights();
+  hub.update(0.05, 1.5);
+  assert.deepEqual(Object.keys(hub.markers).filter((_, i) => heights()[i] !== first[i]), ['garage']);
+  assert.ok(hub.markers.garage.marker.children.some(o => o.isSprite));
+});
+
 test('after a tap on Chase on the island, the invitation comes again', async () => {
   startSession();
   dev.suggestOnce = 'counting';
