@@ -2,7 +2,7 @@
 // fluffy clouds, distant hills, butterflies and birds.
 // Anything with userData.tick(dt, t) or userData.sway is animated automatically by the Stage.
 import * as THREE from 'three';
-import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // ---------- helpers ----------
 export const windTime = { value: 0 };
@@ -16,18 +16,23 @@ function leafMat(color) {
   return mats.get(color);
 }
 /** Leaves that sway in the wind on the GPU: no per-tree work on the CPU, so all trees can be merged. */
-function swayMat(color) {
-  const k = 'sway' + color;
+function swayMat(color, { vertexColors = true } = {}) {
+  const k = (vertexColors ? 'leaf' : 'sway') + color;
   if (!mats.has(k)) {
-    const mt = new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.85 });
+    const mt = new THREE.MeshStandardMaterial({ color, vertexColors, roughness: 0.85 });
     mt.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = windTime;
       sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vec4 wpS = modelMatrix * vec4(position, 1.0);
-        float lift = clamp(wpS.y - 0.8, 0.0, 4.0);
-        float ph = wpS.x * 0.35 + wpS.z * 0.27;
-        transformed.x += sin(uTime * 1.3 + ph) * 0.028 * lift;
-        transformed.z += cos(uTime * 1.05 + ph) * 0.018 * lift;`);
+        #ifdef USE_INSTANCING
+          vec2 root = instanceMatrix[3].xz;
+          transformed.x += sin(uTime * 1.7 + dot(root, vec2(0.45, 0.3))) * 0.21 * position.y;
+        #else
+          vec4 wpS = modelMatrix * vec4(position, 1.0);
+          float lift = clamp(wpS.y, 0.0, 4.0);
+          float ph = wpS.x * 0.35 + wpS.z * 0.27;
+          transformed.x += sin(uTime * 1.3 + ph) * 0.03 * lift;
+          transformed.z += cos(uTime * 1.05 + ph) * 0.018 * lift;
+        #endif`);
     };
     mt.customProgramCacheKey = () => 'sway';
     mats.set(k, mt);
@@ -77,7 +82,7 @@ export function blobGeometry(seed = 1, { detail = 2, lump = 0.09, flatBottom = -
 }
 
 // ---------- trees ----------
-const LEAVES = ['#4cc25a', '#3fae4f', '#62cf55', '#35a04a'];
+const LEAVES = ['#64ab81', '#529977', '#91bc68', '#458776'];
 const trunkGeo = new THREE.CylinderGeometry(0.13, 0.22, 1.4, 9);
 trunkGeo.translate(0, 0.7, 0);
 trunkGeo.userData.shared = true;
@@ -94,6 +99,20 @@ function birchMat() {
   return std('#ffffff', { map: birchTex });
 }
 
+function onLeaves(item, leaves, direction, lift) {
+  const { position, normal } = leaves.geometry.attributes;
+  const v = new THREE.Vector3();
+  let nearest = 0, best = Infinity;
+  for (let i = 0; i < position.count; i++) {
+    const d = v.fromBufferAttribute(position, i).distanceToSquared(direction);
+    if (d < best) { nearest = i; best = d; }
+  }
+  item.position.copy(leaves.position).addScaledVector(v.fromBufferAttribute(position, nearest), leaves.scale.x);
+  const n = v.fromBufferAttribute(normal, nearest);
+  item.position.addScaledVector(n, lift);
+  item.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+}
+
 /** type: 'round' | 'pine' | 'birch' | 'apple' | 'random' */
 export function makeTree({ type = 'random', scale = 1, seed = Math.floor(Math.random() * 1000) } = {}) {
   const r = rng(seed + 1);
@@ -102,11 +121,12 @@ export function makeTree({ type = 'random', scale = 1, seed = Math.floor(Math.ra
   const canopy = new THREE.Group();
   const leaf = swayMat(LEAVES[Math.floor(r() * LEAVES.length)]);
   if (type === 'pine') {
-    t.add(m(trunkGeo, std('#7a4b2a'), 0, 0, 0, [0.9, 0.6, 0.9]));
+    t.add(m(trunkGeo, std('#7e4c40'), 0, 0, 0, [0.9, 0.6, 0.9]));
     canopy.position.y = 0.7;
-    const pm = swayMat('#2f8f4e');
-    [[1.05, 1.2, 0.3], [0.82, 1.05, 1.0], [0.56, 0.9, 1.6]].forEach(([rad, h, y], i) => {
-      const cone = new THREE.ConeGeometry(rad, h, 14, 3);
+    const pm = swayMat('#367e73');
+    [[1.05, 1.2, 0.16], [0.82, 1.05, 0.86], [0.56, 0.9, 1.46]].forEach(([rad, h, y]) => {
+      const profile = [[0, 0], [0.85, 0], [1, 0.08], [0.98, 0.15], [0.68, 0.48], [0.34, 0.85], [0.16, 0.98], [0, 1]];
+      const cone = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x * rad, (y - 0.5) * h)), 14);
       const cols = new Float32Array(cone.attributes.position.count * 3);
       for (let k = 0; k < cone.attributes.position.count; k++) { const c = 0.72 + 0.4 * ((cone.attributes.position.getY(k) + h / 2) / h); cols.set([c, c, c], k * 3); }
       cone.setAttribute('color', new THREE.BufferAttribute(cols, 3));
@@ -114,18 +134,27 @@ export function makeTree({ type = 'random', scale = 1, seed = Math.floor(Math.ra
     });
   } else {
     const birch = type === 'birch';
-    t.add(m(trunkGeo, birch ? birchMat() : std('#8a5a33'), 0, 0, 0, birch ? [0.75, 1.25, 0.75] : 1));
+    const bark = birch ? birchMat() : std('#976047');
+    t.add(m(trunkGeo, bark, 0, 0, 0, birch ? [0.75, 1.25, 0.75] : 1));
+    for (const side of [-1, 1]) {
+      const branch = m(trunkGeo, bark, 0, birch ? 1.1 : 0.74, 0, [0.45, 0.52, 0.45]);
+      branch.rotation.z = side * 0.65;
+      t.add(branch);
+    }
     canopy.position.y = birch ? 1.75 : 1.35;
     const blobs = birch
       ? [[0.62, 0, 0.35, 0], [0.5, 0.35, 0, 0.15], [0.48, -0.32, 0.1, -0.1], [0.42, 0.05, 0.75, 0.05]]
       : [[0.95, 0, 0.35, 0], [0.7, 0.55, 0.05, 0.12], [0.66, -0.52, 0.12, -0.1], [0.55, 0.1, 0.95, -0.05]];
-    blobs.forEach(([rad, x, y, z], i) => canopy.add(m(blobGeometry(seed % 5 + i), birch ? swayMat('#8fd65a') : leaf, x, y, z, rad * (0.9 + r() * 0.2))));
+    blobs.forEach(([rad, x, y, z], i) => canopy.add(m(blobGeometry(seed % 5 + i), birch ? swayMat('#adbf64') : leaf, x, y, z, rad * (0.9 + r() * 0.2))));
     if (type === 'apple') {
-      const red = std('#e53935', { roughness: 0.35 });
+      const red = swayMat('#ec5c55', { vertexColors: false });
       const ag = new THREE.SphereGeometry(0.09, 10, 8);
       for (let i = 0; i < 7; i++) {
         const a = r() * Math.PI * 2, e = r() * 0.9 - 0.2;
-        canopy.add(m(ag, red, Math.cos(a) * Math.cos(e) * 0.95, 0.35 + Math.sin(e) * 0.95, Math.sin(a) * Math.cos(e) * 0.95, 1, false));
+        const apple = m(ag, red, 0, 0, 0, 1, false);
+        const dir = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+        onLeaves(apple, canopy.children[i % blobs.length], dir, 0.035);
+        canopy.add(apple);
       }
     }
   }
@@ -135,17 +164,39 @@ export function makeTree({ type = 'random', scale = 1, seed = Math.floor(Math.ra
   return t;
 }
 
-export function makeBush({ scale = 1, color = '#3fae4f', flowers = true, seed = Math.floor(Math.random() * 1000) } = {}) {
+function blossom() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0.052, 0);
+  for (let i = 0; i < 5; i++) {
+    const tip = (i + 0.5) * Math.PI * 0.4, end = (i + 1) * Math.PI * 0.4;
+    shape.bezierCurveTo(
+      Math.cos(tip - 0.52) * 0.18, Math.sin(tip - 0.52) * 0.18,
+      Math.cos(tip + 0.52) * 0.18, Math.sin(tip + 0.52) * 0.18,
+      Math.cos(end) * 0.052, Math.sin(end) * 0.052,
+    );
+  }
+  return new THREE.ShapeGeometry(shape, 5);
+}
+
+export function makeBush({ scale = 1, color = '#459369', flowers = true, seed = Math.floor(Math.random() * 1000) } = {}) {
   const r = rng(seed + 3);
   const b = new THREE.Group();
   [[0.75, 0, 0.45, 0], [0.55, 0.55, 0.32, 0.1], [0.55, -0.55, 0.3, -0.1]].forEach(([rad, x, y, z], i) =>
-    b.add(m(blobGeometry(seed % 5 + i + 11, { flatBottom: -0.5 }), leafMat(color), x, y, z, rad)));
+    b.add(m(blobGeometry(seed % 5 + i + 11, { flatBottom: -0.5 }), swayMat(color), x, y, z, rad)));
   if (flowers) {
-    const fc = ['#ffffff', '#f472b6', '#fde047', '#f87171'][Math.floor(r() * 4)];
-    const fg = new THREE.SphereGeometry(0.07, 8, 6);
+    const petals = blossom(), heart = new THREE.SphereGeometry(0.043, 6, 4);
+    const pink = swayMat('#ff9baa', { vertexColors: false });
+    const ivory = swayMat('#fff0d6', { vertexColors: false });
+    const gold = swayMat('#ffb537', { vertexColors: false });
     for (let i = 0; i < 8; i++) {
-      const a = r() * Math.PI * 2, e = r() * 1.1;
-      b.add(m(fg, std(fc, { roughness: 0.5 }), Math.cos(a) * Math.cos(e) * 0.72, 0.45 + Math.sin(e) * 0.7, Math.sin(a) * Math.cos(e) * 0.72, 1, false));
+      const leaf = b.children[i % 3];
+      const angle = (i % 3 - 1) * 0.7 + r() * 0.4;
+      const target = new THREE.Vector3(Math.sin(angle), 0.1 + (i % 2) * 0.85, i < 6 ? 1 : -1).normalize();
+      const bloom = m(petals, r() < 0.6 ? pink : ivory, 0, 0, 0, 0.8 + r() * 0.3, false);
+      onLeaves(bloom, leaf, target, 0.015);
+      const center = m(heart, gold, 0, 0, 0, 1, false);
+      center.position.copy(bloom.position);
+      b.add(bloom, center);
     }
   }
   b.scale.setScalar(scale);
@@ -174,13 +225,13 @@ export function makeCloud({ scale = 1, seed = Math.floor(Math.random() * 1000) }
 }
 
 /** Big smooth hills on a ring (horizon). */
-export function makeHills({ radius = 70, count = 12, color = '#5cbf5a', height = [6, 14], seed = 3, trees = true } = {}) {
+export function makeHills({ radius = 70, count = 12, color = '#7baa98', height = [6, 14], seed = 3, trees = true } = {}) {
   const r = rng(seed);
   const g = new THREE.Group();
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2 + r() * 0.3;
     const w = 14 + r() * 16, h = height[0] + r() * (height[1] - height[0]);
-    const hill = m(blobGeometry(i % 5 + 30, { detail: 3, lump: 0.05, flatBottom: 0, dark: 0.8, light: 1.1 }), leafMat(i % 3 ? color : '#4fae55'),
+    const hill = m(blobGeometry(i % 5 + 30, { detail: 3, lump: 0.05, flatBottom: 0, dark: 0.8, light: 1.1 }), leafMat(i % 3 ? color : '#639296'),
       Math.cos(a) * radius, -h * 0.05, Math.sin(a) * radius, [w, h, w * 0.7], false);
     hill.lookAt(0, 0, 0);
     g.add(hill);
@@ -218,6 +269,9 @@ function grassMaterial() {
   grassMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 });
   grassMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = windTime;
+    // Both sides of a grass blade use the upward meadow normal.
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      normal *= faceDirection;`);
     sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float hh = position.y / 0.3;
       vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -245,7 +299,7 @@ export function makeMeadowDetail({ radius = 20, avoid = 0, center = [0, 0], blad
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   if (blades) {
     const grass = new THREE.InstancedMesh(blade(), grassMaterial(), blades);
-    const greens = ['#5fc24f', '#4fb146', '#72cf58', '#56b84c'].map((c) => new THREE.Color(c));
+    const greens = ['#6fa768', '#62995e', '#97be6c', '#73ad78'].map((c) => new THREE.Color(c));
     let n = 0;
     for (let i = 0; i < blades; i++) {
       const at = spot();
@@ -265,34 +319,26 @@ export function makeMeadowDetail({ radius = 20, avoid = 0, center = [0, 0], blad
     g.add(grass);
   }
   if (flowers) {
-    const fs = new THREE.Shape();
-    for (let i = 0; i <= 5; i++) {
-      const a0 = (i / 5) * Math.PI * 2, a1 = ((i + 0.5) / 5) * Math.PI * 2, a2 = ((i + 1) / 5) * Math.PI * 2;
-      if (i === 0) fs.moveTo(Math.cos(a0) * 0.03, Math.sin(a0) * 0.03);
-      if (i < 5) fs.quadraticCurveTo(Math.cos(a1) * 0.2, Math.sin(a1) * 0.2, Math.cos(a2) * 0.03, Math.sin(a2) * 0.03);
-    }
-    const flat = new THREE.ShapeGeometry(fs, 3);
-    flat.rotateX(-Math.PI / 2);
-    const petals = [flat];
-    const petalGeo = mergeGeometries(petals);
-    const heads = new THREE.InstancedMesh(petalGeo, new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide }), flowers);
-    const centers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4).scale(1, 0.6, 1), new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.5 }), flowers);
-    const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#2f8f3a' }), flowers);
-    const cols = ['#ffffff', '#fde047', '#f472b6', '#fb7185', '#c084fc', '#60a5fa', '#fb923c'].map((c) => new THREE.Color(c));
+    const petals = blossom().rotateX(-1.04).translate(0, 0.32, 0);
+    const pollen = new THREE.SphereGeometry(0.046, 6, 4).translate(0, 0.32, 0);
+    const stem = new THREE.CylinderGeometry(0.012, 0.012, 0.32, 4).translate(0, 0.16, 0);
+    const heads = new THREE.InstancedMesh(petals, swayMat('#ffffff', { vertexColors: false }), flowers);
+    const centers = new THREE.InstancedMesh(pollen, swayMat('#ffb537', { vertexColors: false }), flowers);
+    const stems = new THREE.InstancedMesh(stem, swayMat('#43835c', { vertexColors: false }), flowers);
+    const cols = ['#fff8e6', '#ffe17e', '#ff96ae', '#ff7d73', '#ceb2ff'].map((c) => new THREE.Color(c));
     let n = 0;
     for (let i = 0; i < flowers; i++) {
       const at = spot();
       if (!at) continue;
-      const h = 0.22 + r() * 0.2;
-      e.set((r() - 0.5) * 0.4, r() * 6, (r() - 0.5) * 0.4);
-      q.setFromEuler(e);
-      p.set(at[0], h, at[1]); s.setScalar(0.9 + r() * 0.5);
+      const width = 0.9 + r() * 0.55;
+      p.set(at[0], 0, at[1]);
+      q.setFromEuler(e.set(0, (r() - 0.5) * 2.8, 0));
+      s.set(width, 0.85 + r() * 0.6, width);
       M.compose(p, q, s);
-      heads.setMatrixAt(n, M); centers.setMatrixAt(n, M);
-      heads.setColorAt(n, cols[Math.floor(r() * cols.length)]);
-      p.set(at[0], 0, at[1]); s.set(1, h, 1);
-      M.compose(p, q.identity(), s);
+      heads.setMatrixAt(n, M);
+      centers.setMatrixAt(n, M);
       stems.setMatrixAt(n, M);
+      heads.setColorAt(n, cols[Math.floor(r() * cols.length)]);
       n++;
     }
     heads.count = centers.count = stems.count = n;
