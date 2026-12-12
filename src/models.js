@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeSiblings } from './fx/optimize.js';
 import { makeTree as natureTree } from './world/nature.js';
 
 // Upgraded scenery lives in world/; these keep older call sites working.
@@ -127,29 +128,95 @@ export function pawBadge(color = '#dc2626') {
   return p;
 }
 
+function kittenEar() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.13, 0);
+  shape.quadraticCurveTo(-0.09, 0.15, -0.015, 0.22);
+  shape.quadraticCurveTo(0, 0.235, 0.015, 0.22);
+  shape.quadraticCurveTo(0.09, 0.15, 0.13, 0);
+  shape.closePath();
+  return new THREE.ExtrudeGeometry(shape, { depth: 0.055, bevelSize: 0.018, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 5 });
+}
+
+function kittenTail(coat) {
+  const path = new THREE.CatmullRomCurve3([
+    [0, 0, 0], [0.19, 0.03, -0.08], [0.31, 0.18, -0.07], [0.31, 0.36, 0], [0.23, 0.43, 0.045],
+  ].map((p) => new THREE.Vector3(...p)));
+  const geo = new THREE.TubeGeometry(path, 16, 0.054, 8);
+  const pos = geo.attributes.position;
+  const tip = path.getPoint(1);
+  for (let i = 0; i < pos.count; i++) {
+    if (geo.attributes.uv.getX(i) === 1) pos.setXYZ(i, tip.x, tip.y, tip.z);
+  }
+  geo.computeVertexNormals();
+  const tail = mesh(geo, coat, { x: 0.12, y: 0.14, z: -0.17 });
+  tail.userData.keep = true;
+  return tail;
+}
+
 export function makeKitten(fur = '#fb923c') {
   const k = new THREE.Group();
-  const orange = mat(fur);
-  const cream = mat('#fff1e0');
-  const black = mat('#1d130b', { roughness: 0.3 });
-  const white = mat('#ffffff');
-  k.add(mesh(sphere(0.32), orange, { y: 0.3, s: [1, 0.9, 1.2] }));
-  k.add(mesh(sphere(0.2), cream, { y: 0.28, z: 0.2, s: [1, 1, 0.8] }));
+  const coat = mat(fur);
+  const stripes = mat(new THREE.Color(fur).multiplyScalar(0.58).getStyle());
+  const cream = mat('#fff1dc');
+  const cocoa = mat('#381e22', { roughness: 0.36 });
+  const pink = mat('#fd948d');
+  const glint = mat('#fffdf2', { emissive: '#fffdf2', emissiveIntensity: 0.5 });
+  const body = new THREE.Group();
+  const tail = kittenTail(coat);
   const head = new THREE.Group();
-  head.position.set(0, 0.72, 0.2);
-  k.add(head);
-  head.add(mesh(sphere(0.3), orange));
-  head.add(mesh(sphere(0.14), cream, { y: -0.08, z: 0.2, s: [1.2, 0.8, 0.8] }));
+  head.position.set(0, 0.7, 0.14);
+  head.rotation.x = -0.29;
+  k.add(body, head, tail);
+  body.add(mesh(sphere(0.285, 18), coat, { y: 0.31, z: -0.05, s: [1, 1.09, 1.12] }));
+  body.add(mesh(sphere(0.17, 14), cream, { y: 0.31, z: 0.16, s: [1, 1.28, 0.84] }));
+  head.add(mesh(sphere(0.32, 24), coat, { s: [1.12, 0.94, 0.95] }));
+  const eyes = new THREE.Group();
+  eyes.position.set(0, 0.018, 0.27);
+  head.add(eyes);
+  const earGeo = kittenEar();
+  const ears = [];
   for (const side of [-1, 1]) {
-    head.add(mesh(new THREE.ConeGeometry(0.11, 0.22, 4), orange, { x: side * 0.18, y: 0.27, rz: side * -0.3 }));
-    head.add(mesh(sphere(0.07), white, { x: side * 0.11, y: 0.04, z: 0.25 }));
-    head.add(mesh(sphere(0.045), black, { x: side * 0.11, y: 0.04, z: 0.3 }));
+    body.add(mesh(sphere(0.148, 14), coat, { x: side * 0.202, y: 0.154, z: -0.04, s: [0.86, 1, 1.12] }));
+    body.add(mesh(sphere(0.085, 12), coat, { x: side * 0.112, y: 0.224, z: 0.222, s: [1, 1.98, 1] }));
+    body.add(mesh(sphere(0.104, 12), cream, { x: side * 0.111, y: 0.075, z: 0.28, s: [1, 0.74, 1.14] }));
+    const ear = new THREE.Group();
+    ear.position.set(side * 0.185, 0.169, -0.012);
+    ear.rotation.z = side * -0.37;
+    ear.add(mesh(earGeo, coat));
+    ear.add(mesh(earGeo, pink, { y: 0.035, z: 0.051, s: [0.62, 0.67, 0.5], shadow: false }));
+    head.add(ear);
+    ears.push(ear);
+    head.add(mesh(sphere(0.026, 10), stripes, { x: side * 0.083, y: 0.208, z: 0.204, s: [0.86, 2.45, 0.52], rx: -0.79, rz: -side * 0.31, shadow: false }));
+    eyes.add(mesh(sphere(0.073, 16), cocoa, { x: side * 0.136, s: [0.94, 1.12, 0.65], ry: side * 0.25, shadow: false }));
+    eyes.add(mesh(sphere(0.02, 8), glint, { x: side * 0.136 - 0.017, y: 0.029, z: 0.042, shadow: false }));
+    eyes.add(mesh(sphere(0.01, 8), glint, { x: side * 0.136 + 0.014, y: -0.027, z: 0.043, shadow: false }));
+    head.add(mesh(sphere(0.085, 14), cream, { x: side * 0.057, y: -0.076, z: 0.269, s: [1.04, 0.88, 0.86] }));
+    head.add(mesh(sphere(0.044, 10), pink, { x: side * 0.218, y: -0.067, z: 0.233, ry: side * 0.6, s: [1.13, 0.54, 0.24], shadow: false }));
+    head.add(mesh(new THREE.TorusGeometry(0.034, 0.007, 5, 9, Math.PI), cocoa, { x: side * 0.034, y: -0.077, z: 0.34, rz: Math.PI, shadow: false }));
+    for (const [y, tilt] of [[-0.06, 0.12], [-0.097, -0.21]]) {
+      head.add(mesh(sphere(0.009, 8), cocoa, { x: side * 0.282, y, z: 0.198, s: [11, 0.74, 0.8], ry: side * 0.19, rz: side * tilt, shadow: false }));
+    }
   }
-  head.add(mesh(sphere(0.035), mat('#f472b6'), { y: -0.04, z: 0.31 }));
-  const tail = mesh(cyl(0.04, 0.06, 0.6, 8), orange, { y: 0.5, z: -0.35, rx: -0.5 });
-  tail.userData.keep = true;
-  k.add(tail);
-  k.userData.idle = (t) => { tail.rotation.z = Math.sin(t * 5) * 0.4; head.rotation.z = Math.sin(t * 3) * 0.12; };
+  head.add(mesh(sphere(0.028, 10), stripes, { y: 0.192, z: 0.23, s: [1, 2.9, 0.55], rx: -0.71, shadow: false }));
+  head.add(mesh(sphere(0.032, 12), pink, { y: -0.053, z: 0.342, s: [1.17, 0.76, 0.74], shadow: false }));
+  k.updateMatrixWorld();
+  mergeSiblings(k);
+
+  const phase = Math.random() * 6;
+  k.userData.idle = (t) => {
+    const time = t + phase;
+    const breath = Math.sin(time * 2.7);
+    body.scale.y = 1 + breath * 0.025;
+    head.position.y = 0.7 + breath * 0.012;
+    head.rotation.x = -0.29 + Math.sin(time * 1.9) * 0.034;
+    head.rotation.y = Math.sin(time * 1.1) * 0.15;
+    head.rotation.z = Math.sin(time * 1.6) * 0.095;
+    tail.rotation.z = Math.sin(time * 3.1) * 0.2;
+    eyes.scale.y = 1 - 0.94 * Math.max(0, 1 - Math.abs(time % 4.1 - 2) * 9);
+    ears[0].rotation.z = 0.37 + 0.2 * Math.max(0, Math.sin(time * 1.8)) ** 24;
+    ears[1].rotation.z = -0.37 - 0.2 * Math.max(0, Math.sin(time * 1.8 - 0.55)) ** 24;
+  };
   return k;
 }
 
