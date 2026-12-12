@@ -169,8 +169,9 @@ if (name === 'maphome' || name === 'farflight') {
     const mars = stops.find((s) => s.kind === 'mars');
     await page.waitForTimeout(2500); await tap(mars.x, mars.y);
     await page.waitForTimeout(2500); await tap(mars.x, mars.y);
-    const arrived = await until((s) => s.kind === 'stars' || s.kind === 'mars', 90000);
-    await note(`${((await T()) - t1).toFixed(1)} s later the game opened: ${arrived?.kind} (her two taps on Mars during the flight did nothing if this says stars)`);
+    await page.waitForSelector('.space-fact', { timeout: 90000 });
+    const arrived = await st(() => window.__pup.getStage().visiting);
+    await note(`The rocket reached ${arrived} after ${((await T()) - t1).toFixed(1)} s`);
     await snap('arrived');
   }
 }

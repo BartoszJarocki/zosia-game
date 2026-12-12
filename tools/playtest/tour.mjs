@@ -107,8 +107,19 @@ const visitMap = async (area, entry, startSel) => {
       const shown = (await stops()).find((x) => x.kind === kind);
       if (shown) { await tap(shown.x, shown.y, `${kind} itself`); await page.waitForTimeout(1200); await snap(`${kind}-react`); }
       await page.waitForTimeout(2500);
-      const back = await page.locator('.space-back').first().boundingBox().catch(() => null);
-      if (back) await tap(back.x + back.width / 2, back.y + back.height / 2, 'back to the map'); else await note(`${kind}: no back button`);
+      if (await page.locator('.space-land').isVisible()) {
+        await page.locator('.space-land').tap();
+        await film('return-to-island', 5);
+        return;
+      }
+      if (await page.locator('.space-play').isVisible()) {
+        await page.locator('.space-play').tap();
+        await waitFor((s) => s.kind === kind);
+        await film(`${kind}-game`, 3);
+        await holdHome();
+      } else {
+        await page.locator('.space-back').tap();
+      }
     } else {
       await page.waitForTimeout(800);
       await holdHome();
