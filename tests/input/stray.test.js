@@ -36,3 +36,10 @@ test('the nearer of two things wins', () => {
 test('with nothing to tap there is nothing to find', () => {
   assert.equal(strayTarget([], { x: 5, y: 5 }, SHORT), null);
 });
+
+test('a seated kitten never claims nearby grass or takes forgiveness from a block', () => {
+  const cat = { x: 280, y: 708, target: 'kitten', directOnly: true };
+  const block = { x: 250, y: 610, target: 'B' };
+  assert.equal(strayTarget([cat, block], { x: 232, y: 697 }, SHORT), 'B');
+  assert.equal(strayTarget([cat, block], { x: 279, y: 764 }, SHORT), null);
+});

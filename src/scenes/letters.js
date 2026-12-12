@@ -28,6 +28,7 @@ export class LettersMission extends Mission {
     this.post = { tilt: 0.4, focus: 0.4, band: 0.3 };
     this.saved = []; // the kittens she found: they sit in a row at the front, and play together at the end
     this.seats = this.rounds;
+    this.nextMeow = 0;
   }
 
   /** Where the i-th kitten she finds sits: a row in front of the blocks, between Zosia and Chase. */
@@ -48,12 +49,33 @@ export class LettersMission extends Mission {
       this.jumpTo(kitten, to, { height: 1, ms: 600 }),
       animate(600, (t) => kitten.scale.setScalar(s0 + (1 - s0) * t)),
     ]);
+    if (!this.alive) return;
     const r0 = kitten.rotation.y;
     animate(300, (t) => { kitten.rotation.y = r0 * (1 - t); }); // (and turns to face her)
+    this.tappable(kitten, () => {
+      this.lookAt(kitten);
+      this.meow();
+      hop(kitten, 0.25, 350);
+    }, { directOnly: true });
+  }
+
+  meow() {
+    const now = performance.now();
+    if (!this.alive || this.leaving || now < this.nextMeow) return;
+    this.nextMeow = now + 550;
+    sfx.meow();
+  }
+
+  exit() {
+    for (const kitten of this.saved) this.untap(kitten);
+    super.exit();
   }
 
   /** Everyone she found comes out to play: they chase each other round in a ring, hopping. */
   async outro() {
+    for (const kitten of this.saved) this.untap(kitten);
+    await Promise.all(this.saved.map(k => k.userData.hopping));
+    if (!this.alive) return;
     const from = this.saved.map((k) => k.position.clone());
     const t0 = performance.now() / 1000;
     this.onUpdate((dt, t) => {
@@ -66,7 +88,7 @@ export class LettersMission extends Mission {
         kit.rotation.y = k < 1 ? Math.atan2(ring.x - from[i].x, ring.z - from[i].z) : Math.atan2(-1.7 * Math.sin(a), 1.1 * Math.cos(a)); // (facing the way round)
       });
     });
-    setTimeout(() => sfx.meow(), 300);
+    setTimeout(() => this.meow(), 300);
     await wait(900);
   }
   doneLine() { return T.kittensPlay(); }
@@ -149,7 +171,7 @@ export class LettersMission extends Mission {
             kitten.visible = true;
             kitten.scale.setScalar(0.001);
             animate(600, (t) => kitten.scale.setScalar(0.001 + t * 1.3), ease.back);
-            setTimeout(() => sfx.meow(), 250);
+            setTimeout(() => this.meow(), 250);
             this.success(new THREE.Vector3(b.position.x, 1.6, b.position.z), { big: true });
             this.lookAt(kitten);
             blocks.filter((x) => x !== b && x.parent).forEach((x) => this.shrinkAway(x, 500));

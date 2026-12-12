@@ -67,7 +67,12 @@ export class Stage {
     this.drift = 0.12; // gentle idle camera sway
     this.cameraPosition = camera.position;
   }
-  tappable(obj, fn) { obj.userData.onTap = fn; if (!this.tappables.includes(obj)) this.tappables.push(obj); return obj; }
+  tappable(obj, fn, { directOnly = false } = {}) {
+    obj.userData.onTap = fn;
+    obj.userData.directOnly = directOnly;
+    if (!this.tappables.includes(obj)) this.tappables.push(obj);
+    return obj;
+  }
   /**
    * Something she can drag across the ground (input/drag.js). opts: { height, onDrop(obj, point) → accepted?,
    * onTap(obj) (the fallback: a tap without dragging), onPick(obj) }. Not accepted → it floats back.
@@ -177,7 +182,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
       o.getWorldPosition(tmp);
       tmp.y += (o.userData.tapHeight ?? 0.8) * o.scale.y;
       tmp.project(camera);
-      return { x: (tmp.x + 1) / 2 * rect.width, y: (1 - tmp.y) / 2 * rect.height, target: o };
+      return { x: (tmp.x + 1) / 2 * rect.width, y: (1 - tmp.y) / 2 * rect.height, target: o, directOnly: o.userData.directOnly };
     });
     target = strayTarget(spots, { x: e.clientX - rect.left, y: e.clientY - rect.top }, Math.min(rect.width, rect.height), current.stray); // (a stage sets `stray` to want a different radius)
   }
@@ -304,7 +309,7 @@ export function hop(obj, height = 0.6, ms = 450) {
 
 /** "I felt that": a quick little swell of something she tapped (scale only, back exactly where it was). */
 export function nudge(obj) {
-  if (obj.userData.nudging || obj.userData.hinting) return; // (a pulsing hint already moves it)
+  if (obj.userData.nudging || obj.userData.hinting || obj.userData.hopping) return;
   const s0 = obj.scale.clone();
   obj.userData.nudging = animate(180, (t) => obj.scale.copy(s0).multiplyScalar(1 + Math.sin(t * Math.PI) * 0.12), ease.linear)
     .then(() => { obj.scale.copy(s0); obj.userData.nudging = null; });

@@ -142,7 +142,7 @@ function realSpots(hub) {
   const w = new THREE.Vector3();
   const spots = [];
   for (const o of hub.tappables) {
-    if (!o.visible || o.userData.zone) continue;
+    if (!o.visible || o.userData.zone || o.userData.directOnly) continue;
     o.getWorldPosition(w);
     w.y += (o.userData.tapHeight ?? 0.8) * o.scale.y;
     w.project(camera);
