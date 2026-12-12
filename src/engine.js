@@ -234,10 +234,10 @@ const PERF = /[?&]perf/.test(location.search) ? (window.__perf = { update: 0, re
 if (PERF) renderer.info.autoReset = false;
 
 // ---------- shared scenery helpers ----------
-export function addSkyAndLights(scene, { top = '#3a8ef0', horizon = '#cfeeff', fog = true, fogNear = 55, fogFar = 170, shadowSize = 14, sunPos = [10, 18, 12], sunColor = '#fff1d6', sunIntensity = 2.7 } = {}) {
+export function addSkyAndLights(scene, { top = '#4d9dde', horizon = '#d7f0ff', fog = true, fogNear = 22, fogFar = 122, shadowSize = 14, sunPos = [-16, 16, 9], sunColor = '#ffe9c9', sunIntensity = 2.8 } = {}) {
   scene.background = new THREE.Color(horizon);
   scene.environment = envMap;
-  scene.environmentIntensity = 0.5;
+  scene.environmentIntensity = 0.35;
   if (fog) scene.fog = new THREE.Fog(horizon, fogNear, fogFar);
   const sunDir = new THREE.Vector3(...sunPos).normalize();
   // gradient sky dome with a soft sun glow
@@ -250,7 +250,7 @@ export function addSkyAndLights(scene, { top = '#3a8ef0', horizon = '#cfeeff', f
       fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; varying vec3 vP;
         void main(){
           vec3 d = normalize(vP);
-          float h = clamp(d.y * 1.5, 0.0, 1.0);
+          float h = clamp(d.y * 2.6, 0.0, 1.0);
           vec3 c = mix(horizon, top, pow(h, 0.75));
           float s = max(dot(d, sunDir), 0.0);
           c += sunCol * (pow(s, 400.0) * 3.0 + pow(s, 24.0) * 0.35 + pow(s, 4.0) * 0.08);
@@ -262,14 +262,13 @@ export function addSkyAndLights(scene, { top = '#3a8ef0', horizon = '#cfeeff', f
   sky.renderOrder = -1;
   sky.userData.tick = () => sky.position.copy(camera.position);
   scene.add(sky);
-  scene.add(new THREE.HemisphereLight('#eaf5ff', '#5f9a4c', 1.0));
+  scene.add(new THREE.HemisphereLight('#daeaff', '#ffc8a7', 0.95));
   const sun = new THREE.DirectionalLight(sunColor, sunIntensity);
   sun.position.set(...sunPos);
   sun.castShadow = true;
   const hi = post.tier === 'high';
   sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); // 4x fewer shadow pixels below 'high'
-  sun.shadow.radius = hi ? 4 : 2.5;
-  sun.shadow.blurSamples = hi ? 10 : 6;
+  sun.shadow.radius = hi ? 7 : 3.5;
   const s = sun.shadow.camera;
   s.left = s.bottom = -shadowSize;
   s.right = s.top = shadowSize;
@@ -278,7 +277,7 @@ export function addSkyAndLights(scene, { top = '#3a8ef0', horizon = '#cfeeff', f
   sun.shadow.normalBias = 0.025;
   scene.add(sun);
   // cool rim light from behind makes characters pop
-  const rim = new THREE.DirectionalLight('#bfe3ff', 0.9);
+  const rim = new THREE.DirectionalLight('#d1e5ff', 0.9);
   rim.position.set(-sunPos[0], sunPos[1] * 0.6, -sunPos[2]);
   scene.add(rim);
   return sun;
