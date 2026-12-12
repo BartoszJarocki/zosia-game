@@ -143,13 +143,12 @@ class LetterTrain extends Mission {
     } else if (tall) {
       const look = new THREE.Vector3(0, 1.6, 0);
       this.view = { pos: new THREE.Vector3(0, 13, 19.5), look, minWidth };
-      // Mission.push restores pos after a zoom. A turn changes only the aim so it survives that reset.
-      const reframe = () => {
+      const updateAimForAspect = () => {
         const height = minWidth / camera.aspect;
         look.z = THREE.MathUtils.lerp(2, -1, THREE.MathUtils.smoothstep(height, 15, 20));
       };
-      reframe();
-      this.onUpdate(reframe);
+      updateAimForAspect();
+      this.onUpdate(updateAimForAspect);
     } else {
       this.view = { pos: new THREE.Vector3(0, 10.4, 14), look: new THREE.Vector3(0, 1.7, 1), minWidth };
     }
