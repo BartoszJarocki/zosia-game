@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { animate, ease, hop, wait, camera, renderer } from '../engine.js';
 import { mat, mesh, star, starShape } from '../models.js';
 import { makeGirl, makePup } from '../characters.js';
+import { paint, surface, starField } from '../world/space-art.js';
 import { makeCloud } from '../world/nature.js';
 import { makeRocket, makeLaunchPad } from '../world/rocket.js';
 import { sparkle } from '../fx/particles.js';
@@ -13,118 +14,7 @@ import { spaceHud, launchHud } from '../ui.js';
 import { AreaMap, fitView, makeHome, WIPE_MS } from './area-map.js';
 export { MOVES, nextState, flightMs } from './area-map.js';
 
-const rand = (seed) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 const TAU = Math.PI * 2;
-
-function paint(w, h, draw) {
-  const cv = document.createElement('canvas');
-  cv.width = w; cv.height = h;
-  draw(cv.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  t.userData.space = true;
-  return t;
-}
-
-// Repeat across the seam of the sphere.
-function blob(c, w, x, y, r, rx = r) {
-  for (const dx of [-w, 0, w]) { c.beginPath(); c.ellipse(x + dx, y, rx, r, 0, 0, TAU); c.fill(); }
-}
-
-function bands(c, w, h, stops, seed, wobble = 5) {
-  const r = rand(seed);
-  stops.forEach(([v0, col], i) => {
-    const v1 = stops[i + 1]?.[0] ?? 1.05;
-    const f = 2 + Math.floor(r() * 3), ph = r() * TAU; // whole waves round the sphere: no seam
-    c.fillStyle = col;
-    c.beginPath();
-    c.moveTo(0, v0 * h);
-    for (let x = 0; x <= w; x += 8) c.lineTo(x, v0 * h + (i ? Math.sin((x / w) * TAU * f + ph) * wobble : 0));
-    c.lineTo(w, v1 * h + wobble + 2);
-    c.lineTo(0, v1 * h + wobble + 2);
-    c.closePath();
-    c.fill();
-  });
-}
-
-function craters(c, w, h, base, seed, n) {
-  const r = rand(seed);
-  c.fillStyle = base; c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 90; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)'; blob(c, w, r() * w, r() * h, 8 + r() * 30); }
-  for (let i = 0; i < n; i++) {
-    const x = r() * w, y = h * 0.18 + r() * h * 0.64, s = 6 + r() * 16;
-    c.fillStyle = 'rgba(40,30,30,0.28)'; blob(c, w, x, y, s);
-    c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = Math.max(2, s * 0.22);
-    c.beginPath(); c.arc(x - s * 0.08, y - s * 0.08, s, Math.PI * 0.85, Math.PI * 1.85); c.stroke();
-  }
-}
-
-const SKINS = {
-  sun: (c, w, h) => {
-    const r = rand(9);
-    c.fillStyle = '#ffc93a'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,240,150,0.5)' : 'rgba(255,150,40,0.35)'; blob(c, w, r() * w, r() * h, 10 + r() * 26); }
-  },
-  mercury: (c, w, h) => craters(c, w, h, '#ae8060', 1, 36),
-  pluto: (c, w, h) => {
-    craters(c, w, h, '#c1a18c', 23, 8);
-    c.fillStyle = '#fff0df';
-    c.beginPath();
-    c.moveTo(w * 0.28, h * 0.73);
-    c.bezierCurveTo(w * 0.06, h * 0.5, w * 0.15, h * 0.26, w * 0.28, h * 0.44);
-    c.bezierCurveTo(w * 0.43, h * 0.26, w * 0.51, h * 0.5, w * 0.28, h * 0.73);
-    c.fill();
-  },
-  moon: (c, w, h) => craters(c, w, h, '#f1efe9', 4, 14),
-  venus: (c, w, h) => {
-    bands(c, w, h, [[0, '#f6e3a4'], [0.18, '#efd38a'], [0.34, '#fbecc0'], [0.5, '#f1d690'], [0.66, '#fbe9b8'], [0.82, '#efd38a']], 2, 9);
-    c.filter = 'blur(5px)'; c.drawImage(c.canvas, 0, 0); c.filter = 'none';
-  },
-  earth: (c, w, h) => {
-    const r = rand(3);
-    c.fillStyle = '#2f86e8'; c.fillRect(0, 0, w, h);
-    const lands = [[0.1, 0.36, 6], [0.24, 0.66, 6], [0.5, 0.34, 8], [0.58, 0.62, 5], [0.82, 0.42, 6], [0.86, 0.7, 3]];
-    for (const [u, v, n] of lands) {
-      for (let i = 0; i < n * 3; i++) { c.fillStyle = '#4cc24a'; blob(c, w, u * w + (r() - 0.5) * 80, v * h + (r() - 0.5) * 56, 12 + r() * 18); }
-      for (let i = 0; i < n; i++) { c.fillStyle = '#2f9e3c'; blob(c, w, u * w + (r() - 0.5) * 50, v * h + (r() - 0.5) * 36, 6 + r() * 9); }
-    }
-    c.fillStyle = '#f4fbff'; c.fillRect(0, 0, w, h * 0.08); c.fillRect(0, h * 0.92, w, h * 0.08);
-    c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineCap = 'round';
-    for (let i = 0; i < 14; i++) {
-      c.lineWidth = 6 + r() * 6;
-      const x = r() * w, y = h * 0.15 + r() * h * 0.7, l = 30 + r() * 60;
-      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 9, x + l, y); c.stroke();
-    }
-  },
-  mars: (c, w, h) => {
-    const r = rand(5);
-    c.fillStyle = '#e0663a'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 26; i++) { c.fillStyle = 'rgba(150,50,25,0.45)'; blob(c, w, r() * w, h * 0.2 + r() * h * 0.6, 10 + r() * 26, 16 + r() * 40); }
-    for (let i = 0; i < 20; i++) { c.fillStyle = 'rgba(255,170,120,0.35)'; blob(c, w, r() * w, r() * h, 8 + r() * 20); }
-    c.fillStyle = '#fff7f0'; c.fillRect(0, 0, w, h * 0.07);
-  },
-  jupiter: (c, w, h) => {
-    bands(c, w, h, [[0, '#e9d6b4'], [0.1, '#c99a6b'], [0.2, '#f3e6c8'], [0.3, '#b8784e'], [0.4, '#f6ead0'], [0.49, '#e6c79a'],
-      [0.57, '#b06d43'], [0.67, '#f3e3c3'], [0.77, '#c99a6b'], [0.88, '#e9d6b4']], 7, 5);
-    c.fillStyle = '#f6dcc0'; blob(c, w, w * 0.3, h * 0.64, 22, 40);
-    c.fillStyle = '#d4513a'; blob(c, w, w * 0.3, h * 0.64, 16, 32);
-  },
-  saturn: (c, w, h) => bands(c, w, h, [[0, '#f0d79a'], [0.18, '#e6c47a'], [0.34, '#f5e0a8'], [0.47, '#dcb062'], [0.58, '#f3dc9e'], [0.73, '#e2bd72'], [0.87, '#f0d79a']], 11, 4),
-  uranus: (c, w, h) => bands(c, w, h, [[0, '#b8f4f4'], [0.3, '#a5eef0'], [0.5, '#9be6ea'], [0.7, '#a9f0f2']], 13, 3),
-  neptune: (c, w, h) => {
-    const r = rand(17);
-    bands(c, w, h, [[0, '#4a78ee'], [0.22, '#3a66e0'], [0.42, '#2f57d2'], [0.6, '#3d6ae2'], [0.8, '#2f57d2']], 17, 5);
-    c.fillStyle = '#1e3a9a'; blob(c, w, w * 0.62, h * 0.6, 14, 26);
-    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineCap = 'round';
-    for (let i = 0; i < 6; i++) { c.lineWidth = 4 + r() * 4; const x = r() * w, y = h * (0.3 + r() * 0.4); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 30 + r() * 30, y - 2); c.stroke(); }
-  },
-};
 
 // RingGeometry uses planar UVs.
 const ringTexture = (stops) => paint(512, 512, (c) => {
@@ -148,9 +38,9 @@ const glowSprite = (color, size, opacity) => {
 function makePlanet(b, face, r) {
   const g = new THREE.Group();
   const axis = new THREE.Group();
-  axis.quaternion.copy(face).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...(b.tilt || [0.3, 0, 0.12]))));
+  axis.quaternion.copy(face).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...(b.tilt || [0.11, 0, 0.12]))));
   g.add(axis);
-  const body = mesh(new THREE.SphereGeometry(r, 40, 28), new THREE.MeshStandardMaterial({ map: paint(512, 256, SKINS[b.id]), roughness: 0.75 }), { shadow: false });
+  const body = mesh(new THREE.SphereGeometry(r, 40, 28), new THREE.MeshStandardMaterial({ map: surface(b.id), roughness: 0.75 }), { shadow: false });
   axis.add(body);
   if (b.ring) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(b.ring.inner * r, b.ring.outer * r, 96, 1),
@@ -158,7 +48,7 @@ function makePlanet(b, face, r) {
     ring.rotation.x = -Math.PI / 2;
     axis.add(ring);
   }
-  g.add(glowSprite(b.glow, r * 2.9, 0.32));
+  g.add(glowSprite(b.glow, r * 3.5, 0.5));
   body.userData.dynamic = true;
   g.userData.spinner = body;
   g.userData.foot = r * (b.ring?.outer ?? 1);
@@ -295,7 +185,7 @@ export function mapView(width, height, here = 'earth', suggested = null, fov = 4
 
 function makeSun(r) {
   const g = new THREE.Group();
-  const body = mesh(new THREE.SphereGeometry(r, 40, 28), new THREE.MeshBasicMaterial({ map: paint(512, 256, SKINS.sun) }), { shadow: false });
+  const body = mesh(new THREE.SphereGeometry(r, 40, 28), new THREE.MeshBasicMaterial({ map: surface('sun') }), { shadow: false });
   g.add(body, glowSprite('#ffcf57', r * 3.6, 0.65), glowSprite('#ffad61', r * 5, 0.3));
   body.userData.dynamic = true;
   g.userData.spinner = body;
@@ -324,7 +214,7 @@ function makeComet(face, r) {
 }
 
 export function makeSpacePlace(kind, face, r) {
-  const b = { id: kind, glow: '#e0d7ff', ...RINGS[kind] };
+  const b = { id: kind, glow: '#bfcdff', ...RINGS[kind] };
   return kind === 'sun' ? makeSun(r) : kind === 'blackhole' ? makeBlackHole(face, r)
     : kind === 'comet' ? makeComet(face, r) : kind === 'stars' ? makeStars(face, r) : makePlanet(b, face, r);
 }
@@ -345,32 +235,34 @@ function makeStars(face, r) {
   return g;
 }
 
+function makeSky() {
+  const backdrop = mesh(new THREE.PlaneGeometry(460, 230), new THREE.MeshBasicMaterial({ map: starField() }), { shadow: false });
+  backdrop.quaternion.copy(MAP_FACE);
+  backdrop.position.copy(MAP_FORWARD).multiplyScalar(-140);
+  return backdrop;
+}
+
 function addSpace(scene) {
-  scene.background = new THREE.Color('#8260c7');
-  scene.add(new THREE.HemisphereLight('#f1eaff', '#7562a8', 2));
-  const light = new THREE.DirectionalLight('#fff1dc', 2.2);
-  light.position.set(-10, 30, 28);
-  scene.add(light);
-  const r = rand(42), positions = [];
-  for (let i = 0; i < 850; i++) {
-    const p = new THREE.Vector3(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).normalize().multiplyScalar(180);
-    positions.push(p.x, p.y, p.z);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: '#fff1cf', size: 3, sizeAttenuation: false, transparent: true, map: halo(), depthWrite: false })));
+  scene.background = new THREE.Color('#101944');
+  scene.add(new THREE.HemisphereLight('#f0ebff', '#8977c8', 1.65));
+  const light = new THREE.DirectionalLight('#fff0d9', 2.45);
+  light.position.set(-20, 32, 1);
+  const rim = new THREE.DirectionalLight('#9be5ff', 2.2);
+  rim.position.set(17, -10, -22);
+  scene.add(light, rim);
 }
 
 function buildRoad(curve) {
   const g = new THREE.Group();
   g.userData.bakeInside = true;
+  const lastPlanet = ROAD_ORDER.indexOf('neptune') / (ROAD_ORDER.length - 1);
   const n = 450, pos = [], idx = [], points = curve.getSpacedPoints(n);
   for (let i = 0; i <= n; i++) {
     const t = curve.getTangentAt(i / n);
-    const side = new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(0.95);
+    const side = new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(0.16);
     const p = points[i];
     pos.push(p.x + side.x, -0.06, p.z + side.z, p.x - side.x, -0.06, p.z - side.z);
-    if (i < n && curve.getUtoTmapping((i + 1) / n) <= ROAD_ORDER.indexOf('pluto') / (ROAD_ORDER.length - 1)) {
+    if (i < n && curve.getUtoTmapping((i + 1) / n) <= lastPlanet) {
       idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     }
   }
@@ -378,29 +270,22 @@ function buildRoad(curve) {
   lane.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   lane.setIndex(idx);
   lane.computeVertexNormals();
-  g.add(mesh(lane, new THREE.MeshBasicMaterial({ color: '#b1a1ec', side: THREE.DoubleSide }), { shadow: false }));
-  const starGeo = new THREE.ShapeGeometry(starShape(0.32, 0.14));
-  const starMat = new THREE.MeshBasicMaterial({ color: '#fff4a3', side: THREE.DoubleSide });
-  const padMat = new THREE.MeshBasicMaterial({ color: '#7461ba' });
-  const rimMat = new THREE.MeshBasicMaterial({ color: '#ddcbff' });
+  g.add(mesh(lane, new THREE.MeshBasicMaterial({ color: '#959ee8', side: THREE.DoubleSide }), { shadow: false }));
+  const starGeo = new THREE.ShapeGeometry(starShape(0.39, 0.19));
+  const starMat = new THREE.MeshBasicMaterial({ color: '#ffde78', side: THREE.DoubleSide });
   const len = curve.getLength(), dots = [];
-  for (let d = 0.5; d < len; d += 1.15) {
+  for (let d = 0.5; d < len; d += 1.57) {
     const p = curve.getPointAt(d / len);
     if (Object.values(LAYOUT).some((s) => p.distanceTo(new THREE.Vector3(...s.at)) < s.disc)) continue;
-    if (curve.getUtoTmapping(d / len) > ROAD_ORDER.indexOf('pluto') / (ROAD_ORDER.length - 1)) {
+    if (curve.getUtoTmapping(d / len) > lastPlanet) {
       dots.push(p.x, 0.02, p.z);
       continue;
     }
     g.add(mesh(starGeo, starMat, { x: p.x, y: 0.02, z: p.z, rx: -Math.PI / 2, rz: d * 0.3, shadow: false }));
   }
   g.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)),
-    new THREE.PointsMaterial({ color: '#e4d8ff', size: 4, sizeAttenuation: false, map: halo(), transparent: true, opacity: 0.65, depthWrite: false })));
-  g.add(mesh(new THREE.PlaneGeometry(32, 34), new THREE.MeshBasicMaterial({ map: halo(), color: '#60419e', transparent: true, opacity: 0.9, depthWrite: false }),
-    { x: 27, y: -0.2, z: -16, rx: -Math.PI / 2, shadow: false }));
-  for (const { at: [x, , z], disc } of Object.values(LAYOUT)) {
-    g.add(mesh(new THREE.CircleGeometry(disc, 48), padMat, { x, y: -0.03, z, rx: -Math.PI / 2, shadow: false }));
-    g.add(mesh(new THREE.RingGeometry(disc, disc + 0.18, 48), rimMat, { x, y: -0.02, z, rx: -Math.PI / 2, shadow: false }));
-  }
+    new THREE.PointsMaterial({ color: '#c4e6ff', size: 7, sizeAttenuation: false, map: halo(), transparent: true, depthWrite: false })));
+  g.position.addScaledVector(MAP_FORWARD, -4);
   return g;
 }
 
@@ -456,7 +341,10 @@ export class Space extends AreaMap {
 
   orient() { return { face: MAP_FACE.clone(), right: MAP_RIGHT.clone(), up: MAP_UP.clone() }; }
 
-  makeRoad(curve) { return buildRoad(curve); }
+  makeRoad(curve) {
+    this.map.add(makeSky());
+    return buildRoad(curve);
+  }
 
   makeStop(kind) {
     const { r, at } = LAYOUT[kind];
@@ -480,6 +368,15 @@ export class Space extends AreaMap {
       this.wind = wind;
     }
     return g;
+  }
+
+  makeBadge(kind, stop) {
+    const badge = super.makeBadge(kind, stop);
+    if (!badge) return null;
+    const r = LAYOUT[kind].r;
+    badge.position.copy(this.right).multiplyScalar(-0.83 * r).addScaledVector(this.up, -0.65 * r).addScaledVector(MAP_FORWARD, r);
+    badge.scale.setScalar(0.85 * r);
+    return badge;
   }
 
   makeVehicle() {
@@ -585,7 +482,9 @@ export class Space extends AreaMap {
   animateWorld(dt, t, now) {
     for (const [kind, g] of Object.entries(this.bodies)) {
       const spin = g.userData.spinner;
-      if (spin) spin.rotation[g.userData.spinAxis || 'y'] += dt * (kind === 'sun' ? 0.06 : 0.18);
+      if (!spin) continue;
+      if (kind === 'jupiter' || kind === 'pluto' || kind === 'earth') spin.rotation.y = Math.sin(t * 0.3) * 0.22 - 0.12;
+      else spin.rotation[g.userData.spinAxis || 'y'] += dt * (kind === 'venus' ? -0.07 : 0.12);
     }
     this.rocket.userData.flame.scale.y = 1 + Math.sin(t * 24) * 0.15;
     this.wind.visible = this.visiting === 'neptune' && now < (this.windUntil || 0);
@@ -696,7 +595,7 @@ export class Space extends AreaMap {
     say(SPACE_LINES.lift);
     sfx.whoosh();
     this.rocket.userData.flame.visible = true;
-    const blue = new THREE.Color('#9cddff'), violet = new THREE.Color('#8260c7');
+    const blue = new THREE.Color('#9cddff'), violet = new THREE.Color('#101944');
     await animate(this.quick ? 2400 : 5200, (t) => {
       this.rocket.position.y = 2.8 + t * 27;
       this.scene.background.copy(blue).lerp(violet, t);
