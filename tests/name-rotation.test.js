@@ -5,11 +5,12 @@ import { registerHooks } from 'node:module';
 import { Box3, Matrix4 } from 'three';
 
 const noop = () => {};
+const gradient = () => ({ addColorStop: noop });
 globalThis.window = { addEventListener: noop };
 globalThis.location = { search: '' };
 globalThis.document = {
   getElementById: () => ({ querySelector: () => null }),
-  createElement: () => ({ getContext: () => new Proxy({ createRadialGradient: () => ({ addColorStop: noop }) }, { get: (o, k) => o[k] ?? noop }) }),
+  createElement: () => ({ getContext: () => new Proxy({ createRadialGradient: gradient, createLinearGradient: gradient }, { get: (o, k) => o[k] ?? noop }) }),
 };
 const engine = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8');
 registerHooks({ load(url, context, next) {
