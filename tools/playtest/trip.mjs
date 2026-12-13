@@ -117,8 +117,8 @@ async function explore(kind) {
   if (await st(() => window.__sayLog.at(-1)) !== second) fail(`${kind}: replay differs from the caption`);
   await press('.space-next');
   const third = await fact();
-  await press('.space-next');
-  if (new Set([first, second, third]).size !== 3 || await fact() !== first) fail(`${kind}: facts did not cycle`);
+  await press('.space-replay');
+  if (new Set([first, second, third]).size !== 3 || await st(() => window.__sayLog.at(-1)) !== third) fail(`${kind}: expected three facts and a replay of the last one`);
   report.stops[kind].facts = [first, second, third];
   if (kind === 'earth') {
     await press('.planet-order [aria-current]');
@@ -131,6 +131,14 @@ async function explore(kind) {
 
 for (const { kind } of stops.filter((s) => s.kind !== 'earth')) {
   const game = await explore(kind);
+  const parked = kind === 'sun' ? 'mercury' : kind;
+  if (kind === 'sun') {
+    await snap('sun-to-mercury');
+    await press('.space-next');
+    if (!(await until(() => window.__pup.getStage().visiting === 'mercury' && document.querySelector('.space-fact')))) {
+      throw new Error('the rocket after the last Sun fact did not fly to Mercury');
+    }
+  }
   if (game) {
     await press('.space-play');
     if (!(await until((k) => window.__pup.getStage().kind === k, kind))) throw new Error(`${kind}: the play button did not open the game`);
@@ -143,10 +151,10 @@ for (const { kind } of stops.filter((s) => s.kind !== 'earth')) {
     await page.waitForTimeout(1500);
     await page.mouse.up();
   } else {
-    await press('.space-back');
+    await press(kind === 'neptune' ? '.space-next' : '.space-back');
   }
-  if (!(await until((k) => { const g = window.__pup.getStage(); return g.kind === 'space-map' && g.state === 'waiting' && g.at === k; }, kind))) {
-    throw new Error(`${kind}: did not return to the same stop`);
+  if (!(await until((k) => { const g = window.__pup.getStage(); return g.kind === 'space-map' && g.state === 'waiting' && g.at === k; }, parked))) {
+    throw new Error(`${kind}: did not return to the map at ${parked}`);
   }
   if (game) await snap(`back-from-${kind}`);
 }

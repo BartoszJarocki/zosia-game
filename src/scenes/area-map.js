@@ -296,7 +296,7 @@ export class AreaMap extends Stage {
   fact() {
     if (!this.alive || !this.visiting || this.cameraMove) return;
     const lines = this.facts[this.visiting];
-    if (lines.length > 1) this.factIndex = this.factIndex < lines.length - 1 ? this.factIndex + 1 : 1;
+    if (this.factIndex < lines.length - 1) this.factIndex++;
     this.activity();
     this.react();
     say(lines[this.factIndex]);
@@ -311,7 +311,7 @@ export class AreaMap extends Stage {
     this.resize();
   }
 
-  async backToMap() {
+  async backToMap(nextStop) {
     if (!this.alive || this.state !== 'visiting' || this.cameraMove) return;
     const revision = this.revision;
     this.idleAt = null;
@@ -319,6 +319,11 @@ export class AreaMap extends Stage {
     await this.moveView(this.mapView);
     if (!this.alive || revision !== this.revision) return;
     this.changeState('waiting');
+    if (nextStop) {
+      this.suggested = null;
+      this.showHud();
+      return this.tapStop(nextStop);
+    }
     this.direct(this.lines.again);
   }
 

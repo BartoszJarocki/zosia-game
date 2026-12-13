@@ -65,6 +65,9 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      Tap the picture or the yellow arrow for the next fact. The speaker repeats the current fact.
      Three dots show where she is. On [Mars](docs/space/mars-moons.jpg), she can count the two moons
      as they appear.
+   - On the last fact, tap the picture to hear it again. The green rocket takes her from the Sun to
+     Mercury and then from planet to planet. A green checkmark takes her back to the map after Neptune
+     or a separate visit to the Moon, Pluto, the black hole, the comet or the stars.
    - The numbers show the eight planets in order from the Sun. Tap a little planet above the close-up
      to hear its name and position. The pictures and distances are drawn to fit the screen.
    - The red play button starts the game on that stop. The blue arrow goes back to the map.

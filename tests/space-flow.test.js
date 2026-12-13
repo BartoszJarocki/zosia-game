@@ -43,7 +43,7 @@ registerHooks({ load(url, context, next) {
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
 const { Space, ROAD_ORDER, LAYOUT } = await import(root + '/src/scenes/space.js');
-const { SPACE_FACTS, SPACE_LINES } = await import(root + '/src/lang/pl.js');
+const { SPACE_FACTS, SPACE_LINES, SPACE_TO } = await import(root + '/src/lang/pl.js');
 const { PLACES } = await import(root + '/src/places.js');
 const { getSession } = await import(root + '/src/session/session.js');
 const { getVisited } = await import(root + '/src/progress.js');
@@ -176,8 +176,9 @@ test('the trip waits for START, visits every stop, leaves idle visits and return
     await s.tapStop(kind);
     hud.onReplay();
     hud.onNext();
-    hud.onNext();
-    assert.deepEqual(globalThis.__lines.slice(-5), [first, second, second, third, first], kind);
+    await s.tapStop(kind);
+    hud.onReplay();
+    assert.deepEqual(globalThis.__lines.slice(-6), [first, second, second, third, third, third], kind);
     if (PLACES[kind].game) {
       assert.equal(getVisited()[kind], visited, 'only a mission start records the game visit');
       hud.onPlay();
@@ -228,6 +229,47 @@ test('the trip waits for START, visits every stop, leaves idle visits and return
   assert.equal(launch.state, 'waiting');
   assert.ok(globalThis.__lines.includes('To nasza Ziemia!'));
   launch.exit();
+});
+
+test('the last fact flies to the next planet without a map invitation, then finishes at Neptune', async () => {
+  const s = new Space({});
+  globalThis.__attention = 'tired';
+  s.enter();
+  globalThis.__attention = 'ok';
+  assert.equal(s.suggested, 'earth');
+  const checks = globalThis.__checks;
+  await s.tapStop('sun');
+  for (const next of ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']) {
+    const hud = globalThis.__hud;
+    hud.onNext();
+    hud.onNext();
+    const before = globalThis.__lines.length;
+    await hud.onNext();
+    assert.equal(s.visiting, next);
+    assert.deepEqual(globalThis.__lines.slice(before), [SPACE_TO[next], SPACE_FACTS[next].slice(0, 2).join(' ')]);
+    assert.equal(globalThis.__checks, checks);
+  }
+  globalThis.__hud.onNext();
+  globalThis.__hud.onNext();
+  await globalThis.__hud.onNext();
+  assert.equal(s.state, 'waiting');
+  assert.equal(s.at, 'neptune');
+  assert.equal(globalThis.__checks, checks + 1);
+  s.exit();
+});
+
+test('the last fact at a standalone stop returns to the map at that stop', async () => {
+  const s = new Space({});
+  s.enter();
+  for (const kind of ['moon', 'pluto', 'blackhole', 'comet', 'stars']) {
+    await s.tapStop(kind);
+    globalThis.__hud.onNext();
+    globalThis.__hud.onNext();
+    await globalThis.__hud.onNext();
+    assert.equal(s.state, 'waiting', kind);
+    assert.equal(s.at, kind);
+  }
+  s.exit();
 });
 
 test('the Moon play button starts the mission and returning parks there', async () => {

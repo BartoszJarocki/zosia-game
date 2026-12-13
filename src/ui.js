@@ -1,7 +1,7 @@
 import { sfx, say, soundsStarted } from './audio.js';
 import { freshTap } from './input/bounce.js';
 import { answer } from './input/answer.js';
-import { T, SPACE_FACTS, TELESCOPE_NAMES, PLANET_ORDER_LINES } from './lang/pl.js';
+import { T, SPACE_FACTS, SPACE_TO, TELESCOPE_NAMES, PLANET_ORDER_LINES } from './lang/pl.js';
 import { PLANETS } from './levels/telescope.js';
 import { CONFIG } from './config.js';
 import { PLACES } from './places.js';
@@ -38,6 +38,19 @@ export const ICON = {
   speaker: `<svg viewBox="0 0 100 100" stroke="#245594" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M14 37H30L53 17V83L30 63H14Q9 63 9 58V42Q9 37 14 37Z" fill="#5bb5ef"/>
     <path d="M68 35Q80 50 68 65M80 21Q105 50 80 79" fill="none"/>
+  </svg>`,
+  rocket: `<svg viewBox="0 0 100 100" stroke="#48335f" stroke-width="5" stroke-linejoin="round" aria-hidden="true">
+    <g transform="rotate(45 50 50)">
+      <path d="M37 67Q35 84 50 99Q65 84 63 67Z" fill="#ffda54" stroke="#eb6225"/>
+      <path d="M35 42Q14 50 14 77L36 66H64L86 77Q86 50 65 42Z" fill="#f45343"/>
+      <path d="M50 1Q20 21 34 71H66Q80 21 50 1Z" fill="#fff9ed"/>
+      <path d="M50 1Q38 9 33 25H67Q62 9 50 1Z" fill="#f45343"/>
+      <circle cx="50" cy="45" r="11" fill="#73d5ff"/>
+    </g>
+  </svg>`,
+  check: `<svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M16 50L40 75L85 24" stroke="#165e57" stroke-width="27"/>
+    <path d="M16 50L40 75L85 24" stroke="#fff9df" stroke-width="15"/>
   </svg>`,
 };
 
@@ -215,10 +228,9 @@ function spaceMap(hud, { labels, onStop }) {
   return map;
 }
 
-function spaceVisit(hud, { stop, onReplay, onNext, onBack, onPlay, onLand }) {
+function spaceVisit(hud, { stop, orbit, nextPlanet, onReplay, onNext, onBack, onPlay, onLand }) {
   const name = spaceName(stop);
   const lines = SPACE_FACTS[stop];
-  const orbit = ['sun', ...PLANETS];
   const order = orbit.includes(stop) ? `<div class="planet-order" role="group" aria-label="Kolejność planet od Słońca">
     ${orbit.map((k) => `<button aria-label="${spaceName(k)}" ${k === stop ? 'aria-current="true"' : ''}>
       <i class="${k}"></i>
@@ -265,7 +277,8 @@ function spaceVisit(hud, { stop, onReplay, onNext, onBack, onPlay, onLand }) {
   });
   press(visit.querySelector('.space-back'), onBack);
   press(visit.querySelector('.space-replay'), onReplay);
-  press(visit.querySelector('.space-next'), onNext);
+  const next = visit.querySelector('.space-next');
+  press(next, onNext);
   if (onPlay) press(visit.querySelector('.space-play'), onPlay);
   if (onLand) press(visit.querySelector('.space-land'), onLand);
   hud.append(visit);
@@ -274,6 +287,11 @@ function spaceVisit(hud, { stop, onReplay, onNext, onBack, onPlay, onLand }) {
   function fact(index) {
     caption.textContent = lines[index];
     dots.forEach((dot, i) => dot.classList.toggle('on', i + 1 === index));
+    if (index === lines.length - 1) {
+      visit.classList.add('last-fact');
+      next.setAttribute('aria-label', nextPlanet ? SPACE_TO[nextPlanet] : 'Zakończ i wróć do mapy');
+      next.innerHTML = nextPlanet ? ICON.rocket : ICON.check;
+    }
   }
   fact(1);
   return { fact, remove: () => visit.remove() };
