@@ -415,6 +415,10 @@ svg { display: block; }
   content: ''; position: absolute; width: 1.15em; aspect-ratio: 1; border-radius: 50%;
   background: #224473; box-shadow: 0 0 0 .075em #ffdc64, 0 0 .5em #ffdf7380;
 }
+.last-fact .planet-order [aria-current] + button::before {
+  content: ''; position: absolute; width: 1.15em; aspect-ratio: 1; border-radius: 50%;
+  background: #155469; border: .08em dashed #7fffcd; box-shadow: 0 0 .5em #55ffcb99;
+}
 .planet-order i {
   position: relative; width: .55em; aspect-ratio: 1; border-radius: 50%;
   box-shadow: inset .05em .06em .08em #fff7, inset -.07em -.08em .08em #25104e66, 0 .05em .08em #121233;
@@ -452,6 +456,7 @@ svg { display: block; }
 .space-story svg { width: 72%; }
 .space-story .space-replay { background: linear-gradient(#e2f9ff, #a9deff); border-color: #64b2ec; box-shadow: 0 .5vmin #387abc; }
 .space-story .space-next { background: linear-gradient(#ffe97e, #ffae32); border-color: #f4943a; box-shadow: 0 .5vmin #a6522a; }
+.last-fact .space-next { background: linear-gradient(#a6ffdb, #43d5af); border-color: #2ab797; box-shadow: 0 .5vmin #187963; }
 .space-story .round-btn:active { box-shadow: none; transform: translateY(.5vmin); }
 .space-caption { display: grid; justify-items: center; gap: 1.1vmin; }
 .space-fact { font-size: clamp(17px, 3.25vmin, 33px); font-weight: 500; line-height: 1.13; text-align: center; text-wrap: balance; }

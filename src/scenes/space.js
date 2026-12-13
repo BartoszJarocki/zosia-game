@@ -8,6 +8,7 @@ import { makeRocket, makeLaunchPad } from '../world/rocket.js';
 import { sparkle } from '../fx/particles.js';
 import { say, sfx, hush, unlockAudio } from '../audio.js';
 import { SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS } from '../lang/pl.js';
+import { PLANETS } from '../levels/telescope.js';
 import { PLACES, placesIn } from '../places.js';
 import { mapDecision, suggestStop } from '../session/map.js';
 import { spaceHud, launchHud } from '../ui.js';
@@ -15,6 +16,7 @@ import { AreaMap, fitView, makeHome, WIPE_MS } from './area-map.js';
 export { MOVES, nextState, flightMs } from './area-map.js';
 
 const TAU = Math.PI * 2;
+const ORBIT = ['sun', ...PLANETS];
 
 // RingGeometry uses planar UVs.
 const ringTexture = (stops) => paint(512, 512, (c) => {
@@ -558,12 +560,18 @@ export class Space extends AreaMap {
 
   showHud() {
     const stop = this.visiting;
+    const index = ORBIT.indexOf(stop);
+    const nextPlanet = index < 0 ? null : ORBIT[index + 1];
     const active = () => this.alive && this.visiting === stop && !this.cameraMove;
     this.hud = spaceHud({
       labels: stop ? null : mapLabels(this.view), onStop: (kind) => this.tapStop(kind),
-      stop, visiting: !!stop, suggested: this.suggested === 'telescope',
+      stop, orbit: ORBIT, nextPlanet, visiting: !!stop, suggested: this.suggested === 'telescope',
       onHome: () => this.returnHome(), onBack: () => this.backToMap(), onTelescope: () => this.openTelescope(),
-      onNext: () => { if (active()) this.fact(); },
+      onNext: () => {
+        if (!active()) return;
+        if (this.factIndex < this.facts[stop].length - 1) return this.fact();
+        return this.backToMap(nextPlanet);
+      },
       onReplay: () => {
         if (!active()) return;
         this.detailStart = performance.now();
