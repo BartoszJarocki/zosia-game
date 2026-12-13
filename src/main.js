@@ -164,6 +164,7 @@ async function boot() {
 
   // Debug shortcuts: #letters, #balloons, #name, #cones, #stones, #counting, #lookout, #delivery, #picnic, #garage, #mercury, #venus, #avatar (and #parent, #reset above)
   if (MISSIONS[jump]) { ui.clear(); setStage(new MISSIONS[jump](game)); }
+  if (jump === 'space') window.addEventListener('pointerdown', unlockAudio, { capture: true, once: true });
   if (jump === 'space' || jump === 'launch') await game.map('space', { launch: jump === 'launch' });
   if (jump === 'avatar') import('./scenes/avatar.js').then((m) => { ui.clear(); setStage(new m.AvatarStage()); });
 }
