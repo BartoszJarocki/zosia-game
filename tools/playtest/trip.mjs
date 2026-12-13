@@ -2,6 +2,7 @@
 // stop, back to the map, and home through Earth. Saves a screenshot of each beat and prints what it measured
 // (the rocket's and every stop's tap size, the map's draw calls, page errors).
 // usage: BASE=http://localhost:4181 OUTDIR=trip node trip.mjs [width] [height] [quality]
+import { PLACES } from '../../src/places.js';
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -12,8 +13,14 @@ const OUT = new URL(`./${process.env.OUTDIR || 'trip'}/${w}x${h}/`, import.meta.
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://localhost:4181';
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
-const page = await browser.newPage({ viewport: { width: +w, height: +h } });
+const mac = process.platform === 'darwin';
+const graphics = mac ? ['--use-angle=metal'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+const browser = await chromium.launch({
+  ...(mac ? { channel: 'chrome' } : { executablePath: '/usr/bin/chromium' }),
+  args: [...graphics, '--autoplay-policy=no-user-gesture-required'],
+});
+const page = await browser.newPage({ viewport: { width: +w, height: +h }, hasTouch: true, serviceWorkers: 'block' });
+await page.addInitScript(() => { window.__sayLog = []; });
 const errors = [], logs = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => logs.push(m.text()));
@@ -26,7 +33,7 @@ const fail = (why) => { report.failures.push(why); console.log(`FAIL ${why}`); }
 // wait also needs the iris open (under a software GPU the reveal takes seconds)
 const until = (fn, arg, ms = 60000) => page.waitForFunction(`(${fn})(${JSON.stringify(arg ?? null)}) && !document.querySelector('.iris.on')`, null, { timeout: ms }).then(() => true, () => false);
 // a finger lands on the middle of the button (the pulsing ones never count as still for Playwright's own click)
-const press = async (sel) => { const b = await page.locator(sel).first().boundingBox(); if (!b) return null; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return b; };
+const press = async (sel) => { const b = await page.locator(sel).first().boundingBox(); if (!b) return null; await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); return b; };
 
 await page.goto(`${BASE}/?q=${quality}&spacelog`);
 await page.waitForSelector('.start .play', { timeout: 30000 });
@@ -50,7 +57,7 @@ const rocket = await st(() => {
 });
 report.rocket = { w: Math.round(rocket.w), h: Math.round(rocket.h) };
 if (Math.min(rocket.w, rocket.h) < 70) fail(`the rocket's star is ${Math.round(rocket.w)}x${Math.round(rocket.h)} px, under 70`);
-await page.mouse.click(rocket.x, rocket.y);
+await page.touchscreen.tap(rocket.x, rocket.y);
 
 const t0 = Date.now();
 if (!(await until(() => document.querySelector('.rocket-start'), null, 60000))) fail('no START button within 60 s of tapping the rocket');
@@ -75,12 +82,11 @@ const seen = await st(() => {
   const box = (o) => {
     const Vec = o.position.constructor, pts = [];
     o.updateWorldMatrix(true, true);
-    o.traverse((m) => { if (!m.geometry || !m.visible || m.material?.visible === false || m.isSprite || m.isPoints || m.material?.transparent) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) pts.push(new Vec().fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)); });
+    o.traverseVisible((m) => { if (!m.geometry || m.material?.visible === false || m.isSprite || m.isPoints || m.material?.transparent) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) pts.push(new Vec().fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)); });
     const s = pts.map((p) => p.project(camera)).map((p) => [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]);
     return { l: Math.min(...s.map((p) => p[0])), r: Math.max(...s.map((p) => p[0])), t: Math.min(...s.map((p) => p[1])), b: Math.max(...s.map((p) => p[1])) };
   };
-  // (the road and its stop pads are merged into one mesh, so the road's box stands for every pad)
-  return { rocket: box(g.rocket), bodies: Object.fromEntries([...Object.entries(g.bodies).map(([k, b]) => [k, box(b)]), ['the road and its stop pads', box(g.road)]]) };
+  return { rocket: box(g.rocket), bodies: Object.fromEntries([...Object.entries(g.bodies).map(([k, b]) => [k, box(b)]), ['road', box(g.road)]]) };
 });
 const inside = (b) => b.l >= 0 && b.t >= 0 && b.r <= +w && b.b <= +h;
 if (!inside(seen.rocket)) fail(`the parked rocket is not fully on screen (${Math.round(seen.rocket.l)},${Math.round(seen.rocket.t)} to ${Math.round(seen.rocket.r)},${Math.round(seen.rocket.b)})`);
@@ -93,33 +99,56 @@ for (const [k, s] of Object.entries(report.stops)) {
   if (!s.onScreen) fail(`${k} is not fully on screen`);
 }
 
-for (const { kind } of stops.filter((s) => s.kind !== 'earth')) {
-  const s = (await st(() => window.__pup.getStage().stopsOnScreen())).find((x) => x.kind === kind);
-  await page.mouse.click(s.x, s.y);
+async function explore(kind) {
+  const s = await st((k) => window.__pup.getStage().stopsOnScreen().find((x) => x.kind === k), kind);
   const t = Date.now();
-  // a stop with a game flies there and starts it; she leaves with the hold-to-leave home button
-  if (!(await until((k) => { const g = window.__pup.getStage(); return g.kind === k || (g.state === 'visiting' && g.visiting === k && document.querySelector('.space-back')); }, kind, 60000))) { fail(`${kind}: never arrived`); continue; }
-  if (await st((k) => window.__pup.getStage().kind === k, kind)) {
-    report.stops[kind].flightMs = Date.now() - t;
+  await page.touchscreen.tap(s.x, s.y);
+  if (!(await until((k) => window.__pup.getStage().visiting === k && document.querySelector('.space-fact'), kind))) {
+    throw new Error(`${kind}: never reached the close-up`);
+  }
+  report.stops[kind].flightMs = Date.now() - t;
+  await snap(`visit-${kind}`);
+  const fact = () => page.locator('.space-fact').innerText();
+  const first = await fact();
+  const body = await st(() => window.__pup.getStage().stopsOnScreen()[0]);
+  await page.touchscreen.tap(body.x, body.y);
+  const second = await fact();
+  await press('.space-replay');
+  if (await st(() => window.__sayLog.at(-1)) !== second) fail(`${kind}: replay differs from the caption`);
+  await press('.space-next');
+  const third = await fact();
+  await press('.space-next');
+  if (new Set([first, second, third]).size !== 3 || await fact() !== first) fail(`${kind}: facts did not cycle`);
+  report.stops[kind].facts = [first, second, third];
+  if (kind === 'earth') {
+    await press('.planet-order [aria-current]');
+    if (await st(() => window.__sayLog.at(-1)) !== 'Ziemia to trzecia planeta od Słońca.') fail('the planet order did not say where Earth is');
+  }
+  const game = await page.locator('.space-play').isVisible();
+  if (game !== PLACES[kind].game) fail(`${kind}: wrong play button visibility`);
+  return game;
+}
+
+for (const { kind } of stops.filter((s) => s.kind !== 'earth')) {
+  const game = await explore(kind);
+  if (game) {
+    await press('.space-play');
+    if (!(await until((k) => window.__pup.getStage().kind === k, kind))) throw new Error(`${kind}: the play button did not open the game`);
     report.stops[kind].game = true;
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(1200);
     await snap(`game-${kind}`);
     const b = await page.locator('.home').first().boundingBox();
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
-    if (!(await until((k) => { const g = window.__pup.getStage(); return g.kind === 'space-map' && g.state === 'waiting' && g.at === k; }, kind, 60000))) fail(`${kind}: leaving the game did not bring her back to the map at ${kind}`);
-    await page.waitForTimeout(1200);
-    await snap(`back-from-${kind}`);
-    continue;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(1500);
+    await page.mouse.up();
+  } else {
+    await press('.space-back');
   }
-  if (!(await until((k) => { const g = window.__pup.getStage(); return g.state === 'visiting' && g.visiting === k; }, kind, 60000))) { fail(`${kind}: never arrived`); continue; }
-  report.stops[kind].flightMs = Date.now() - t;
-  await page.waitForTimeout(1500);
-  await snap(`visit-${kind}`);
-  await page.mouse.click(+w / 2, +h / 2);
-  await page.waitForTimeout(800);
-  if (!(await press('.space-back'))) { fail(`${kind}: no back-to-map button`); continue; }
-  if (!(await until(() => window.__pup.getStage().state === 'waiting', null, 30000))) fail(`${kind}: never came back to the map`);
-  await page.waitForTimeout(600);
+  if (!(await until((k) => { const g = window.__pup.getStage(); return g.kind === 'space-map' && g.state === 'waiting' && g.at === k; }, kind))) {
+    throw new Error(`${kind}: did not return to the same stop`);
+  }
+  if (game) await snap(`back-from-${kind}`);
 }
 
 // the telescope button on the map opens its game; holding home brings her back to the map
@@ -128,7 +157,7 @@ if (!scope) fail('no telescope button on the map');
 else {
   report.telescopeButton = { w: Math.round(scope.width), h: Math.round(scope.height) };
   if (Math.min(scope.width, scope.height) < 70) fail(`the telescope button is ${Math.round(scope.width)}x${Math.round(scope.height)} px, under 70`);
-  await page.mouse.click(scope.x + scope.width / 2, scope.y + scope.height / 2);
+  await page.touchscreen.tap(scope.x + scope.width / 2, scope.y + scope.height / 2);
   if (!(await until(() => window.__pup.getStage().kind === 'telescope', null, 60000))) fail('the telescope button did not open the telescope');
   else {
     await page.waitForTimeout(4000);
@@ -140,14 +169,10 @@ else {
   }
 }
 
-const earth = (await st(() => window.__pup.getStage().stopsOnScreen())).find((x) => x.kind === 'earth');
-if (!earth) fail('no Earth stop on the map');
-else {
-  await page.mouse.click(earth.x, earth.y);
-  if (!(await until(() => { const s = window.__pup.getStage(); return s?.area === 'island' && s.markers && !s.silent; }, null, 60000))) fail('tapping Earth never brought her home');
-  await page.waitForTimeout(1500);
-  await snap('home');
-}
+await explore('earth');
+await press('.space-land');
+if (!(await until(() => { const s = window.__pup.getStage(); return s?.area === 'island' && s.markers && !s.silent; }))) fail('Earth did not bring her home');
+await snap('home');
 
 writeFileSync(`${OUT}report.json`, JSON.stringify(report, null, 1));
 console.log(JSON.stringify({ viewport: report.viewport, rocket: report.rocket, telescopeButton: report.telescopeButton, suggested: report.suggested, startButton: report.startButton, drawCalls: report.drawCalls, toMapMs: report.toMapMs, stops: Object.fromEntries(Object.entries(report.stops).map(([k, s]) => [k, `${s.d}px${s.flightMs ? ` ${s.flightMs}ms` : ''}`])), errors, failures: report.failures }, null, 1));

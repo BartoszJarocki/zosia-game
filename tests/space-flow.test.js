@@ -43,6 +43,7 @@ registerHooks({ load(url, context, next) {
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
 const { Space, ROAD_ORDER, LAYOUT } = await import(root + '/src/scenes/space.js');
+const { SPACE_FACTS, SPACE_LINES } = await import(root + '/src/lang/pl.js');
 const { PLACES } = await import(root + '/src/places.js');
 const { getSession } = await import(root + '/src/session/session.js');
 const { getVisited } = await import(root + '/src/progress.js');
@@ -158,51 +159,51 @@ test('the trip waits for START, visits every stop, leaves idle visits and return
     assert.equal(circles.length, 14);
     for (const c of circles) assert.ok(c.r >= 35 && c.x - c.r >= 0 && c.x + c.r <= w && c.y - c.r >= 0 && c.y + c.r <= h, JSON.stringify(c));
   }
-  for (const kind of ROAD_ORDER.filter((k) => !['earth', 'moon'].includes(k))) {
+  for (const kind of ROAD_ORDER) {
+    const before = started.length;
+    const visited = getVisited()[kind];
     await s.tapStop(kind); frame(s);
+    assert.equal(s.at, kind);
     assert.equal(s.visiting, kind);
     assert.equal(s.state, 'visiting');
-    const gameStops = {
-      mercury: { started: ['mercury'], routeIndex: 1 },
-      venus: { started: ['mercury', 'venus'], routeIndex: 2 },
-      mars: { started: ['mercury', 'venus', 'mars'], routeIndex: 5 },
-      jupiter: { started: ['mercury', 'venus', 'mars', 'jupiter'], routeIndex: 6 },
-      saturn: { started: ['mercury', 'venus', 'mars', 'jupiter', 'saturn'], routeIndex: 7 },
-      pluto: { started: ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'pluto'], routeIndex: 10 },
-      blackhole: { started: ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'pluto', 'blackhole'], routeIndex: 11 },
-      stars: { started: ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'pluto', 'blackhole', 'comet', 'stars'], routeIndex: 13 },
-    };
-    if (gameStops[kind]) {
-      assert.deepEqual(started, gameStops[kind].started);
-      assert.equal(started.at(-1), kind);
-      assert.equal(getVisited()[kind], undefined, 'the mission start records the visit (main.js), so the map does not count it twice');
-      assert.equal(s.routeIndex, gameStops[kind].routeIndex);
-      await s.backToMap(); frame(s);
-      assert.equal(s.state, 'waiting');
-      continue;
-    }
-    if (kind === 'comet') {
-      assert.ok(started.includes('comet'));
-      assert.equal(getVisited().comet, undefined);
-      assert.equal(s.routeIndex, 12);
-      await s.backToMap(); frame(s);
-      assert.equal(s.state, 'waiting');
-      continue;
-    }
     assert.equal(s.stopsOnScreen().length, 1);
-    const visits = getVisited()[kind];
-    assert.equal(visits, 1);
-    assert.equal(JSON.parse(saved.get('pup-patrol-progress')).visited[kind], 1);
-    s.fact();
-    assert.equal(getVisited()[kind], visits);
-    await s.backToMap(); frame(s);
-    assert.equal(s.state, 'waiting'); assert.equal(s.visiting, null);
+    assert.equal(started.length, before, 'a stop lets her listen before playing');
+    const hud = globalThis.__hud;
+    const [name, first, second, third] = SPACE_FACTS[kind];
+    const cue = kind === 'sun' ? SPACE_LINES.more : [];
+    assert.equal(globalThis.__lines.at(-1), [name, first, ...cue].join(' '));
+    hud.onReplay();
+    await s.tapStop(kind);
+    hud.onReplay();
+    hud.onNext();
+    hud.onNext();
+    assert.deepEqual(globalThis.__lines.slice(-5), [first, second, second, third, first], kind);
+    if (PLACES[kind].game) {
+      assert.equal(getVisited()[kind], visited, 'only a mission start records the game visit');
+      hud.onPlay();
+      assert.equal(started.at(-1), kind);
+    } else {
+      assert.ok(!hud.onPlay);
+      assert.equal(getVisited()[kind], (visited || 0) + 1);
+    }
+    await hud.onBack(); frame(s);
+    assert.equal(s.state, 'waiting');
+    assert.equal(s.visiting, null);
+    const after = globalThis.__lines.length;
+    hud.onPlay?.();
+    hud.onReplay();
+    assert.equal(globalThis.__lines.length, after);
+    assert.equal(started.length, before + Number(PLACES[kind].game));
   }
   await s.tapStop('uranus');
   s.idleAt = performance.now() - 1; frame(s);
   await new Promise(setImmediate);
   assert.equal(s.state, 'waiting');
-  await s.tapStop('earth'); assert.equal(landed, 1); s.exit();
+  await s.tapStop('earth');
+  assert.equal(landed, 0);
+  await globalThis.__hud.onLand();
+  await new Promise(setImmediate);
+  assert.equal(landed, 1); s.exit();
   const interrupted = new Space({ hub() { landed++; } });
   interrupted.enter(); frame(interrupted);
   const trip = interrupted.tapStop('comet');
@@ -229,17 +230,20 @@ test('the trip waits for START, visits every stop, leaves idle visits and return
   launch.exit();
 });
 
-test('a Moon arrival starts the mission, which records the visit; returning parks there and asks what next', async () => {
+test('the Moon play button starts the mission and returning parks there', async () => {
   const missions = [];
   const before = getVisited().moon;
+  const visits = getSession().visited?.moon ?? 0;
   const s = new Space({ startMission(kind) { missions.push(kind); } });
   s.enter(); frame(s);
   await s.tapStop('moon');
+  assert.deepEqual(missions, []);
+  globalThis.__hud.onPlay();
   assert.deepEqual(missions, ['moon']);
   assert.equal(getVisited().moon, before, 'left to startMission, so one arrival is one visit');
-  assert.equal(getSession().visited.moon, 1);
+  assert.equal(getSession().visited.moon, visits + 1);
   assert.equal(s.routeIndex, 4);
-  assert.equal(s.road.visible, true);
+  assert.equal(s.road.visible, false);
   s.exit();
   const returned = new Space({}, { at: 'moon' });
   returned.enter(); frame(returned);
@@ -287,10 +291,13 @@ test('map entries check attention once; idle invitations never force a finale fl
 
   session.missionsCompleted = 0;
   globalThis.__attention = 'tired';
-  const tired = new Space({});
+  let invitedHome = 0;
+  const tired = new Space({ hub() { invitedHome++; } });
   tired.enter(); frame(tired);
   assert.equal(tired.state, 'waiting');
   assert.equal(tired.suggested, 'earth');
+  await tired.tapStop('earth');
+  assert.equal(invitedHome, 1);
   tired.exit();
 
   globalThis.__attention = 'ok';

@@ -154,7 +154,9 @@ test('the boat visits every look-only stop, starts the sea missions, comes back,
     assert.equal(s.state, 'visiting');
     assert.equal(s.visiting, kind);
     assert.equal(getVisited()[kind], 1);
+    const arrival = globalThis.__lines.at(-1);
     s.fact();
+    assert.equal(globalThis.__lines.at(-1), arrival, `${kind} repeats its only line`);
     await s.backToMap(); frame(s);
     assert.equal(s.state, 'waiting');
     assert.equal(s.visiting, null);

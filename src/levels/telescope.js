@@ -1,7 +1,7 @@
 import { PLACES } from '../places.js';
 
 export const SPACE_PLACES = Object.keys(PLACES).filter((kind) => PLACES[kind].area === 'space' && PLACES[kind].stop !== false && kind !== 'stars');
-export const PLANETS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
+export const PLANETS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
 export const FEATURES = ['saturn', 'mars', 'earth', 'jupiter', 'comet', 'pluto', 'sun'];
 const EXCLUDE = { saturn: ['uranus'], mars: ['jupiter', 'sun'], sun: ['comet', 'blackhole'] };
 const SMALL = ['mercury', 'mars', 'moon', 'pluto'];

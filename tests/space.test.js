@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { PLACES, placesIn } from '../src/places.js';
-import { allSegments, SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS, PLACE_LINES } from '../src/lang/pl.js';
+import { allSegments, SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS, PLANET_ORDER_LINES, PLACE_LINES } from '../src/lang/pl.js';
 import { parseGame } from '../src/levels/parse.js';
 import * as THREE from 'three';
 import { CONFIG } from '../src/config.js';
@@ -71,7 +71,7 @@ test('every launch, flight and fact line reaches the voice recorder as a sentenc
   const md = readFileSync(new URL('../GAME.md', import.meta.url), 'utf8');
   const { levels, letterSets } = parseGame(md, { childName: CONFIG.childName });
   const segments = allSegments(levels, letterSets.ALL);
-  const lines = [...Object.values(SPACE_LINES).flat(), ...Object.values(SPACE_INVITE).flat(), ...Object.values(SPACE_TO), ...Object.values(SPACE_FACTS).flat(), PLACE_LINES.rocket];
+  const lines = [...Object.values(SPACE_LINES).flat(), ...Object.values(SPACE_INVITE).flat(), ...Object.values(SPACE_TO), ...Object.values(SPACE_FACTS).flat(), ...Object.values(PLANET_ORDER_LINES), PLACE_LINES.rocket];
   for (const line of lines) {
     assert.ok(segments.includes(line), line);
     assert.match(line, /[.!?]$/, line);
@@ -85,7 +85,16 @@ test('every launch, flight and fact line reaches the voice recorder as a sentenc
   assert.equal(SPACE_LINES.mars, undefined);
   assert.deepEqual(Object.keys(SPACE_INVITE), Object.keys(SPACE_TO));
   assert.equal(SPACE_TO.mars, 'Lecimy na Marsa!');
-  assert.deepEqual(SPACE_FACTS.sun, ['To jest Słońce.', 'Słońce to gwiazda.', 'Nie patrzymy prosto na Słońce.']);
+  assert.equal(SPACE_TO.earth, 'Lecimy na Ziemię!');
+  assert.ok(SPACE_LINES.more.length);
+  assert.deepEqual(Object.keys(PLANET_ORDER_LINES), ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
+  assert.equal(PLANET_ORDER_LINES.earth, 'Ziemia to trzecia planeta od Słońca.');
+  assert.equal(PLANET_ORDER_LINES.neptune, 'Neptun to ósma planeta od Słońca.');
+  assert.ok(SPACE_FACTS.sun.includes('Nie patrzymy prosto na Słońce.'));
+  for (const [kind, lines] of Object.entries(SPACE_FACTS)) {
+    assert.equal(lines.length, 4, kind);
+    assert.equal(new Set(lines).size, 4, kind);
+  }
   assert.deepEqual(Object.keys(SPACE_FACTS), placesIn('space').filter((k) => PLACES[k].stop !== false));
 });
 

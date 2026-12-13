@@ -1,7 +1,8 @@
 import { sfx, say, soundsStarted } from './audio.js';
 import { freshTap } from './input/bounce.js';
 import { answer } from './input/answer.js';
-import { T } from './lang/pl.js';
+import { T, SPACE_FACTS, TELESCOPE_NAMES, PLANET_ORDER_LINES } from './lang/pl.js';
+import { PLANETS } from './levels/telescope.js';
 import { CONFIG } from './config.js';
 import { PLACES } from './places.js';
 import { shelfItems } from './shelf.js';
@@ -147,10 +148,10 @@ function fitPill(ring) {
   rect.style.transition = '';
 }
 
-let cancelMissionHold = null;
+let cancelHold = null;
 export function clear() {
-  cancelMissionHold?.();
-  cancelMissionHold = null;
+  cancelHold?.();
+  cancelHold = null;
   ui.innerHTML = '';
 }
 
@@ -195,19 +196,106 @@ export function hubHud() {
   holdToLeave(shelf, () => onParent?.(), PARENT_HOLD.ms);
 }
 
-export function spaceHud({ onHome, onBack, onTelescope, visiting = false, suggested = false, backIcon = '🚀' }) {
+function spaceName(kind) {
+  const name = kind === 'stars' ? 'Gwiazdy' : TELESCOPE_NAMES[kind];
+  return name[0].toUpperCase() + name.slice(1);
+}
+
+function spaceMap(hud, { labels, onStop }) {
+  const map = el('<div class="space-map"><div class="space-heading"><h1>Kosmos</h1></div></div>');
+  for (const { kind, x, y } of labels) {
+    const n = PLANETS.indexOf(kind) + 1;
+    const label = el(`<button class="space-name" style="left:${x}%;top:${y}%">
+      ${n ? `<b>${n}</b>` : ''}${spaceName(kind)}
+    </button>`);
+    press(label, () => onStop(kind));
+    map.append(label);
+  }
+  hud.append(map);
+  return map;
+}
+
+function spaceVisit(hud, { stop, onReplay, onNext, onBack, onPlay, onLand }) {
+  const name = spaceName(stop);
+  const lines = SPACE_FACTS[stop];
+  const orbit = ['sun', ...PLANETS];
+  const order = orbit.includes(stop) ? `<div class="planet-order" role="group" aria-label="Kolejność planet od Słońca">
+    ${orbit.map((k) => `<button aria-label="${spaceName(k)}" ${k === stop ? 'aria-current="true"' : ''}>
+      <i class="${k}"></i>
+    </button>`).join('')}
+  </div>` : '';
+  const visit = el(`<div class="space-visit">
+    <div class="space-heading">
+      <h1>${name}</h1>
+      ${order}
+    </div>
+    <div class="space-controls">
+      <button class="round-btn space-back" aria-label="Wróć do mapy">
+        <svg viewBox="0 0 100 100" aria-hidden="true" stroke="#234a92" stroke-linejoin="round" stroke-width="5">
+          <path d="M7 39L42 9V26C77 25 94 44 91 84Q74 55 42 57V74Z" fill="#58bfff"/>
+          <path d="M19 39L35 25M49 34Q68 34 78 47" fill="none" stroke="#adf3ff" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <div class="space-story">
+        <button class="round-btn space-replay" aria-label="Posłuchaj jeszcze raz">${ICON.speaker}</button>
+        <div class="space-caption">
+          <div class="space-fact" aria-live="polite"></div>
+          <div class="space-dots" aria-hidden="true">${'<i></i>'.repeat(lines.length - 1)}</div>
+        </div>
+        <button class="round-btn space-next" aria-label="Następna ciekawostka">
+          <svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M35 17L70 50L35 83" stroke="#813e32" stroke-width="27"/>
+            <path d="M35 17L70 50L35 83" stroke="#fff9df" stroke-width="15"/>
+          </svg>
+        </button>
+      </div>
+      ${onPlay ? `<button class="round-btn space-play" aria-label="Zagraj">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M25 14Q25 4 35 10L92 44Q101 50 92 56L35 90Q25 96 25 86Z" fill="#fff9df"/></svg>
+        ${badgeSVG(stop)}
+      </button>` : ''}
+      ${onLand ? `<button class="round-btn space-land" aria-label="Wróć na wyspę">${ICON.home}</button>` : ''}
+    </div>
+  </div>`);
+  visit.querySelectorAll('.planet-order button').forEach((button, i) => {
+    press(button, () => {
+      const kind = orbit[i];
+      say(kind === 'sun' ? SPACE_FACTS.sun[1] : PLANET_ORDER_LINES[kind]);
+      button.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 600 });
+    });
+  });
+  press(visit.querySelector('.space-back'), onBack);
+  press(visit.querySelector('.space-replay'), onReplay);
+  press(visit.querySelector('.space-next'), onNext);
+  if (onPlay) press(visit.querySelector('.space-play'), onPlay);
+  if (onLand) press(visit.querySelector('.space-land'), onLand);
+  hud.append(visit);
+  const caption = visit.querySelector('.space-fact');
+  const dots = visit.querySelectorAll('.space-dots i');
+  function fact(index) {
+    caption.textContent = lines[index];
+    dots.forEach((dot, i) => dot.classList.toggle('on', i + 1 === index));
+  }
+  fact(1);
+  return { fact, remove: () => visit.remove() };
+}
+
+export function spaceHud(options) {
+  const { onHome, onBack, onTelescope, visiting, suggested, backIcon = '🚀', stop } = options;
   clear();
   const hud = el(`<div class="space-hud">
     <div class="topbar"><button class="round-btn space-home hold" aria-label="Do domu (przytrzymaj)">${ICON.home}${RING}</button>
     <button class="round-btn space-parent hold" aria-label="${PARENT_HOLD.label}" title="${PARENT_HOLD.label}">${ICON.paw()}${RING}</button></div>
-    ${visiting ? `<button class="round-btn space-back" aria-label="Wróć do mapy">${backIcon}</button>`
-      : onTelescope ? `<button class="round-btn space-telescope${suggested ? ' suggested' : ''}" aria-label="Teleskop">${ICON.telescope}</button>` : ''}
+    ${visiting && !stop ? `<button class="round-btn space-back" aria-label="Wróć do mapy">${backIcon}</button>`
+      : !visiting && onTelescope ? `<button class="round-btn space-telescope${suggested ? ' suggested' : ''}" aria-label="Teleskop">${ICON.telescope}</button>` : ''}
   </div>`);
-  holdToLeave(hud.querySelector('.space-home'), onHome); // (as in a mission: a stray tap does not end the trip)
-  holdToLeave(hud.querySelector('.space-parent'), () => onParent?.(), PARENT_HOLD.ms);
+  const cancelHome = holdToLeave(hud.querySelector('.space-home'), onHome);
+  const cancelParent = holdToLeave(hud.querySelector('.space-parent'), () => onParent?.(), PARENT_HOLD.ms);
+  cancelHold = () => { cancelHome(); cancelParent(); };
+  ui.append(hud);
+  if (stop) return spaceVisit(hud, options);
   if (visiting) press(hud.querySelector('.space-back'), onBack);
   else if (onTelescope) press(hud.querySelector('.space-telescope'), onTelescope);
-  ui.append(hud);
+  if (options.labels) return spaceMap(hud, options);
 }
 
 /** The horn at the pier: one big button, then the boat sails. */
@@ -265,7 +353,7 @@ export function missionHud({ rounds, level = 1, total = 3, bubbleAt = 'middle', 
       <div class="paws">${Array.from({ length: rounds }, () => `<span class="paw">${ICON.paw()}</span>`).join('')}</div>
       <span class="spacer">${starsHTML(level, 'small', total)}</span>
     </div>`);
-  cancelMissionHold = holdToLeave(top.querySelector('.home'), onHome);
+  cancelHold = holdToLeave(top.querySelector('.home'), onHome);
   ui.append(top);
   ui.append(el(`<button class="bubble hidden ${bubbleAt}" aria-label="Say again"></button>`));
 }

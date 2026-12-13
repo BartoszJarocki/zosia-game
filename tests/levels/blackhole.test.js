@@ -92,9 +92,9 @@ test('pebble forms from 1 to 10 and every sentence reach the voice list', () => 
   assert.deepEqual([1, 2, 3, 5].map((k) => T.blackholeFell(k)[0]), ['Jeden wpadł.', 'Dwa wpadły.', 'Trzy wpadły.', 'Pięć wpadło.']);
   const lines = [
     'Patrzymy przez okno rakiety. Czarna dziura jest bardzo daleko.', 'Dotknij kamyka, to poleci!',
-    'Czarna dziura świeci jak lampka!', 'Dotknij guzika, kiedy skończysz!',
+    'Wokół czarnej dziury świeci gorący gaz.', 'Dotknij guzika, kiedy skończysz!',
     'Za mało! Wypuść jeszcze!', 'Za dużo! Policz jeszcze raz!', 'Ile zostało?',
-    'Brawo! Czarna dziura świeci od twoich kamyków!',
+    'Brawo! Policzyłaś kamyki!',
   ];
   assert.deepEqual([T.blackholeStart, T.blackholeHelp, T.blackholeGlow, T.blackholeButton,
     T.blackholeTooFew, T.blackholeTooMany, T.blackholeLeft, T.blackholeDone].flatMap((f) => f()), lines);

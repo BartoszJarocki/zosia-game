@@ -47,7 +47,7 @@ registerHooks({ load(url, context, next) {
   };
     export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `
-    export const spaceHud = () => {}; export const launchHud = () => {};
+    export const spaceHud = (opts) => { globalThis.__hud = opts; }; export const launchHud = () => {};
     const earned = {};
     export const badges = { get: () => earned, add: (kind) => { earned[kind] = (earned[kind] || 0) + 1; return earned; } };
     export const missionHud = (options) => { globalThis.__hud = options; globalThis.__progress = []; globalThis.__celebration = null; };
@@ -134,7 +134,7 @@ test('five taps 100 ms apart light five beads immediately and queue all five num
   assert.deepEqual(globalThis.__lines.filter((line) => /^(Jeden|Dwa|Trzy|Cztery|Pięć)!$/.test(line)), ['Jeden!']);
   globalThis.__holdLine = null; globalThis.__finishLine();
   await flush();
-  assert.deepEqual(globalThis.__lines.slice(-6), ['Jeden!', 'Dwa!', 'Trzy!', 'Cztery!', 'Pięć!', 'Czarna dziura świeci jak lampka!'], 'praised while the pebbles fly');
+  assert.deepEqual(globalThis.__lines.slice(-6), ['Jeden!', 'Dwa!', 'Trzy!', 'Cztery!', 'Pięć!', 'Wokół czarnej dziury świeci gorący gaz.'], 'praised while the pebbles fly');
   await advance(2399);
   assert.equal(finished, false);
   assert.ok(launched.at(-1).parent);
@@ -256,7 +256,7 @@ test('auto finishes with the last pebble, praises after its number and does not 
   await tap; await round; await s.talk;
   assert.equal(s.answers[0].scored, false);
   assert.deepEqual(scoreRun(s.answers), { scored: 0, clean: 0 });
-  assert.deepEqual(globalThis.__lines.slice(-2), ['Jeden!', 'Czarna dziura świeci jak lampka!']);
+  assert.deepEqual(globalThis.__lines.slice(-2), ['Jeden!', 'Wokół czarnej dziury świeci gorący gaz.']);
   stop(s);
 });
 
@@ -393,7 +393,7 @@ test('all four levels reach the base celebration, ask two or more scored questio
     assert.equal(scoreRun(s.answers).scored, [2, 2, 3, 3][level - 1]);
     assert.deepEqual(s.answers.filter((a) => a.skill === 'quantity').length, 2, 'two taking-away questions');
     assert.equal(getSession().missionsCompleted, 1);
-    assert.deepEqual(s.doneLine(), ['Brawo! Czarna dziura świeci od twoich kamyków!']);
+    assert.deepEqual(s.doneLine(), ['Brawo! Policzyłaś kamyki!']);
     globalThis.__celebration.onAgain();
     assert.deepEqual(again, ['blackhole']);
     globalThis.__celebration.onHome(); globalThis.__hud.onHome();
@@ -463,7 +463,7 @@ test('leaving during flights cancels queued numbers and tray refills', async (t)
   assert.equal(s.answers.length, 0);
   assert.deepEqual(s.pebbles, pebbles);
   assert.deepEqual(globalThis.__lines.filter((line) => /^(Jeden|Dwa)!$/.test(line)), ['Jeden!']);
-  assert.ok(!globalThis.__lines.includes('Czarna dziura świeci jak lampka!'));
+  assert.ok(!globalThis.__lines.includes('Wokół czarnej dziury świeci gorący gaz.'));
 });
 
 function bounds(obj, camera, width, height) {
@@ -517,6 +517,8 @@ test('the black hole stop starts the mission and returning parks the rocket ther
   const s = new Space({ startMission(kind) { missions.push(kind); } });
   s.enter();
   await s.tapStop('blackhole');
+  assert.deepEqual(missions, []);
+  globalThis.__hud.onPlay();
   assert.deepEqual(missions, ['blackhole']);
   assert.equal(s.routeIndex, 11);
   s.exit();

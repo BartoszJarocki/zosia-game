@@ -1,9 +1,9 @@
 # Zosia's Pup Patrol 🐾
 
-A 3D browser game for Zosia (3 years old) that teaches **letters and numbers** with Chase.
+A 3D browser game for Zosia (3 years old) that teaches **letters, numbers and space** with Chase.
 It runs on the iPad or a computer, installs as an app, works offline, and talks in Polish
-(native voice "Hanna", pre-recorded with ElevenLabs). There is nothing to read: every
-instruction is spoken, and nothing can be lost — a wrong tap just gets a gentle "try again".
+(Hanna, recorded with ElevenLabs, or the device's Polish voice for lines without a recording).
+She can play without reading. Every instruction is spoken, and a wrong tap gets a gentle "try again".
 
 **This file is also the game's level data.** The tables below are read by the game, so editing a
 row changes the game and adding a row adds a level. See [Adding or changing levels](#adding-or-changing-levels).
@@ -58,9 +58,18 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    already aboard, START at once, and a short lift-off: about 6 s from the tap on the island to the map. A flight
    goes straight to the stop she taps, with one line ("Lecimy na Marsa!"); a tap on another stop on the way
    changes course, and the way home is one glide. On the sea map the stops sit on a ring, each on a round
-   white-rimmed pad and at least 110 px wide on an iPad held either way. On both maps a stop with a game carries
-   that game's badge and a place that is only to look at carries none; Earth and the island show a small house,
-   so home does not look like a place to play.
+   white-rimmed pad and at least 110 px wide on an iPad held either way. On both maps, a badge marks a game
+   and a house marks the way home.
+   - On the [Kosmos map](docs/space/kosmos.jpg), tap a picture or its name to fly closer.
+     Each of the 14 stops has three spoken facts.
+     Tap the picture or the yellow arrow for the next fact. The speaker repeats the current fact.
+     Three dots show where she is. On [Mars](docs/space/mars-moons.jpg), she can count the two moons
+     as they appear.
+   - The numbers show the eight planets in order from the Sun. Tap a little planet above the close-up
+     to hear its name and position. The pictures and distances are drawn to fit the screen.
+   - The red play button starts the game on that stop. The blue arrow goes back to the map.
+     Earth's house takes her to the island. When the crew invites her home, tapping Earth takes her
+     straight there.
 5. **A session** — the island suggests where to go next, sometimes as a little story (a kitten stuck up a
    tree, balloons escaping); after 2 missions the Lookout's alarm calls everyone in for the finale; after it, she can keep
    playing anything she likes. Suggestions never lock a place. If she seems tired (answers slowing down
@@ -563,7 +572,7 @@ ring). Each piece mends a little of its hole; when the rings are whole, Saturn t
 
 ### 🤍 Pluto's Heart · `pluto`
 
-The rocket lands on Pluto, a small pale planet with a big, soft heart on its front, dim at first. Chase
+The rocket lands on Pluto, a pale dwarf planet with a big, soft heart on its front, dim at first. Chase
 watches from his round window. On the icy ground lie a few shapes, all one colour, and Chase asks for one
 by name ("Gdzie jest owal?"), a different one each round. Each shape she finds floats up into Pluto's heart,
 which shines a little brighter, and Chase names it ("Super! To jest owal!").
@@ -605,7 +614,7 @@ in the rocket and cheers.
 - **types**: each kind appears, kinds alternate, and the last round is always `drop` with auto on.
   `drop` asks "Wypuść trzy kamyki!": tap a pebble or drag it towards the window. Each pebble spirals
   into the black hole's glowing ring and lights one bead under the window, counted aloud, so she can
-  still count what she sent. "Czarna dziura świeci jak lampka!" comes once a visit, after her first drop.
+  still count what she sent. "Wokół czarnej dziury świeci gorący gaz." comes once a visit, after her first drop.
   `away` is taking away: the shelf fills with pebbles ("Trzy kamyki!"), the last ones lift off 0.4 s
   apart and spiral in, each leaving a pale outline where it lay ("Jeden wpadł."), then "Ile zostało?"
   and three numeral tiles: what is left, what there was, and a neighbour of what is left. She can tap

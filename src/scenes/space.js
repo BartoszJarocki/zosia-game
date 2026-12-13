@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { animate, ease, hop, wait, camera, renderer } from '../engine.js';
 import { mat, mesh, star, starShape } from '../models.js';
 import { makeGirl, makePup } from '../characters.js';
+import { paint, surface, starField } from '../world/space-art.js';
 import { makeCloud } from '../world/nature.js';
 import { makeRocket, makeLaunchPad } from '../world/rocket.js';
 import { sparkle } from '../fx/particles.js';
@@ -13,118 +14,7 @@ import { spaceHud, launchHud } from '../ui.js';
 import { AreaMap, fitView, makeHome, WIPE_MS } from './area-map.js';
 export { MOVES, nextState, flightMs } from './area-map.js';
 
-const rand = (seed) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 const TAU = Math.PI * 2;
-
-function paint(w, h, draw) {
-  const cv = document.createElement('canvas');
-  cv.width = w; cv.height = h;
-  draw(cv.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  t.userData.space = true;
-  return t;
-}
-
-// Repeat across the seam of the sphere.
-function blob(c, w, x, y, r, rx = r) {
-  for (const dx of [-w, 0, w]) { c.beginPath(); c.ellipse(x + dx, y, rx, r, 0, 0, TAU); c.fill(); }
-}
-
-function bands(c, w, h, stops, seed, wobble = 5) {
-  const r = rand(seed);
-  stops.forEach(([v0, col], i) => {
-    const v1 = stops[i + 1]?.[0] ?? 1.05;
-    const f = 2 + Math.floor(r() * 3), ph = r() * TAU; // whole waves round the sphere: no seam
-    c.fillStyle = col;
-    c.beginPath();
-    c.moveTo(0, v0 * h);
-    for (let x = 0; x <= w; x += 8) c.lineTo(x, v0 * h + (i ? Math.sin((x / w) * TAU * f + ph) * wobble : 0));
-    c.lineTo(w, v1 * h + wobble + 2);
-    c.lineTo(0, v1 * h + wobble + 2);
-    c.closePath();
-    c.fill();
-  });
-}
-
-function craters(c, w, h, base, seed, n) {
-  const r = rand(seed);
-  c.fillStyle = base; c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 90; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)'; blob(c, w, r() * w, r() * h, 8 + r() * 30); }
-  for (let i = 0; i < n; i++) {
-    const x = r() * w, y = h * 0.18 + r() * h * 0.64, s = 6 + r() * 16;
-    c.fillStyle = 'rgba(40,30,30,0.28)'; blob(c, w, x, y, s);
-    c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = Math.max(2, s * 0.22);
-    c.beginPath(); c.arc(x - s * 0.08, y - s * 0.08, s, Math.PI * 0.85, Math.PI * 1.85); c.stroke();
-  }
-}
-
-const SKINS = {
-  sun: (c, w, h) => {
-    const r = rand(9);
-    c.fillStyle = '#ffc93a'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,240,150,0.5)' : 'rgba(255,150,40,0.35)'; blob(c, w, r() * w, r() * h, 10 + r() * 26); }
-  },
-  mercury: (c, w, h) => craters(c, w, h, '#ae8060', 1, 36),
-  pluto: (c, w, h) => {
-    craters(c, w, h, '#c1a18c', 23, 8);
-    c.fillStyle = '#fff0df';
-    c.beginPath();
-    c.moveTo(w * 0.28, h * 0.73);
-    c.bezierCurveTo(w * 0.06, h * 0.5, w * 0.15, h * 0.26, w * 0.28, h * 0.44);
-    c.bezierCurveTo(w * 0.43, h * 0.26, w * 0.51, h * 0.5, w * 0.28, h * 0.73);
-    c.fill();
-  },
-  moon: (c, w, h) => craters(c, w, h, '#f1efe9', 4, 14),
-  venus: (c, w, h) => {
-    bands(c, w, h, [[0, '#f6e3a4'], [0.18, '#efd38a'], [0.34, '#fbecc0'], [0.5, '#f1d690'], [0.66, '#fbe9b8'], [0.82, '#efd38a']], 2, 9);
-    c.filter = 'blur(5px)'; c.drawImage(c.canvas, 0, 0); c.filter = 'none';
-  },
-  earth: (c, w, h) => {
-    const r = rand(3);
-    c.fillStyle = '#2f86e8'; c.fillRect(0, 0, w, h);
-    const lands = [[0.1, 0.36, 6], [0.24, 0.66, 6], [0.5, 0.34, 8], [0.58, 0.62, 5], [0.82, 0.42, 6], [0.86, 0.7, 3]];
-    for (const [u, v, n] of lands) {
-      for (let i = 0; i < n * 3; i++) { c.fillStyle = '#4cc24a'; blob(c, w, u * w + (r() - 0.5) * 80, v * h + (r() - 0.5) * 56, 12 + r() * 18); }
-      for (let i = 0; i < n; i++) { c.fillStyle = '#2f9e3c'; blob(c, w, u * w + (r() - 0.5) * 50, v * h + (r() - 0.5) * 36, 6 + r() * 9); }
-    }
-    c.fillStyle = '#f4fbff'; c.fillRect(0, 0, w, h * 0.08); c.fillRect(0, h * 0.92, w, h * 0.08);
-    c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineCap = 'round';
-    for (let i = 0; i < 14; i++) {
-      c.lineWidth = 6 + r() * 6;
-      const x = r() * w, y = h * 0.15 + r() * h * 0.7, l = 30 + r() * 60;
-      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 9, x + l, y); c.stroke();
-    }
-  },
-  mars: (c, w, h) => {
-    const r = rand(5);
-    c.fillStyle = '#e0663a'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 26; i++) { c.fillStyle = 'rgba(150,50,25,0.45)'; blob(c, w, r() * w, h * 0.2 + r() * h * 0.6, 10 + r() * 26, 16 + r() * 40); }
-    for (let i = 0; i < 20; i++) { c.fillStyle = 'rgba(255,170,120,0.35)'; blob(c, w, r() * w, r() * h, 8 + r() * 20); }
-    c.fillStyle = '#fff7f0'; c.fillRect(0, 0, w, h * 0.07);
-  },
-  jupiter: (c, w, h) => {
-    bands(c, w, h, [[0, '#e9d6b4'], [0.1, '#c99a6b'], [0.2, '#f3e6c8'], [0.3, '#b8784e'], [0.4, '#f6ead0'], [0.49, '#e6c79a'],
-      [0.57, '#b06d43'], [0.67, '#f3e3c3'], [0.77, '#c99a6b'], [0.88, '#e9d6b4']], 7, 5);
-    c.fillStyle = '#f6dcc0'; blob(c, w, w * 0.3, h * 0.64, 22, 40);
-    c.fillStyle = '#d4513a'; blob(c, w, w * 0.3, h * 0.64, 16, 32);
-  },
-  saturn: (c, w, h) => bands(c, w, h, [[0, '#f0d79a'], [0.18, '#e6c47a'], [0.34, '#f5e0a8'], [0.47, '#dcb062'], [0.58, '#f3dc9e'], [0.73, '#e2bd72'], [0.87, '#f0d79a']], 11, 4),
-  uranus: (c, w, h) => bands(c, w, h, [[0, '#b8f4f4'], [0.3, '#a5eef0'], [0.5, '#9be6ea'], [0.7, '#a9f0f2']], 13, 3),
-  neptune: (c, w, h) => {
-    const r = rand(17);
-    bands(c, w, h, [[0, '#4a78ee'], [0.22, '#3a66e0'], [0.42, '#2f57d2'], [0.6, '#3d6ae2'], [0.8, '#2f57d2']], 17, 5);
-    c.fillStyle = '#1e3a9a'; blob(c, w, w * 0.62, h * 0.6, 14, 26);
-    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineCap = 'round';
-    for (let i = 0; i < 6; i++) { c.lineWidth = 4 + r() * 4; const x = r() * w, y = h * (0.3 + r() * 0.4); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 30 + r() * 30, y - 2); c.stroke(); }
-  },
-};
 
 // RingGeometry uses planar UVs.
 const ringTexture = (stops) => paint(512, 512, (c) => {
@@ -148,9 +38,9 @@ const glowSprite = (color, size, opacity) => {
 function makePlanet(b, face, r) {
   const g = new THREE.Group();
   const axis = new THREE.Group();
-  axis.quaternion.copy(face).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...(b.tilt || [0.3, 0, 0.12]))));
+  axis.quaternion.copy(face).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...(b.tilt || [0.11, 0, 0.12]))));
   g.add(axis);
-  const body = mesh(new THREE.SphereGeometry(r, 40, 28), new THREE.MeshStandardMaterial({ map: paint(512, 256, SKINS[b.id]), roughness: 0.75 }), { shadow: false });
+  const body = mesh(new THREE.SphereGeometry(r, 40, 28), new THREE.MeshStandardMaterial({ map: surface(b.id), roughness: 0.75 }), { shadow: false });
   axis.add(body);
   if (b.ring) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(b.ring.inner * r, b.ring.outer * r, 96, 1),
@@ -158,7 +48,7 @@ function makePlanet(b, face, r) {
     ring.rotation.x = -Math.PI / 2;
     axis.add(ring);
   }
-  g.add(glowSprite(b.glow, r * 2.9, 0.32));
+  g.add(glowSprite(b.glow, r * 3.5, 0.5));
   body.userData.dynamic = true;
   g.userData.spinner = body;
   g.userData.foot = r * (b.ring?.outer ?? 1);
@@ -249,6 +139,22 @@ const bodyPosition = (kind) => new THREE.Vector3(LAYOUT[kind].at[0], LAYOUT[kind
 const footprint = (kind) => LAYOUT[kind].r * (RINGS[kind]?.ring.outer ?? ({ blackhole: 2.4, comet: 2, stars: 1.3 }[kind] || 1));
 const starPosition = (kind) => bodyPosition(kind).addScaledVector(MAP_UP, footprint(kind) + 1.4);
 
+function labelPosition(kind) {
+  const edge = kind === 'uranus' ? footprint(kind) : Math.max(2.4, LAYOUT[kind].r * 1.15);
+  return bodyPosition(kind).addScaledVector(MAP_UP, -edge - 0.96);
+}
+
+function mapLabels(view) {
+  const projection = new THREE.PerspectiveCamera(camera.fov, innerWidth / innerHeight, 0.1, 500);
+  projection.position.copy(view.pos);
+  projection.lookAt(view.look);
+  projection.updateMatrixWorld();
+  return ROAD_ORDER.map((kind) => {
+    const p = labelPosition(kind).project(projection);
+    return { kind, x: (1 + p.x) * 50, y: (1 - p.y) * 50 };
+  });
+}
+
 function corners(min, max) {
   const points = [];
   for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) points.push(new THREE.Vector3(x, y, z));
@@ -266,7 +172,10 @@ function discPoints(kind) {
 
 export function parkedPosition(kind) {
   const center = bodyPosition(kind);
-  const obstacles = ROAD_ORDER.flatMap((k) => [discPoints(k), faceBox(bodyPosition(k), footprint(k), footprint(k)), faceBox(starPosition(k), 1.1, 1.3)]).map((points) => {
+  const obstacles = ROAD_ORDER.flatMap((k) => [
+    discPoints(k), faceBox(bodyPosition(k), footprint(k), footprint(k)),
+    faceBox(starPosition(k), 1.1, 1.3), faceBox(labelPosition(k), k === 'blackhole' ? 5 : 3.2, 1.1),
+  ]).map((points) => {
     const xs = points.map((p) => p.dot(MAP_RIGHT)), ys = points.map((p) => p.dot(MAP_UP));
     return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
   });
@@ -295,7 +204,7 @@ export function mapView(width, height, here = 'earth', suggested = null, fov = 4
 
 function makeSun(r) {
   const g = new THREE.Group();
-  const body = mesh(new THREE.SphereGeometry(r, 40, 28), new THREE.MeshBasicMaterial({ map: paint(512, 256, SKINS.sun) }), { shadow: false });
+  const body = mesh(new THREE.SphereGeometry(r, 40, 28), new THREE.MeshBasicMaterial({ map: surface('sun') }), { shadow: false });
   g.add(body, glowSprite('#ffcf57', r * 3.6, 0.65), glowSprite('#ffad61', r * 5, 0.3));
   body.userData.dynamic = true;
   g.userData.spinner = body;
@@ -324,7 +233,7 @@ function makeComet(face, r) {
 }
 
 export function makeSpacePlace(kind, face, r) {
-  const b = { id: kind, glow: '#e0d7ff', ...RINGS[kind] };
+  const b = { id: kind, glow: '#bfcdff', ...RINGS[kind] };
   return kind === 'sun' ? makeSun(r) : kind === 'blackhole' ? makeBlackHole(face, r)
     : kind === 'comet' ? makeComet(face, r) : kind === 'stars' ? makeStars(face, r) : makePlanet(b, face, r);
 }
@@ -345,32 +254,80 @@ function makeStars(face, r) {
   return g;
 }
 
-function addSpace(scene) {
-  scene.background = new THREE.Color('#8260c7');
-  scene.add(new THREE.HemisphereLight('#f1eaff', '#7562a8', 2));
-  const light = new THREE.DirectionalLight('#fff1dc', 2.2);
-  light.position.set(-10, 30, 28);
-  scene.add(light);
-  const r = rand(42), positions = [];
-  for (let i = 0; i < 850; i++) {
-    const p = new THREE.Vector3(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).normalize().multiplyScalar(180);
-    positions.push(p.x, p.y, p.z);
+function makeMoons(earth, face, radius) {
+  const group = new THREE.Group();
+  group.quaternion.copy(face);
+  group.scale.setScalar(radius);
+  const sizes = earth ? [0.26] : [0.16, 0.11];
+  const material = new THREE.MeshStandardMaterial({ map: surface('moon'), color: earth ? '#ffffff' : '#e5c4a0' });
+  const moons = sizes.map((size, i) => {
+    const moon = mesh(new THREE.SphereGeometry(size, 24, 16), material, { shadow: false });
+    if (!earth) moon.scale.set(1.13, 0.86, 1);
+    group.add(moon);
+    const orbit = earth ? 1.48 : 1.39 + 0.31 * i;
+    const orbitLine = mesh(new THREE.RingGeometry(orbit - 0.006, orbit + 0.006, 128),
+      new THREE.MeshBasicMaterial({ color: '#b5e3ff', transparent: true, opacity: 0.48, side: THREE.DoubleSide }),
+      { rx: 1.22, shadow: false });
+    group.add(orbitLine);
+    return (t) => {
+      const angle = earth ? t * 0.48 : Math.PI * i - 0.32 + t * (i ? 0.09 : 0.14);
+      moon.position.set(orbit * Math.cos(angle), orbit * Math.sin(angle), 0).applyQuaternion(orbitLine.quaternion);
+      moon.rotation.y = -angle;
+    };
+  });
+  group.userData.move = (t) => moons.forEach((move) => move(t));
+  return group;
+}
+
+function makeRingPieces(axis, radius) {
+  const pieces = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial(), 136);
+  const piece = new THREE.Object3D();
+  for (let i = 0; i < pieces.count; i++) {
+    const a = i * 2.4, distance = 1.35 + (i % 19) * 0.038;
+    piece.position.set(distance * Math.cos(a), 0.045, distance * Math.sin(a));
+    piece.rotation.set(a, i, 0.3);
+    piece.scale.setScalar(0.026 + (i % 7) * 0.009);
+    piece.updateMatrix();
+    pieces.setMatrixAt(i, piece.matrix);
+    pieces.setColorAt(i, new THREE.Color(i % 6 ? '#bdeeff' : '#a36a4a'));
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: '#fff1cf', size: 3, sizeAttenuation: false, transparent: true, map: halo(), depthWrite: false })));
+  pieces.quaternion.copy(axis);
+  pieces.scale.setScalar(radius);
+  pieces.userData.move = (t) => {
+    pieces.quaternion.copy(axis);
+    pieces.rotateY(t * 0.28);
+  };
+  return pieces;
+}
+
+function makeSky() {
+  const backdrop = mesh(new THREE.PlaneGeometry(460, 230), new THREE.MeshBasicMaterial({ map: starField() }), { shadow: false });
+  backdrop.quaternion.copy(MAP_FACE);
+  backdrop.position.copy(MAP_FORWARD).multiplyScalar(-140);
+  return backdrop;
+}
+
+function addSpace(scene) {
+  scene.background = new THREE.Color('#101944');
+  scene.add(new THREE.HemisphereLight('#f0ebff', '#8977c8', 1.65));
+  const light = new THREE.DirectionalLight('#fff0d9', 2.45);
+  light.position.set(-20, 32, 1);
+  const rim = new THREE.DirectionalLight('#9be5ff', 2.2);
+  rim.position.set(17, -10, -22);
+  scene.add(light, rim);
 }
 
 function buildRoad(curve) {
   const g = new THREE.Group();
   g.userData.bakeInside = true;
+  const lastPlanet = ROAD_ORDER.indexOf('neptune') / (ROAD_ORDER.length - 1);
   const n = 450, pos = [], idx = [], points = curve.getSpacedPoints(n);
   for (let i = 0; i <= n; i++) {
     const t = curve.getTangentAt(i / n);
-    const side = new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(0.95);
+    const side = new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(0.16);
     const p = points[i];
     pos.push(p.x + side.x, -0.06, p.z + side.z, p.x - side.x, -0.06, p.z - side.z);
-    if (i < n && curve.getUtoTmapping((i + 1) / n) <= ROAD_ORDER.indexOf('pluto') / (ROAD_ORDER.length - 1)) {
+    if (i < n && curve.getUtoTmapping((i + 1) / n) <= lastPlanet) {
       idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     }
   }
@@ -378,29 +335,22 @@ function buildRoad(curve) {
   lane.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   lane.setIndex(idx);
   lane.computeVertexNormals();
-  g.add(mesh(lane, new THREE.MeshBasicMaterial({ color: '#b1a1ec', side: THREE.DoubleSide }), { shadow: false }));
-  const starGeo = new THREE.ShapeGeometry(starShape(0.32, 0.14));
-  const starMat = new THREE.MeshBasicMaterial({ color: '#fff4a3', side: THREE.DoubleSide });
-  const padMat = new THREE.MeshBasicMaterial({ color: '#7461ba' });
-  const rimMat = new THREE.MeshBasicMaterial({ color: '#ddcbff' });
+  g.add(mesh(lane, new THREE.MeshBasicMaterial({ color: '#959ee8', side: THREE.DoubleSide }), { shadow: false }));
+  const starGeo = new THREE.ShapeGeometry(starShape(0.39, 0.19));
+  const starMat = new THREE.MeshBasicMaterial({ color: '#ffde78', side: THREE.DoubleSide });
   const len = curve.getLength(), dots = [];
-  for (let d = 0.5; d < len; d += 1.15) {
+  for (let d = 0.5; d < len; d += 1.57) {
     const p = curve.getPointAt(d / len);
     if (Object.values(LAYOUT).some((s) => p.distanceTo(new THREE.Vector3(...s.at)) < s.disc)) continue;
-    if (curve.getUtoTmapping(d / len) > ROAD_ORDER.indexOf('pluto') / (ROAD_ORDER.length - 1)) {
+    if (curve.getUtoTmapping(d / len) > lastPlanet) {
       dots.push(p.x, 0.02, p.z);
       continue;
     }
     g.add(mesh(starGeo, starMat, { x: p.x, y: 0.02, z: p.z, rx: -Math.PI / 2, rz: d * 0.3, shadow: false }));
   }
   g.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)),
-    new THREE.PointsMaterial({ color: '#e4d8ff', size: 4, sizeAttenuation: false, map: halo(), transparent: true, opacity: 0.65, depthWrite: false })));
-  g.add(mesh(new THREE.PlaneGeometry(32, 34), new THREE.MeshBasicMaterial({ map: halo(), color: '#60419e', transparent: true, opacity: 0.9, depthWrite: false }),
-    { x: 27, y: -0.2, z: -16, rx: -Math.PI / 2, shadow: false }));
-  for (const { at: [x, , z], disc } of Object.values(LAYOUT)) {
-    g.add(mesh(new THREE.CircleGeometry(disc, 48), padMat, { x, y: -0.03, z, rx: -Math.PI / 2, shadow: false }));
-    g.add(mesh(new THREE.RingGeometry(disc, disc + 0.18, 48), rimMat, { x, y: -0.02, z, rx: -Math.PI / 2, shadow: false }));
-  }
+    new THREE.PointsMaterial({ color: '#c4e6ff', size: 7, sizeAttenuation: false, map: halo(), transparent: true, depthWrite: false })));
+  g.position.addScaledVector(MAP_FORWARD, -4);
   return g;
 }
 
@@ -413,17 +363,7 @@ function helmet(who, radius) {
   return g;
 }
 
-function sunglasses(pup) {
-  const g = new THREE.Group();
-  g.userData.dynamic = true;
-  for (const x of [-0.24, 0.24]) g.add(mesh(new THREE.SphereGeometry(0.2, 16, 12), mat('#192f50'), { x, y: 0.07, z: 0.58, s: [1.1, 0.72, 0.35], shadow: false }));
-  g.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 8), mat('#192f50'), { y: 0.07, z: 0.61, rz: Math.PI / 2, shadow: false }));
-  pup.userData.parts.head.add(g);
-  g.visible = false;
-  return g;
-}
-
-function crewPortrait(girl, pup, glasses, shaded) {
+function crewPortrait(girl, pup) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#244b87');
   scene.add(new THREE.HemisphereLight('#ffffff', '#a8c8ee', 2.4));
@@ -432,7 +372,6 @@ function crewPortrait(girl, pup, glasses, shaded) {
   scene.add(key);
   const saved = [girl, pup].map((g) => ({ parent: g.parent, position: g.position.clone(), scale: g.scale.clone() }));
   [girl, pup].forEach((g, i) => { scene.add(g); g.scale.setScalar(0.8); g.position.set(i ? 0.48 : -0.48, i ? -1.24 : -1.4, 0); });
-  glasses.visible = shaded;
   const cam = new THREE.OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0.1, 10);
   cam.position.set(0, 0, 5);
   const target = new THREE.WebGLRenderTarget(256, 256);
@@ -441,7 +380,6 @@ function crewPortrait(girl, pup, glasses, shaded) {
   renderer.render(scene, cam);
   renderer.setRenderTarget(previous);
   [girl, pup].forEach((g, i) => { saved[i].parent.add(g); g.position.copy(saved[i].position); g.scale.copy(saved[i].scale); });
-  glasses.visible = false;
   return target;
 }
 
@@ -449,6 +387,7 @@ const SPACE = {
   kind: 'space-map',
   area: 'space',
   home: 'earth',
+  visitFirst: true,
   order: ROAD_ORDER,
   layout: LAYOUT,
   lines: SPACE_LINES,
@@ -468,7 +407,10 @@ export class Space extends AreaMap {
 
   orient() { return { face: MAP_FACE.clone(), right: MAP_RIGHT.clone(), up: MAP_UP.clone() }; }
 
-  makeRoad(curve) { return buildRoad(curve); }
+  makeRoad(curve) {
+    this.map.add(makeSky());
+    return buildRoad(curve);
+  }
 
   makeStop(kind) {
     const { r, at } = LAYOUT[kind];
@@ -480,18 +422,34 @@ export class Space extends AreaMap {
       home.position.copy(this.right).multiplyScalar(r * 0.42).addScaledVector(this.up, -r * 0.46).addScaledVector(forward(this.face), r * 0.74);
       g.add(home);
     }
+    if (kind === 'earth' || kind === 'mars') g.userData.detail = makeMoons(kind === 'earth', this.face, r);
+    if (kind === 'saturn') g.userData.detail = makeRingPieces(g.userData.spinner.parent.quaternion, r);
     if (kind === 'neptune') {
       const wind = new THREE.Group();
-      wind.userData.dynamic = true;
       wind.quaternion.copy(this.face);
       const material = new THREE.MeshBasicMaterial({ color: '#e1faff', transparent: true, opacity: 0.8 });
       for (let i = 0; i < 6; i++) wind.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 1 + i % 3 * 0.35, 6), material,
         { x: (i % 2 - 0.5) * r, y: (i - 2.5) * r * 0.3, z: r * 1.05, rz: Math.PI / 2, shadow: false }));
-      wind.visible = false;
-      g.add(wind);
-      this.wind = wind;
+      wind.userData.move = (t) => wind.position.copy(this.right).multiplyScalar(Math.sin(t * 7) * 0.8);
+      g.userData.detail = wind;
+    }
+    const detail = g.userData.detail;
+    if (detail) {
+      detail.visible = false;
+      detail.traverse((part) => { part.raycast = () => {}; });
+      g.add(detail);
     }
     return g;
+  }
+
+  makeBadge(kind, stop) {
+    const badge = super.makeBadge(kind, stop);
+    if (!badge) return null;
+    const r = LAYOUT[kind].r;
+    const left = kind === 'saturn' ? 1.36 : kind === 'stars' ? 1.15 : 0.83;
+    badge.position.copy(this.right).multiplyScalar(-left * r).addScaledVector(this.up, -0.65 * r).addScaledVector(MAP_FORWARD, stop.userData.foot);
+    badge.scale.setScalar(Math.max(1.9, 0.85 * r));
+    return badge;
   }
 
   makeVehicle() {
@@ -503,7 +461,7 @@ export class Space extends AreaMap {
   }
 
   onVehicleReady() {
-    this.rocket.userData.window.material.map = this.portraits[0].texture;
+    this.rocket.userData.window.material.map = this.portrait.texture;
     this.rocket.userData.window.material.color.set('#ffffff');
     this.rocket.userData.window.material.needsUpdate = true;
   }
@@ -543,39 +501,52 @@ export class Space extends AreaMap {
 
   shrinkVehicle(t) { this.vehicle.scale.setScalar(1.05 - t * 0.5); }
 
-  resetVehicleLook() { this.rocket.userData.window.material.map = this.portraits[0].texture; }
+  showMap() {
+    this.hud?.remove();
+    this.hud = null;
+    if (this.marker) this.marker.visible = true;
+    if (this.detail) this.detail.visible = false;
+    this.detail = null;
+    super.showMap();
+  }
 
   hideOtherStops(kind) {
+    this.hud?.remove();
+    this.hud = null;
     this.road.visible = false;
     Object.entries(this.bodies).forEach(([k, g]) => { g.visible = k === kind; });
+    this.detail = this.bodies[kind].userData.detail;
+    this.marker = this.bodies[kind].children.find((o) => o.userData.badge || o.userData.home);
+    if (this.marker) this.marker.visible = false;
     this.rocket.visible = kind === 'sun';
   }
 
   visitView(kind) {
     const body = this.bodies[kind], r = body.userData.foot;
-    const look = body.position.clone();
+    const look = body.position.clone().addScaledVector(this.up, -r * 0.16);
     if (kind === 'sun') {
       look.addScaledVector(this.right, r * 0.65);
       this.rocket.position.copy(body.position).addScaledVector(this.right, r * 2.5).addScaledVector(this.up, -r * 0.7);
       this.rocket.scale.setScalar(r * 0.55);
     }
-    const distance = r * (kind === 'blackhole' ? 7 : kind === 'sun' ? 6 : 4.3);
-    return { pos: look.clone().addScaledVector(forward(this.face), distance), look, minWidth: r * (kind === 'sun' ? 6.3 : kind === 'blackhole' ? 4.8 : 2.9) };
+    const distance = r * (kind === 'sun' ? 6 : kind === 'saturn' ? 4.1 : 5.55);
+    const minWidth = kind === 'sun' ? 6.3 : kind === 'mars' || kind === 'earth' ? 3.95 : 2.9;
+    return { pos: look.clone().addScaledVector(forward(this.face), distance), look, minWidth: r * minWidth };
   }
-
-  factLine(kind, line) { return kind === 'sun' ? [line, ...SPACE_LINES.sunglasses] : line; }
 
   react() {
     const kind = this.visiting, body = this.bodies[kind];
+    this.hud?.fact(this.factIndex);
     sfx.pop();
+    if (this.detail) {
+      this.detail.visible = this.factIndex === 2;
+      if (this.detail.visible) {
+        this.detailStart = performance.now();
+        return;
+      }
+    }
     if (kind === 'sun') {
-      this.rocket.userData.window.material.map = this.portraits[1].texture;
       hop(this.rocket, 0.18, 500);
-    } else if (kind === 'uranus') {
-      const start = body.rotation.z;
-      animate(1600, (t) => { body.rotation.z = start + t * TAU; });
-    } else if (kind === 'neptune') {
-      this.windUntil = performance.now() + 2200;
     } else if (kind === 'blackhole') {
       const glow = body.children.find((o) => o.isSprite);
       animate(1100, (t) => { glow.material.opacity = 0.28 + Math.sin(t * Math.PI) * 0.22; });
@@ -586,8 +557,21 @@ export class Space extends AreaMap {
   }
 
   showHud() {
-    spaceHud({ visiting: this.state === 'visiting', suggested: this.suggested === 'telescope',
-      onHome: () => this.returnHome(), onBack: () => this.backToMap(), onTelescope: () => this.openTelescope() });
+    const stop = this.visiting;
+    const active = () => this.alive && this.visiting === stop && !this.cameraMove;
+    this.hud = spaceHud({
+      labels: stop ? null : mapLabels(this.view), onStop: (kind) => this.tapStop(kind),
+      stop, visiting: !!stop, suggested: this.suggested === 'telescope',
+      onHome: () => this.returnHome(), onBack: () => this.backToMap(), onTelescope: () => this.openTelescope(),
+      onNext: () => { if (active()) this.fact(); },
+      onReplay: () => {
+        if (!active()) return;
+        this.detailStart = performance.now();
+        say(this.facts[stop][this.factIndex]);
+      },
+      onPlay: PLACES[stop]?.game ? () => { if (active()) this.game.startMission(stop); } : null,
+      onLand: stop === this.home ? () => { if (active()) return this.returnHome(); } : null,
+    });
   }
 
   openTelescope() {
@@ -599,16 +583,17 @@ export class Space extends AreaMap {
   animateWorld(dt, t, now) {
     for (const [kind, g] of Object.entries(this.bodies)) {
       const spin = g.userData.spinner;
-      if (spin) spin.rotation[g.userData.spinAxis || 'y'] += dt * (kind === 'sun' ? 0.06 : 0.18);
+      if (!spin) continue;
+      if (kind === 'jupiter' || kind === 'pluto' || kind === 'earth') spin.rotation.y = Math.sin(t * 0.3) * 0.22 - 0.12;
+      else spin.rotation[g.userData.spinAxis || 'y'] += dt * (kind === 'venus' ? -0.07 : 0.12);
     }
     this.rocket.userData.flame.scale.y = 1 + Math.sin(t * 24) * 0.15;
-    this.wind.visible = this.visiting === 'neptune' && now < (this.windUntil || 0);
-    if (this.wind.visible) this.wind.position.copy(this.right).multiplyScalar(Math.sin(t * 7) * 0.8);
+    if (this.detail?.visible) this.detail.userData.move((now - this.detailStart) / 1000);
   }
 
   releaseWorld() {
     this.launchUi?.remove();
-    this.portraits?.forEach((p) => p.dispose());
+    this.portrait.dispose();
     const textures = new Set();
     this.scene.traverse((o) => {
       for (const m of [o.material].flat().filter(Boolean)) {
@@ -626,9 +611,8 @@ export class Space extends AreaMap {
     this.crew.add(this.girl, this.pup);
     this.scene.add(this.crew);
     this.helmets = [helmet(this.girl, 0.76), helmet(this.pup, 0.9)];
-    this.glasses = sunglasses(this.pup);
     noShadows(this.crew);
-    this.portraits = [false, true].map((shaded) => crewPortrait(this.girl, this.pup, this.glasses, shaded));
+    this.portrait = crewPortrait(this.girl, this.pup);
     this.crew.visible = false;
   }
 
@@ -690,7 +674,7 @@ export class Space extends AreaMap {
   /** The crew is in the rocket: their faces in its window. */
   board() {
     this.crew.visible = false;
-    this.rocket.userData.window.material.map = this.portraits[0].texture;
+    this.rocket.userData.window.material.map = this.portrait.texture;
     this.rocket.userData.window.material.color.set('#ffffff');
     this.rocket.userData.window.material.needsUpdate = true;
   }
@@ -711,7 +695,7 @@ export class Space extends AreaMap {
     say(SPACE_LINES.lift);
     sfx.whoosh();
     this.rocket.userData.flame.visible = true;
-    const blue = new THREE.Color('#9cddff'), violet = new THREE.Color('#8260c7');
+    const blue = new THREE.Color('#9cddff'), violet = new THREE.Color('#101944');
     await animate(this.quick ? 2400 : 5200, (t) => {
       this.rocket.position.y = 2.8 + t * 27;
       this.scene.background.copy(blue).lerp(violet, t);
@@ -733,7 +717,6 @@ export class Space extends AreaMap {
       this.map.visible = true;
       this.parkVehicle();
       this.changeState('waiting');
-      this.showHud();
       this.direct(SPACE_LINES.map);
     });
   }

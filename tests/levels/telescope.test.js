@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseGame } from '../../src/levels/parse.js';
 import { EASIER } from '../../src/levels/easier.js';
-import { itemsFor, questionFor, SPACE_PLACES, PLANETS } from '../../src/levels/telescope.js';
+import { itemsFor, questionFor, roadOf, SPACE_PLACES, PLANETS } from '../../src/levels/telescope.js';
 import { allSegments, T } from '../../src/lang/pl.js';
 import { makeEvent } from '../../src/learning/events.js';
 
@@ -48,12 +48,13 @@ test('every item in every level has exactly one right answer through repeated ch
   }
 });
 
-test('order asks only where the next planet is in the pool, including Pluto in a future pool', () => {
+test('the planet road and its questions end at Neptune even when Pluto is available by name', () => {
   assert.deepEqual(itemsFor(levels[5]), ['space:mercury', 'space:venus', 'space:earth', 'space:mars', 'space:jupiter', 'space:saturn', 'space:uranus']);
   const q = questionFor(levels[5], 'space:mars', rng);
   assert.equal(q.target, 'jupiter');
   assert.equal(q.after, 'mars');
-  assert.equal(questionFor({ ...levels[5], pool: PLANETS }, 'space:neptune', rng).target, 'pluto');
+  assert.equal(questionFor(levels[5], 'space:uranus', rng).target, 'neptune');
+  assert.deepEqual(roadOf(levels[4]), ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
 });
 
 test('all forbidden feature distractors are excluded even in a wider pool', () => {
@@ -77,6 +78,7 @@ test('schema rejects unknown places, unsupported features, duplicate and ambiguo
     ['earth, earth, sun', 'name', 'distinct places'],
     ['sun, moon, earth', 'order', 'order needs'],
     ['mercury, mars, saturn', 'order', 'order needs'],
+    ['uranus, neptune, pluto', 'order', 'order needs'],
   ]) {
     assert.ok(parseGame(md.replace(row, `| 4 | ${pool} | 3 | ${ask} | 5 |`), { childName: 'ZOSIA' }).errors.some((s) => s.includes(error)), pool);
   }
