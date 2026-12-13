@@ -7,6 +7,7 @@ import { allSegments, SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS, PLANET_O
 import { parseGame } from '../src/levels/parse.js';
 import * as THREE from 'three';
 import { CONFIG } from '../src/config.js';
+import { clipKey } from '../src/voice-key.js';
 
 // Keep the real scene logic, with the browser and audio boundaries replaced.
 const boundary = registerHooks({
@@ -67,7 +68,9 @@ test('the stage exposes its area, state and current visit through the whole trip
   assert.equal(new Space({}).state, 'waiting');
 });
 
-test('every launch, flight and fact line reaches the voice recorder as a sentence', () => {
+test('every launch, flight and fact has a recording for devices without Polish speech', () => {
+  const voice = new URL('../public/voice/', import.meta.url);
+  const { clips } = JSON.parse(readFileSync(new URL('manifest.json', voice), 'utf8'));
   const md = readFileSync(new URL('../GAME.md', import.meta.url), 'utf8');
   const { levels, letterSets } = parseGame(md, { childName: CONFIG.childName });
   const segments = allSegments(levels, letterSets.ALL);
@@ -76,6 +79,9 @@ test('every launch, flight and fact line reaches the voice recorder as a sentenc
     assert.ok(segments.includes(line), line);
     assert.match(line, /[.!?]$/, line);
     assert.ok(line.split(' ').length > 1, line);
+    const key = clipKey(line, CONFIG);
+    assert.ok(clips.includes(key), `Missing recording for "${line}"`);
+    assert.ok(readFileSync(new URL(`${key}.mp3`, voice)).length, line);
   }
   assert.equal(PLACE_LINES.rocket, 'Jedziemy do rakiety!');
   assert.deepEqual(SPACE_LINES.countdown, ['Odliczamy! Pięć, cztery, trzy, dwa, jeden!']);
