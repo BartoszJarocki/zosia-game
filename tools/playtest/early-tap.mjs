@@ -1,9 +1,9 @@
 // The River: tap stone 1 while it is still dropping in (300 ms). It should not be asked for again afterwards.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 const page = await browser.newPage({ viewport: { width: 1180, height: 820 } });
 await page.addInitScript(() => { window.__sayLog = []; });
 await page.goto(`${process.env.BASE || 'http://127.0.0.1:4173'}/?q=low#stones`);

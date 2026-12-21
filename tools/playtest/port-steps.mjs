@@ -4,7 +4,7 @@
 //   follows her first toot; a replay keeps her toot marks; a wrong count says no and keeps the boat; the next boat is clean.
 // env: BASE, OUTDIR (default port-steps), SAVE=file (kid.mjs's save.json: a second visit, no demo), LEVEL (default 2), Q, W, H
 // Writes <slug>.png per step, steps.txt (what was said, with the step names) and prints PASS or FAIL per check; exits 1 on a FAIL.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -16,7 +16,7 @@ const LEVEL = Number(process.env.LEVEL || 2), W = Number(process.env.W || 1180),
 const resume = process.env.SAVE ? JSON.parse(readFileSync(process.env.SAVE, 'utf8')) : null;
 const GOTOWE = 'Gotowe? Dotknij łódki!', ZATRAB = 'Zatrąb jej imię po kawałku!';
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: true, isMobile: false });
 const page = await context.newPage();
 const errors = [];

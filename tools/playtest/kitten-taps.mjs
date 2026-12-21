@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 
 const out = process.env.OUTDIR || 'out/kitten-taps';
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--enable-unsafe-swiftshader'] });
+const browser = await launch({ args: ['--enable-unsafe-swiftshader'] });
 const portrait = { width: 820, height: 1180 };
 const landscape = { width: 1180, height: 820 };
 const page = await browser.newPage({ viewport: portrait, hasTouch: true });

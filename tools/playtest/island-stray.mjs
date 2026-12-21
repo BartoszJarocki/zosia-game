@@ -1,7 +1,7 @@
 // island-stray.mjs : taps on the grass and the sea a little way from each place's star, and counts how many start a drive (verification tooling)
 // A tap that hits only the ground is a stray tap. The island takes it to the nearest thing it can tap only within a small share of the screen's short side.
 // env: BASE (default http://localhost:4190), W, H (viewport, default 1180 x 820), SHARE (default 0.06: just outside the island's 5%, inside the old 7%)
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 const BASE = process.env.BASE || 'http://localhost:4190';
 const W = Number(process.env.W || 1180), H = Number(process.env.H || 820);
@@ -9,7 +9,7 @@ const SHARE = Number(process.env.SHARE || 0.06);
 const KINDS = ['letters', 'balloons', 'name', 'cones', 'stones', 'counting', 'delivery', 'picnic', 'garage', 'lookout'];
 const SIDES = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await launch({ gl: 'gpu' });
 const page = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: true })).newPage();
 await page.goto(`${BASE}/?q=high`);
 await page.waitForSelector('.start .play', { timeout: 30000 });

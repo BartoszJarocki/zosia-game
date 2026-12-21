@@ -1,7 +1,7 @@
 // Plays the Lookout with real clicks at any screen size: taps the die when it waits, presses the right floor,
 // screenshots each step and writes what was said. "finale" first makes the session's finale due (as after two missions).
 // usage: BASE=http://127.0.0.1:4193 OUTDIR=… node lookout-play.mjs <level> [width height] [finale]
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -14,7 +14,7 @@ const OUT = new URL(`./${process.env.OUTDIR || 'out'}/${name}/`, import.meta.url
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://127.0.0.1:4193';
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 const page = await browser.newPage({ viewport: { width: w, height: h } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));

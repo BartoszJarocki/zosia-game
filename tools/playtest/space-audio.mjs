@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { CONFIG } from '../../src/config.js';
 import { SPACE_FACTS } from '../../src/lang/pl.js';
 import { clipKey } from '../../src/voice-key.js';
 
 const base = process.env.BASE || 'http://localhost:4181';
 const stops = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SPACE_FACTS);
-const browser = await chromium.launch(process.platform === 'darwin'
-  ? { channel: 'chrome', args: ['--use-angle=metal'] }
-  : { executablePath: '/usr/bin/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ gl: process.platform === 'darwin' ? 'gpu' : 'software' });
 
 try {
   const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, hasTouch: true, serviceWorkers: 'block' });

@@ -2,7 +2,7 @@
 // She loads a word by tapping each right block the moment it can be tapped, every 80 ms until the train has it. The gap is
 // from one letter's first tap to the tap the train took for the next letter: the time a quick finger is not counted.
 // env: BASE (default http://localhost:4245), Q (graphics tier, default high), W, H
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -10,7 +10,7 @@ mkdirSync(process.env.TMPDIR, { recursive: true });
 
 const level = Number(process.argv[2] || 1);
 const W = Number(process.env.W || 1180), H = Number(process.env.H || 820);
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true });
 const page = await context.newPage();
 await page.addInitScript(([level, v]) => {

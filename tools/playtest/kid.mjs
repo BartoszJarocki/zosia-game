@@ -17,7 +17,7 @@
 // summary.json pace: the setting, the speed range the level flies at, and a gentler run; each round's speed: the comets' pace or the balloon lanes'
 // The save it leaves (progress and badges, as the grown-ups' page copies them) goes to save.json: parent.mjs SAVE= opens it.
 // SAVE=file starts from such a save instead of a fresh one (a second visit), with the mission set to the level asked for.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { answerNamed, bubbleShowsAnswer } from './playcheck-rules.mjs';
@@ -37,7 +37,7 @@ const GENTLE = Boolean(process.env.GENTLE);
 const TARGET_SPEED = process.env.TARGET_SPEED || null;
 if (TARGET_SPEED && !['auto', 'slow'].includes(TARGET_SPEED)) { console.error(`TARGET_SPEED is auto or slow, not "${TARGET_SPEED}"`); process.exit(2); }
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.DSF || 1), hasTouch: true, isMobile: false });
 const page = await context.newPage();
 const errors = [], consoleErrors = [];

@@ -3,7 +3,7 @@
 // (the rocket's and every stop's tap size, the map's draw calls, page errors).
 // usage: BASE=http://localhost:4181 OUTDIR=trip node trip.mjs [width] [height] [quality]
 import { PLACES } from '../../src/places.js';
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -13,12 +13,7 @@ const OUT = new URL(`./${process.env.OUTDIR || 'trip'}/${w}x${h}/`, import.meta.
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://localhost:4181';
 
-const mac = process.platform === 'darwin';
-const graphics = mac ? ['--use-angle=metal'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const browser = await chromium.launch({
-  ...(mac ? { channel: 'chrome' } : { executablePath: '/usr/bin/chromium' }),
-  args: [...graphics, '--autoplay-policy=no-user-gesture-required'],
-});
+const browser = await launch({ gl: process.platform === 'darwin' ? 'gpu' : 'software', autoplay: true });
 const page = await browser.newPage({ viewport: { width: +w, height: +h }, hasTouch: true, serviceWorkers: 'block' });
 await page.addInitScript(() => { window.__sayLog = []; });
 const errors = [], logs = [];

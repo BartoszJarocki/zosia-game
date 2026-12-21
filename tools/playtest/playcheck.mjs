@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseGame } from '../../src/levels/parse.js';
 import { CONFIG } from '../../src/config.js';
 import { judge } from './playcheck-rules.mjs';
+import { browserPath } from './browser.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../..');
 const OUT = resolve(process.env.OUTDIR || join(HERE, 'playcheck-out'));
@@ -50,6 +51,7 @@ const jobs = cells.flatMap((c) => only.plans.filter((p) => plansFor(c.kind, c.le
 mkdirSync(OUT, { recursive: true });
 const LOG = join(OUT, 'playcheck.log');
 const say = (line) => { console.log(line); appendFileSync(LOG, line + '\n'); };
+if (!JUDGE_ONLY) try { browserPath(); } catch (e) { console.error(e.message); process.exit(2); } // (before the build, and said once, not once per broken run)
 
 let preview = null;
 const stopPreview = () => { preview?.kill(); preview = null; };

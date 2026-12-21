@@ -4,7 +4,7 @@
 // label into the same folder, hides and shows the page (spoofed: headless Chromium has no real app switcher), then
 // reads the build label from the start screen and from the grown-ups' page.
 // env: OUTDIR (default out), PORT (default 4202)
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -29,7 +29,7 @@ await new Promise((r) => server.listen(PORT, r));
 
 const log = (...a) => console.log(`[${where}]`, ...a);
 build('aaaaaaa');
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
 const page = await context.newPage();
 const errors = [];

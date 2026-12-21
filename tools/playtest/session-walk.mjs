@@ -5,7 +5,7 @@
 // Two things are steered so a script can play them: the hub's suggestion (the director's dev.suggestOnce, so the
 // player knows the mission) and the tired spell (five tired answers added to the session's history, so the real
 // score winds it down). Everything else is taps on what she sees. env: BASE, OUTDIR, W, H, Q
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -16,7 +16,7 @@ const PART = [`${ROOT}part1/`, `${ROOT}part2/`];
 for (const d of PART) mkdirSync(d, { recursive: true });
 const BASE = process.env.BASE || 'http://localhost:4190';
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.DSF || 1), hasTouch: true });
 const page = await context.newPage();
 const errors = [], notes = [];

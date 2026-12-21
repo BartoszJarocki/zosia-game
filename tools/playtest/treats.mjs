@@ -7,7 +7,7 @@
 //   drag      a treat dragged onto the tray, one dragged nowhere (it floats back)
 //   kinds     one round of each kind (give, howMany, share, flash, hidden), screenshots mid-question, then solved
 // The ray check needs three.js from the dev server (npx vite), so run "layout" against it.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -23,7 +23,7 @@ const log = (s) => { report.push(s); console.log(s); };
 let failed = 0;
 const expect = (ok, what) => { log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 let page, shot = 0;
 
 async function open(w = 1180, h = 820) {

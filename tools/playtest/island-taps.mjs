@@ -4,7 +4,7 @@
 //   picnic  taps the kitten's lower body, Zosia's feet and Chase: none may choose a blanket
 //   river   taps where a stone lies hidden behind Zosia (a stone put there for the test): the stone must take it
 // env: BASE (default http://localhost:4246), OUTDIR, W, H
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -17,7 +17,7 @@ const BASE = process.env.BASE || 'http://localhost:4246', W = Number(process.env
 const OUT = `${process.env.OUTDIR || 'out'}/island-taps-${place}-L${level}/`;
 mkdirSync(OUT, { recursive: true });
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: true });
 const page = await context.newPage();
 const errors = [];

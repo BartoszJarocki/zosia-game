@@ -6,7 +6,7 @@
 //            card) with the block still on the train and the same question open, and the round goes on to the next word.
 //   replay   level 12: one block on, then a tap on the bubble. The question is said again and no block moves.
 // env: BASE, OUTDIR (default syllable-steps), Q, W, H. Writes syll-<step>.png, steps.txt, prints PASS or FAIL; exits 1 on a FAIL.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -20,7 +20,7 @@ const LETTER_NAMES = ['Em!', 'A!', 'Te!', 'El!'];
 /** The voice log holds one entry per utterance: its segments, joined. These are its words, as said. */
 const words = (lines) => lines.join(' ').split(/\s+/).filter(Boolean);
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const results = [], log = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok }); const line = `${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`; log.push(line); console.log(line); };
 

@@ -5,7 +5,7 @@
 //   river-gentle  the river a gentler run lays out (run it with ASSIST=1)
 //   picnic-clue   wait for the clue like a child who thinks, picture both blankets, then tap the row that is
 //                 longer / shorter / the same as Chase's, judged only from where the treats lie, and log the answer
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -17,7 +17,7 @@ const OUT = new URL(`./${process.env.OUTDIR || 'out'}/probe-${probe}-L${level}${
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://127.0.0.1:4173';
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 const page = await browser.newPage({ viewport: process.env.PORTRAIT ? { width: 820, height: 1180 } : { width: 1180, height: 820 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));

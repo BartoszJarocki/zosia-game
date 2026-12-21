@@ -6,14 +6,14 @@
 //              (again after RELOAD), and saves speed-setting.png (and speed-setting-reload.png)
 // Writes parent.txt (the page's text), parent-1.jpg (the top), parent-full.jpg (the whole page), parent-explain.jpg (the
 // Missions part), then parent-2/3.jpg from the level tools; with RELOAD also parent-reload.txt and parent-reload-full.jpg.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 const OUT = `${process.env.OUTDIR || '.'}/`;
 mkdirSync(OUT, { recursive: true });
 const W = Number(process.env.W || 1180), H = Number(process.env.H || 820);
 const save = process.env.SAVE ? JSON.parse(readFileSync(process.env.SAVE, 'utf8')) : null;
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true });
 const page = await context.newPage();
 if (save) {

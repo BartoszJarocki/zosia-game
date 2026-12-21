@@ -3,7 +3,7 @@
 //      SUGGEST (a game place, e.g. name: Chase suggests that one in every picture; default: whichever the session picks)
 // Run it once against main and once against a branch with two labels ("before", "after"); it ends by laying each label's
 // pictures side by side per shape (<label>-tiers-<W>x<H>.jpg, needs ImageMagick's montage).
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -18,10 +18,7 @@ const DSF = Number(process.env.DSF || 2);
 const SUGGEST = process.env.SUGGEST || null;
 mkdirSync(OUT, { recursive: true });
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME || '/usr/bin/chromium',
-  args: process.env.CHROME ? ['--enable-unsafe-swiftshader'] : ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
-});
+const browser = await launch(process.env.CHROME ? { args: ['--enable-unsafe-swiftshader'] } : { gl: 'gpu', autoplay: true });
 const report = [];
 for (const [w, h] of SIZES) {
   for (const q of QS) {
