@@ -81,17 +81,15 @@ const play = (job) => new Promise((done) => {
   const timer = setTimeout(() => { out += '\nTIMEOUT'; child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 10000); }, RUN_MS); // (SIGTERM: playwright closes its browser)
   child.on('close', () => {
     clearTimeout(timer);
-    sheets.push(new Promise((r) => spawn('bash', [join(HERE, 'sheet.sh'), job.dir], { stdio: 'ignore' }).on('close', r))); // (the next run need not wait for it)
     const lines = out.trim().split('\n');
     say(`${String(++finished).padStart(3)}/${jobs.length}  ${existsSync(join(job.dir, 'summary.json')) ? lines.at(-1) : `${job.kind} L${job.level} ${job.plan}: BROKE ${lines.slice(-3).join(' | ')}`}`);
     done();
   });
 });
 let finished = 0, next = 0;
-const sheets = [];
 if (!JUDGE_ONLY) await Promise.all(Array.from({ length: Math.min(CONC, jobs.length) }, async () => { while (next < jobs.length) await play(jobs[next++]); }));
 stopPreview();
-await Promise.all(sheets);
+if (!JUDGE_ONLY) spawnSync('bash', [join(HERE, 'sheet.sh'), ...jobs.map((j) => j.dir)], { stdio: ['ignore', 'ignore', 'inherit'] }); // (after the runs: a third browser would skew their frames)
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
 const cell = (v) => `${v.pass === null ? 'n/a' : v.pass ? 'pass' : 'fail'}: ${v.why}`;
