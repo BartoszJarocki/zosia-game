@@ -14,18 +14,20 @@ export const QUALITY = {
   'low-locked': { tier: 'low', fast: 'medium-locked' },
 };
 
-export const createWatch = () => ({ frames: 0, seconds: 0, fastWindows: 0 });
+export const createWatch = () => ({ frames: 0, seconds: 0, fastWindows: 0, fps: null });
 
 /**
  * One rendered frame, dt seconds after the one before. full: this frame and the one before were both
  * rendered at full rate. Returns 'slow' or 'fast' when a verdict is due, else null.
+ * w.fps is the frame rate of the window this frame completed, else null.
  */
 export function judgeFrame(w, dt, full) {
+  w.fps = null;
   if (!full) return null;
   w.frames++;
   w.seconds += dt;
   if (w.seconds < WINDOW_S) return null;
-  const fps = w.frames / w.seconds;
+  const fps = (w.fps = w.frames / w.seconds);
   w.frames = 0;
   w.seconds = 0;
   if (fps < SLOW_FPS) { w.fastWindows = 0; return 'slow'; }

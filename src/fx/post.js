@@ -48,6 +48,17 @@ const GradeShader = {
 
 // (-v2: the first watcher took the calm 30 fps for a slow device, so what it stored, its lock included, is dropped)
 const QKEY = 'pup-patrol-quality-v2';
+const FPSKEY = 'pup-patrol-frame-rate';
+
+/** For the grown-ups' page, which can be open with no game loop: the tier in use and the last judged window. */
+export function graphicsReport() {
+  let saved, last = null;
+  try {
+    saved = localStorage.getItem(QKEY);
+    last = JSON.parse(localStorage.getItem(FPSKEY));
+  } catch {}
+  return { tier: (Object.hasOwn(QUALITY, saved) ? QUALITY[saved] : QUALITY.medium).tier, last };
+}
 
 export class Post {
   constructor(renderer, camera, preferred = 'auto') {
@@ -134,6 +145,9 @@ export class Post {
   watch(dt, full) {
     if (!this.auto) return;
     const verdict = judgeFrame(this.watcher, dt, full);
+    if (this.watcher.fps) {
+      try { localStorage.setItem(FPSKEY, JSON.stringify({ fps: Math.round(this.watcher.fps), tier: this.tier })); } catch {}
+    }
     const next = verdict && QUALITY[this.quality][verdict];
     if (!next) return;
     this.quality = next;
