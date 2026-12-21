@@ -126,6 +126,7 @@ const visitMap = async (area, entry, startSel) => {
     }
     const home = await waitFor((s) => s.state === 'waiting', 60000);
     if (!home) { await note(`${kind}: never came back to the map`); await snap(`${kind}-lost`); break; }
+    await page.locator('.iris.on').waitFor({ state: 'hidden' }); // (the map is there before the paw wipe lets her taps through)
     await page.waitForTimeout(700);
   }
   await snap(`${area}-map-after`);
