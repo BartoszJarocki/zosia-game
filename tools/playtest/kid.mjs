@@ -14,6 +14,8 @@
 //   FINALE=1 makes the session's finale due first (play it with `lookout`), LEAVE=n holds the house after n rounds,
 //   GENTLE=1 seeds a rough last run in the mission (lastAcc 0.2), so the run is a gentler one,
 //   TARGET_SPEED=slow|auto seeds the grown-ups' target speed for Balloon Hill and Comet Catch (default: none saved, which reads auto)
+// summary.json repeatAskMs (the fast plan): she goes into the mission and goes in again at its first question; this is
+//   how long that second visit took to ask. The run is then played on the second visit.
 // summary.json pace: the setting, the speed range the level flies at, and a gentler run; each round's speed: the comets' pace or the balloon lanes'
 // The save it leaves (progress and badges, as the grown-ups' page copies them) goes to save.json: parent.mjs SAVE= opens it.
 // SAVE=file starts from such a save instead of a fresh one (a second visit), with the mission set to the level asked for.
@@ -322,6 +324,7 @@ const watchWrong = async (q, rec, wrong, rights, others, right) => {
   const ids = [...rights, ...others].map((o) => o.id);
   const before = [];
   for (let i = 0; i < 3; i++) { before.push(await watch(ids, 0)); await page.waitForTimeout(150); }
+  const question = await st(() => window.__pup.getStage().prompt);
   const since = await st(() => Date.now()), tWrong = await now();
   await tap(wrong, 'wrong first');
   rec.taps++;
@@ -345,12 +348,12 @@ const watchWrong = async (q, rec, wrong, rights, others, right) => {
   const shown = [];
   if (mine.some((x) => x.hinting || (x.scale > 0.06 && x.scale > most('scale') + 0.03))) shown.push('pulsed');
   if (mine.some((x) => (x.glow > 0.15 && x.glow > most('glow') + 0.1) || (x.colour > 0.15 && x.colour > most('colour') + 0.05) || (x.cls && !theirs.some((y) => y.cls)))) shown.push('glowed');
-  if (!bubbleShowsAnswer(kind, rec.bubble, right) && answerNamed(right, said, prompt)) shown.push('named aloud'); // (a name the bubble already shows tells her nothing new)
+  if (!bubbleShowsAnswer(kind, rec.bubble, right) && answerNamed(right, said, prompt, question)) shown.push('named aloud'); // (a name the bubble already shows tells her nothing new)
   const p0 = before[0].probe;
   if (p0 && after.some((v) => v.probe?.some((x, i) => Math.abs(x - p0[i]) > 0.15))) shown.push('revealed');
   const help = Math.max(0, ...after.map((v) => v.help));
   const r2 = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
-  const out = { tapped: wrong.label, help, shown, closed, said, prompt, change: { right: mine.map(r2), others: theirs.map(r2), samples: after.length } };
+  const out = { tapped: wrong.label, help, shown, closed, said, prompt, question, change: { right: mine.map(r2), others: theirs.map(r2), samples: after.length } };
   await mark(`WRONG-FIRST ${wrong.label}: help ${help}${shown.length ? `, shown: ${shown.join(', ')}` : ''}${closed ? ', the game moved on' : ''}`);
   return out;
 };
@@ -365,6 +368,16 @@ await page.waitForFunction(() => { const s = window.__pup.getStage(); return s?.
 await page.waitForTimeout(2500);
 if (process.env.FINALE) await st(() => { const s = window.__pup.session(); s.missionsCompleted = s.targetMissions; });
 for (let i = 0; i < 20 && (await st(() => window.__pup.getStage()?.kind)) !== kind; i++) { await st((k) => window.__pup.game.startMission(k), kind); await page.waitForTimeout(700); }
+let repeatAskMs = null;
+if (plan === 'fast' && !process.env.FINALE) {
+  const asked = () => page.waitForFunction(() => window.__pup.getStage().learn?.current, null, { timeout: 30000 });
+  await asked();
+  for (let i = 0; i < 20 && !(await st((k) => window.__pup.game.startMission(k), kind)); i++) await page.waitForTimeout(300); // (false: a wipe was still running)
+  const uncovered = await now();
+  await asked();
+  repeatAskMs = Math.max(0, (await qState()).opened - uncovered);
+  await mark(`REPEAT VISIT: first question after ${(repeatAskMs / 1000).toFixed(1)} s`);
+}
 const played = await st(() => window.__pup.getStage()?.level);
 if (played !== level) { console.error(`${kind}: asked for level ${level} but the game plays level ${played}`); process.exit(2); }
 const pace = await st(() => { const s = window.__pup.getStage(); return { targetSpeed: JSON.parse(localStorage.getItem('pup-patrol-progress') || 'null')?.targetSpeed ?? 'auto', range: s.L?.speed ?? null, gentler: Boolean(s.L?.assist) }; });
@@ -544,7 +557,7 @@ const taps = (await st(() => window.__taps)).map((t) => {
 });
 const sorted = [...fps].sort((x, y) => x - y);
 const summary = {
-  kind, level, savedLevel, plan, pace, viewport: `${W}x${H}`, celebrated: Boolean(done), missionSeconds: celebratedAt ? Math.round((celebratedAt - tStart) / 100) / 10 : null,
+  kind, level, savedLevel, plan, pace, repeatAskMs, viewport: `${W}x${H}`, celebrated: Boolean(done), missionSeconds: celebratedAt ? Math.round((celebratedAt - tStart) / 100) / 10 : null,
   rounds, taps, errors, consoleErrors: consoleErrors.slice(0, 10), fps: { min: sorted[0], median: sorted[sorted.length >> 1], n: fps.length }, tier,
   cutClips: timeline.filter((e) => e.type === 'clip' && e.cut).length, clips: timeline.filter((e) => e.type === 'clip').length,
   wrongEvents: events.filter((e) => !e.correct).map((e) => e.errorType).reduce((m, k) => ({ ...m, [k]: (m[k] || 0) + 1 }), {}),

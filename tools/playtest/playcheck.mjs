@@ -12,7 +12,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseGame } from '../../src/levels/parse.js';
 import { CONFIG } from '../../src/config.js';
-import { judge } from './playcheck-rules.mjs';
+import { judge, RULES } from './playcheck-rules.mjs';
 import { browserPath } from './browser.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../..');
@@ -92,7 +92,7 @@ stopPreview();
 if (!JUDGE_ONLY) spawnSync('bash', [join(HERE, 'sheet.sh'), ...jobs.map((j) => j.dir)], { stdio: ['ignore', 'ignore', 'inherit'] }); // (after the runs: a third browser would skew their frames)
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
-const cell = (v) => `${v.pass === null ? 'n/a' : v.pass ? 'pass' : 'fail'}: ${v.why}`;
+const cell = (v) => `${v.ms != null ? 'report' : v.pass === null ? 'n/a' : v.pass ? 'pass' : 'fail'}: ${v.why}`;
 const rows = cells.map((c) => {
   const mine = jobs.filter((j) => j.kind === c.kind && j.level === c.level);
   const runs = mine.map((j) => join(j.dir, 'summary.json')).filter(existsSync).map((f) => JSON.parse(readFileSync(f, 'utf8')));
@@ -111,9 +111,9 @@ const head = ['mission', 'level', ...rows[0]?.verdicts.map((v) => `rule ${v.id} 
 const tsv = [head, ...rows.map((r) => [r.c.kind, r.c.level, ...r.verdicts.map(cell), r.celebrated, r.errors, r.fps ?? '', r.sheets])];
 writeFileSync(join(OUT, 'playcheck.tsv'), tsv.map((l) => l.join('\t')).join('\n') + '\n');
 
-const short = (v) => (v.pass === null ? 'n/a ' : v.pass ? 'pass' : 'FAIL');
-say(`\n${'mission'.padEnd(11)} lv  r1   r2   r3   done  err  fps`);
+const short = (v) => (v.report ? (v.ms == null ? 'n/a' : `${(v.ms / 1000).toFixed(1)}s`).padStart(6) : v.pass === null ? 'n/a ' : v.pass ? 'pass' : 'FAIL');
+say(`\n${'mission'.padEnd(11)} lv  r1   r2   r3   r4:ask r5:end  done  err  fps`);
 for (const r of rows) say(`${r.c.kind.padEnd(11)} ${String(r.c.level).padStart(2)}  ${r.verdicts.map(short).join(' ')} ${r.celebrated.padStart(5)} ${String(r.errors || 0).padStart(4)} ${String(r.fps ?? '').padStart(4)}`);
-for (const id of [1, 2, 3]) say(`rule ${id}: ${rows.filter((r) => r.verdicts.find((v) => v.id === id)?.pass === false).length} of ${rows.length} rows fail`);
+for (const { id } of RULES.filter((r) => !r.report)) say(`rule ${id}: ${rows.filter((r) => r.verdicts.find((v) => v.id === id)?.pass === false).length} of ${rows.length} rows fail`);
 say(`table: ${join(OUT, 'playcheck.tsv')}`);
 process.exit(rows.some((r) => r.bad) ? 1 : 0);
