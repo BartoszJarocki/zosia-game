@@ -66,7 +66,8 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 |---|---|---|
 | `pup-patrol-progress` | `{ v: 3, missions: { [kind]: { level, good, lastAcc } }, items: { [prefix+item]: { n, ok } }, skills, sessions }` (see `progress/migrations.js`) | `progress.js` |
 | `pup-patrol-badges` | `{ [kind]: count }` | `ui.js` (`badges`) |
-| `pup-patrol-quality-v2` | `'low' / 'sharp' / 'medium' / 'high' / 'medium-locked' / 'sharp-locked' / 'sharp-final' / 'low-final' / 'low-locked'` | `fx/post.js` and `fx/quality.js`. The table in `quality.js` says where each value goes. A device that has been at `low` climbs back to `sharp` at most, and only once. `low-locked` is only read, from versions without `sharp`. |
+| `pup-patrol-quality-v2` | `'low' / 'sharp' / 'medium' / 'high' / 'medium-locked' / 'sharp-locked' / 'sharp-final' / 'low-final' / 'low-locked'` | `fx/post.js` and `fx/quality.js`. The table in `quality.js` says where each value goes. Within a day no value comes back, and a device that has been at `low` climbs back to `sharp` at most, once. `low-locked` is only read, from versions without `sharp`. |
+| `pup-patrol-quality-day` | local date, `Date#toDateString()` | `fx/post.js`. Written with the tier and at every start in `auto`. The first start on another date moves the tier by the table's `newDay`: `low-final` to `low`, `sharp-locked` and `sharp-final` to `sharp`. A missing or unreadable day moves nothing. |
 
 - Migration exists once: a missing/old `progress` is rebuilt from badge counts (`level = 1 + badges / 2`), so stars are never lost.
 - Writes are synchronous on every change, wrapped in try/catch (private mode etc.).

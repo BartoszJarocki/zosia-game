@@ -70,6 +70,8 @@ class SmoothedRenderPass extends RenderPass {
 
 // (-v2: the first watcher took the calm 30 fps for a slow device, so what it stored, its lock included, is dropped)
 const QKEY = 'pup-patrol-quality-v2';
+const DAYKEY = 'pup-patrol-quality-day'; // when that was last used, as the device's local date
+const today = () => new Date().toDateString();
 const FPSKEY = 'pup-patrol-frame-rate';
 const KEPT_WINDOWS = 20; // about a minute of busy play
 
@@ -94,16 +96,26 @@ export function graphicsReport() {
   return { tier, rate };
 }
 
+/** The stored quality, moved on by its newDay at the first start of a new day. */
+function startingQuality() {
+  let quality;
+  try {
+    quality = localStorage.getItem(QKEY);
+    const day = localStorage.getItem(DAYKEY);
+    localStorage.setItem(DAYKEY, today()); // (first: a day that cannot be kept must not give a new try at every start)
+    const retry = day && day !== today() && QUALITY[quality]?.newDay;
+    if (retry) localStorage.setItem(QKEY, (quality = retry));
+  } catch {}
+  return quality;
+}
+
 export class Post {
   constructor(renderer, camera, preferred = 'auto') {
     this.renderer = renderer;
     this.camera = camera;
     this.scene = null;
     this.auto = preferred === 'auto';
-    let quality = preferred;
-    if (this.auto) {
-      try { quality = localStorage.getItem(QKEY); } catch {}
-    }
+    const quality = this.auto ? startingQuality() : preferred;
     this.quality = Object.hasOwn(QUALITY, quality) ? quality : 'medium';
     this.watcher = createWatch();
     this.rate = createRate();
@@ -189,7 +201,7 @@ export class Post {
     if (!next) return;
     this.quality = next;
     this.rate = createRate(); // (a rate belongs to one tier)
-    try { localStorage.setItem(QKEY, next); } catch {}
+    try { localStorage.setItem(QKEY, next); localStorage.setItem(DAYKEY, today()); } catch {}
     this.build();
   }
 }

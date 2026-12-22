@@ -8,7 +8,13 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) },
 });
-test.beforeEach(() => {
+process.env.TZ = 'Pacific/Auckland'; // (far from UTC: only the local date says these days apart)
+
+/** Noon, or another local time, n days after the first. */
+const at = (n, hour = 12, minute = 0) => new Date(2026, 11, 22 + n, hour, minute).getTime();
+
+test.beforeEach((t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: at(0) });
   saved.clear();
   Object.assign(window, { innerWidth: 800, innerHeight: 600, devicePixelRatio: 2 });
 });
@@ -49,6 +55,12 @@ function until(post, fps) {
 
 /** What the device draws after each spell, each in a new visit: the tier is what was stored. */
 const visits = (...rates) => rates.map((fps) => until(createPost(), fps));
+
+/** What she sees on day n: the tier the game opens with, then the tier after each spell. */
+function onDay(t, n, ...rates) {
+  t.mock.timers.setTime(at(n));
+  return [createPost().tier, ...visits(...rates)];
+}
 
 function frameOf(post) {
   post.renderer.draws.length = 0;
@@ -134,6 +146,66 @@ for (const stored of ['low', 'low-locked']) {
     saved.set('pup-patrol-quality-v2', stored);
     assert.equal(createPost().tier, 'low');
     assert.deepEqual(visits(FAST, FAST, SLOW, FAST), ['sharp', 'sharp', 'low', 'low']);
+  });
+}
+
+test('after an evening that looked slow, the picture comes back one step a day, up to medium', (t) => {
+  assert.deepEqual(onDay(t, 0, SLOW, SLOW, FAST, SLOW, FAST), ['medium', 'sharp', 'low', 'sharp', 'low', 'low']);
+  assert.deepEqual(onDay(t, 1, FAST, FAST), ['low', 'sharp', 'sharp']);
+  assert.deepEqual(onDay(t, 2, FAST, FAST), ['sharp', 'medium', 'medium']);
+  assert.deepEqual(onDay(t, 3, FAST), ['medium', 'medium']);
+});
+
+test('a device too slow for sharp tries it once a day and goes back', (t) => {
+  onDay(t, 0, SLOW, SLOW, FAST, SLOW);
+  for (const n of [1, 2, 9]) assert.deepEqual(onDay(t, n, FAST, SLOW, FAST), ['low', 'sharp', 'low', 'low']);
+});
+
+test('a device too slow for medium tries it once a day and goes back to sharp', (t) => {
+  assert.deepEqual(onDay(t, 0, SLOW, FAST, SLOW, FAST), ['medium', 'sharp', 'medium', 'sharp', 'sharp']);
+  for (const n of [1, 2, 9]) assert.deepEqual(onDay(t, n, FAST, SLOW, FAST), ['sharp', 'medium', 'sharp', 'sharp']);
+});
+
+test('a device that struggled at high is never offered it again, on any day', (t) => {
+  onDay(t, 0, FAST, SLOW, SLOW, SLOW, FAST, SLOW);
+  const seen = [1, 2, 3, 4].flatMap((n) => onDay(t, n, FAST, FAST, FAST));
+  assert.deepEqual(seen.slice(-4), ['medium', 'medium', 'medium', 'medium']);
+  assert.ok(!seen.includes('high'));
+});
+
+test('the new try waits for the local date to change, and for fast frames', (t) => {
+  t.mock.timers.setTime(at(0, 0, 30));
+  visits(SLOW, SLOW, FAST, SLOW);
+  t.mock.timers.setTime(at(0, 23, 30));
+  assert.deepEqual(visits(FAST), ['low']);
+  t.mock.timers.setTime(at(1, 0, 30));
+  assert.equal(createPost().tier, 'low'); // (opened and put away again: the try is still there)
+  assert.deepEqual(visits(FAST), ['sharp']);
+});
+
+test('a drop after midnight gets no second try on the date it happened', (t) => {
+  visits(SLOW, SLOW, FAST);
+  const post = createPost();
+  t.mock.timers.setTime(at(1, 0, 10));
+  assert.equal(until(post, SLOW), 'low');
+  assert.deepEqual(visits(FAST), ['low']);
+});
+
+test('a stored tier with no day beside it gets no new try until the date changes', (t) => {
+  saved.set('pup-patrol-quality-v2', 'low-final');
+  assert.deepEqual(visits(FAST), ['low']);
+  assert.deepEqual(onDay(t, 1, FAST), ['low', 'sharp']);
+});
+
+for (const [name, broken] of [['read', 'getItem'], ['written', 'setItem']]) {
+  test(`when the day cannot be ${name} there is no new try`, (t) => {
+    onDay(t, 0, SLOW, SLOW, FAST, SLOW);
+    const real = localStorage[broken];
+    t.mock.method(localStorage, broken, (key, ...rest) => {
+      if (key === 'pup-patrol-quality-day') throw new Error('storage');
+      return real(key, ...rest);
+    });
+    assert.deepEqual(onDay(t, 1, FAST), ['low', 'low']);
   });
 }
 

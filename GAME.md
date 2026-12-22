@@ -1067,9 +1067,11 @@ the level's speed, not at 0.35 of it. Nothing about it is shown or said on her s
 The page's title shows which version is running (the same small label as at the bottom right of the start screen).
 Under the title it says how this device draws the game: the graphics tier (`low`, `sharp`, `medium` or `high`, which
 the game picks by itself; `sharp` is the full-resolution picture without the glow and the blur, for a device too slow
-for them), the frame rate in the last minute of busy play at that tier (the middle one of up to 20 stretches of
-3 seconds, and the lowest of them), and the screen size with its pixel ratio. "Copy progress" copies these too, with
-how many stretches there were.
+for them. A tablet in Low Power Mode or one that is hot looks slow too, so on the first start of a new day a tier that
+had dropped may try one step up again, one step a day; one that was too slow for `high` stays at `medium` at most),
+the frame rate in the last minute of busy play at that tier (the middle one of up to 20 stretches of 3 seconds, and the
+lowest of them), and the screen size with its pixel ratio. "Copy progress" copies these too, with how many stretches
+there were.
 It counts every question she solves, apart: right first time, after an error, or after help (a clue or the answer
 shown; hearing the question again is not help). Only an answer a guess could miss moves mastery; one it could not
 (the last star of a picture, a Port name whose pieces are on the board, a Lighthouse `more` count) is counted as
