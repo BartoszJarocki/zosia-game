@@ -304,6 +304,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 
 - [ ] Edit `src/style.css`, `src/ui.js`, `src/input/drag.js`, `src/scenes/mission.js` and `src/scenes/cones.js`.
 - [ ] Edit `tests/input/drag.test.js` and `tests/endings.test.js`.
+  The early tap is tested in `tests/ui-celebration.test.js` instead, because `endings.test.js` replaces `ui.js`.
 
 **Build.**
 
@@ -312,6 +313,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] In `startDrag`, when another finger already holds something, run the second thing's tap action.
 - [ ] In `Mission.wrong`, do not start the spoken "no" again within 1.5 s. The sound and the head shake still answer each tap.
 - [ ] Reproduce the Cone Road tap that hits the bubble while cones drop in. Fix it, or record that it did not reproduce.
+  Did not reproduce at 1366 by 1024 or 1024 by 1366, so `cones.js` is unchanged. The middle sign's centre passes behind the bubble for about 33 ms, where she cannot see it. Every tap on the sign where it showed reached the cone.
 
 **You see.**
 
