@@ -1068,7 +1068,9 @@ The page's title shows which version is running (the same small label as at the 
 Under the title it says how this device draws the game: the graphics tier (`low`, `sharp`, `medium` or `high`, which
 the game picks by itself; `sharp` is the full-resolution picture without the glow and the blur, for a device too slow
 for them. A tablet in Low Power Mode or one that is hot looks slow too, so on the first start of a new day a tier that
-had dropped may try one step up again, one step a day; one that was too slow for `high` stays at `medium` at most),
+had dropped may try one step up again, one step a day; one that was too slow for `high` stays at `medium` at most. A
+device that never tried `high` can lose it too: after one session in Low Power Mode that took it below `medium`, it
+climbs back to `medium` at most),
 the frame rate in the last minute of busy play at that tier (the middle one of up to 20 stretches of 3 seconds, and the
 lowest of them), and the screen size with its pixel ratio. "Copy progress" copies these too, with how many stretches
 there were.
