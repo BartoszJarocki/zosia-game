@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { clipKey } from '../src/voice-key.js';
 
-// Decoded clips are large: the game keeps the last 40 and decodes an older one again when it is said.
-
 const lines = (prefix) => Array.from({ length: 60 }, (_, i) => `${prefix} ${i}`);
 const fetched = [];
 let online = true;

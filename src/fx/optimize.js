@@ -47,7 +47,7 @@ function flipWinding(g) {
 
 const key = (m) => `${m.material.uuid}|${m.castShadow}|${m.receiveShadow}`;
 
-/** Take a merged part out for good. It may be on the GPU already: the crew's portrait is drawn before the merge. */
+/** A merged part may be on the GPU already: the crew's portrait is drawn before the merge. */
 function discard(m) {
   m.removeFromParent();
   if (!m.geometry.userData.shared) m.geometry.dispose();

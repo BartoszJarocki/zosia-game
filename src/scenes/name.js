@@ -505,7 +505,7 @@ class SyllableTrain extends Mission {
     this.blocks = [];
     this.ghosts = [];
     this.cards = new Map(); // (the card's two faces per word, made once)
-    this.maps = []; // (faces whose meshes leave the scene during play, so dropping the scene misses them)
+    this.maps = []; // (faces taken off or swapped out during play, so dropping the scene misses them)
   }
 
   exit() {

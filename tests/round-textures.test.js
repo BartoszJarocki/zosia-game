@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 
 // A mesh that leaves the scene during play (a train that drove off, a cone that jumped off the road) is out of reach
-// when the scene is dropped, so its mission frees its texture. Played here by the right taps.
+// when the scene is dropped, so its mission frees its texture.
 
 const noop = () => {};
 globalThis.window = { addEventListener: noop, removeEventListener: noop };
@@ -51,7 +51,6 @@ const { DeliveryMission } = await import('../src/scenes/delivery.js');
 const settle = async (n = 20) => { for (let i = 0; i < n; i++) await new Promise(setImmediate); };
 const game = { home() {}, startMission() {} };
 
-/** The mission of a level with its first round asked. */
 const start = async (level, make) => {
   CONFIG.level = level;
   const s = new make(game);

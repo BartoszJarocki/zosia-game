@@ -1,5 +1,5 @@
-// textures.mjs <place>... : textures still on the GPU after the 2nd and the 8th visit to a place, and where the
-// canvases of the extra ones were made. Fails (exit 1) when a place grows by more than 2 between the two.
+// textures.mjs <place>... : textures still on the GPU after two numbers of visits to a place (2 and 8), and where
+// the canvases of the extra ones were made. Fails (exit 1) when a place grows by more than 2 between the two.
 //   places: space, sea or a mission's name. env: BASE, a dev server (npx vite), default http://localhost:5173
 //   --visits 2,8   the two visits to compare
 import { parseArgs } from 'node:util';
