@@ -59,50 +59,86 @@ const play = (post, seconds, fps) => { for (let i = 0; i < seconds * fps; i++) p
 const open = () => showParentView({ onClose() {} });
 const line = (page) => page.innerHTML.match(/<p class="pv-note pv-device">(.*?)<\/p>/)[1].replace(/<\/?b>/g, '');
 
+const toLow = () => { stored.clear(); stored.set('pup-patrol-quality-v2', 'low'); }; // (no slower tier to step down to)
+
 test('before any frame is judged the page names the starting tier and the screen', () => {
   stored.clear();
   assert.equal(line(open()), 'This device: medium graphics · frame rate not measured yet · screen 1366 × 1024 at pixel ratio 2');
 });
 
-test('the page shows the frame rate of the last busy 3 seconds, even when it changed no tier', () => {
-  stored.clear();
+test('the page shows the usual and the lowest frame rate of busy play, not the last stretch before it was opened', () => {
+  toLow();
   const post = new Post(renderer, {});
-  play(post, 4, 50);
-  assert.match(line(open()), /medium graphics · 50 frames a second in the last busy 3 seconds · screen/);
+  play(post, 57, 37);
+  play(post, 3.1, 26); // leaving the game: a scene change and the map
+  assert.match(line(open()), /low graphics · 37 frames a second in the last minute of busy play \(lowest 26\) · screen/);
 });
 
-test('after a slow spell the page shows the lower tier and the tier the frame rate was measured at', () => {
+test('only the last 20 stretches count', () => {
+  toLow();
+  const post = new Post(renderer, {});
+  play(post, 30.5, 10);
+  play(post, 66, 30);
+  assert.match(line(open()), /· 30 frames a second in the last minute of busy play \(lowest 30\)/);
+});
+
+test('what the game draws behind the open page does not replace what was measured in play', () => {
+  toLow();
+  const post = new Post(renderer, {});
+  play(post, 6.1, 37);
+  const closed = document.querySelector;
+  document.querySelector = (s) => (s === '.parent-view' ? element() : null);
+  play(post, 66, 15);
+  document.querySelector = closed;
+  assert.match(line(open()), /· 37 frames a second in the last minute of busy play \(lowest 37\)/);
+});
+
+test('after a slow spell the page shows the lower tier and only what was measured at it', () => {
   stored.clear();
   const post = new Post(renderer, {});
-  play(post, 4, 25);
-  assert.match(line(open()), /low graphics · 25 frames a second in the last busy 3 seconds \(at medium graphics\)/);
+  play(post, 3.1, 25);
+  assert.match(line(open()), /low graphics · frame rate not measured yet/);
+  play(post, 4, 30);
+  assert.match(line(open()), /low graphics · 30 frames a second in the last minute of busy play \(lowest 30\)/);
 });
 
 test('"Copy progress" copies the tier, the frame rate and the screen next to the build', async () => {
   stored.clear();
-  play(new Post(renderer, {}), 4, 50);
+  const post = new Post(renderer, {});
+  play(post, 6.1, 50);
+  play(post, 3.1, 44);
   const page = open();
   const button = { textContent: '', closest: () => ({ after() {} }) };
   page.querySelector('.pv-copy').events.click({ currentTarget: button });
   await new Promise(setImmediate);
   const out = JSON.parse(copied);
   assert.equal(out.build, 'test build');
-  assert.deepEqual(out.device, { tier: 'medium', last: { fps: 50, tier: 'medium' }, screen: { width: 1366, height: 1024, pixelRatio: 2 } });
+  assert.deepEqual(out.device, { tier: 'medium', rate: { median: 50, lowest: 44, windows: 3 }, screen: { width: 1366, height: 1024, pixelRatio: 2 } });
+});
+
+test('a stored frame rate that cannot be read is as if there were none, and measuring starts over', () => {
+  for (const junk of ['{"fps":30,"tier":"low"}', 'not json', 'null', '7', '[null,3,{"tier":"low"}]']) {
+    toLow();
+    stored.set('pup-patrol-frame-rate', junk);
+    assert.match(line(open()), /frame rate not measured yet/, junk);
+    play(new Post(renderer, {}), 4, 30);
+    assert.match(line(open()), /· 30 frames a second/, junk);
+  }
 });
 
 test('a device drawing 8 frames a second is shown as 8, though the game steps at most 0.05 s a frame', () => {
-  stored.clear();
+  toLow();
   run(10, 8);
   assert.match(line(open()), /· 8 frames a second/);
 });
 
 test('time the page was hidden and one long hitch are not part of the frame rate', () => {
   run(4, 50);
-  stored.clear();
+  toLow();
   run(1, 50);
   frame(90); // the iPad was locked
   run(1, 50);
   frame(1.5); // a scene being built
   run(2, 50);
-  assert.match(line(open()), /· 50 frames a second/);
+  assert.match(line(open()), /· 50 frames a second in the last minute of busy play \(lowest 50\)/);
 });

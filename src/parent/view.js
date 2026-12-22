@@ -130,8 +130,8 @@ function devTools() {
 /** How this device draws the game, so a parent can read it off the real iPad. */
 const device = () => ({ ...graphicsReport(), screen: { width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio || 1 } });
 
-function deviceLine({ tier, last, screen }) {
-  const rate = last ? `<b>${last.fps} frames a second</b> in the last busy 3 seconds${last.tier === tier ? '' : ` (at ${last.tier} graphics)`}` : 'frame rate not measured yet';
+function deviceLine({ tier, rate: r, screen }) {
+  const rate = r ? `<b>${r.median} frames a second</b> in the last minute of busy play (lowest ${r.lowest})` : 'frame rate not measured yet';
   return `This device: <b>${tier} graphics</b> · ${rate} · screen ${screen.width} × ${screen.height} at pixel ratio ${screen.pixelRatio}`;
 }
 

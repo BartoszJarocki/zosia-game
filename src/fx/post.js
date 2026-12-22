@@ -49,15 +49,27 @@ const GradeShader = {
 // (-v2: the first watcher took the calm 30 fps for a slow device, so what it stored, its lock included, is dropped)
 const QKEY = 'pup-patrol-quality-v2';
 const FPSKEY = 'pup-patrol-frame-rate';
+const KEPT_WINDOWS = 20; // about a minute of busy play
 
-/** For the grown-ups' page, which can be open with no game loop: the tier in use and the last measured frame rate. */
-export function graphicsReport() {
-  let saved, last = null;
+/** The stored frame-rate windows, oldest first: [{ fps, tier }]. Anything unreadable reads as none. */
+function rateWindows() {
   try {
-    saved = localStorage.getItem(QKEY);
-    last = JSON.parse(localStorage.getItem(FPSKEY));
-  } catch {}
-  return { tier: (Object.hasOwn(QUALITY, saved) ? QUALITY[saved] : QUALITY.medium).tier, last };
+    const all = JSON.parse(localStorage.getItem(FPSKEY));
+    return Array.isArray(all) ? all.filter((x) => Number.isFinite(x?.fps)) : [];
+  } catch { return []; }
+}
+
+/**
+ * For the grown-ups' page, which can be open with no game loop: the tier in use and the frame rate at it. The median,
+ * because the way to that page goes through a scene change and the map, which are not how the game plays.
+ */
+export function graphicsReport() {
+  let saved;
+  try { saved = localStorage.getItem(QKEY); } catch {}
+  const { tier } = Object.hasOwn(QUALITY, saved) ? QUALITY[saved] : QUALITY.medium;
+  const fps = rateWindows().filter((x) => x.tier === tier).map((x) => x.fps).sort((a, b) => a - b), n = fps.length;
+  const rate = n ? { median: Math.round((fps[(n - 1) >> 1] + fps[n >> 1]) / 2), lowest: fps[0], windows: n } : null;
+  return { tier, rate };
 }
 
 export class Post {
@@ -146,8 +158,9 @@ export class Post {
   watch(dt, full, elapsed = dt) {
     if (!this.auto) return;
     const fps = measureRate(this.rate, elapsed, full);
-    if (fps) {
-      try { localStorage.setItem(FPSKEY, JSON.stringify({ fps: Math.round(fps), tier: this.tier })); } catch {}
+    if (fps && !globalThis.document?.querySelector('.parent-view')) { // (the game draws on behind the grown-ups' page: that is not play)
+      const windows = [...rateWindows(), { fps: Math.round(fps), tier: this.tier }].slice(-KEPT_WINDOWS);
+      try { localStorage.setItem(FPSKEY, JSON.stringify(windows)); } catch {}
     }
     const verdict = judgeFrame(this.watcher, dt, full);
     const next = verdict && QUALITY[this.quality][verdict];
