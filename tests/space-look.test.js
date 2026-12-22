@@ -167,3 +167,42 @@ test('the next game keeps its sky, whether it is built after the last one is lef
   assert.ok(early.scene.getObjectByName('sky'), 'built before');
   leave(early);
 });
+
+test('the sky is dimmed only over the sunlit ground of Mercury and the Moon', () => {
+  for (const kind of ['mercury', 'venus', 'moon', 'jupiter', 'saturn', 'pluto', 'blackhole', 'comet', 'stars']) {
+    const s = build(kind), light = s.scene.getObjectByName('sky').material.uniforms.backgroundIntensity.value;
+    if (kind === 'mercury' || kind === 'moon') assert.ok(light < 1, `${kind}: ${light}`);
+    else assert.equal(light, 1, kind);
+    leave(s);
+  }
+});
+
+test('the big Pluto keeps its painted heart turned away, so she sees only the heart she fills', () => {
+  const s = build('pluto');
+  s.scene.updateMatrixWorld(true);
+  const painted = surface('pluto'), meshes = s.scene.getObjectsByProperty('isMesh', true);
+  const ball = meshes.find((o) => o.material.map && drawing(o.material.map) === drawing(painted));
+  const ops = painted.image.drawn, first = ops.findIndex(([op]) => op === 'bezierCurveTo');
+  const curves = ops.filter(([op]) => op === 'bezierCurveTo').map(([, ...n]) => n);
+  assert.equal(curves.length, 2, 'the painted heart is two curves');
+  const outline = [];
+  let from = ops[first - 1].slice(1);
+  for (const [ax, ay, bx, by, x, y] of curves) {
+    for (let t = 0; t <= 1; t += 0.1) {
+      const k = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3];
+      outline.push([k[0] * from[0] + k[1] * ax + k[2] * bx + k[3] * x, k[0] * from[1] + k[1] * ay + k[2] * by + k[3] * y]);
+    }
+    from = [x, y];
+  }
+  const { position, normal, uv } = ball.geometry.attributes;
+  const half = painted.image.width / 2, tall = painted.image.height / 2; // (it is drawn at double size)
+  for (const [x, y] of outline) {
+    const off = (i) => Math.hypot(uv.getX(i) - x / half, uv.getY(i) - (1 - y / tall));
+    let near = 0;
+    for (let i = 1; i < uv.count; i++) if (off(i) < off(near)) near = i;
+    const at = new THREE.Vector3().fromBufferAttribute(position, near).applyMatrix4(ball.matrixWorld);
+    const out = new THREE.Vector3().fromBufferAttribute(normal, near).transformDirection(ball.matrixWorld);
+    assert.ok(out.dot(s.view.pos.clone().sub(at)) < 0, `the heart shows at ${x.toFixed(0)},${y.toFixed(0)}`);
+  }
+  leave(s);
+});
