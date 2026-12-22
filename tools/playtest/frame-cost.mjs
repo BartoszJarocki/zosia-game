@@ -4,7 +4,8 @@
 //   --base   a dev server (npx vite), default http://localhost:5173
 //   --head   a second one to compare with: the two sides are measured in turn, and head/base printed
 //   --size   1366x1024   --dpr 2   --tiers high,medium,low (also sharp; a side without a tier sits it out)   --runs 7 (per side)
-// The sides take turns to go first. The table is the median and range of the runs, in ms per frame.
+// The sides take turns to go first. The table is the median and range of the runs, in ms per frame. gpu ms is the GPU's
+// own time for one frame, by timer query: the total hides it where the processor takes longer. n/a without the extension.
 import { parseArgs } from 'node:util';
 import { browserFor, openGame, goTo } from './dev-game.mjs';
 
@@ -46,7 +47,27 @@ const measure = (page, tier) => page.evaluate(async (tier) => {
   const done = performance.now();
   const calls = Math.round(renderer.info.render.calls / FRAMES);
   renderer.info.autoReset = true;
-  return { ms: (done - from) / FRAMES, cpu: (submitted - from) / FRAMES, calls, buffer: `${gl.drawingBufferWidth}x${gl.drawingBufferHeight}`, gpu: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) };
+  const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  let gpuMs = null;
+  if (timer) {
+    gl.getParameter(timer.GPU_DISJOINT_EXT); // (reading it clears it)
+    const queries = [];
+    for (let i = 0; i < 40; i++) {
+      const query = gl.createQuery();
+      gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+      frame();
+      finish(); // (inside the query, so the canvas's own resolve is counted)
+      gl.endQuery(timer.TIME_ELAPSED_EXT);
+      queries.push(query);
+    }
+    const ready = () => gl.getQueryParameter(queries.at(-1), gl.QUERY_RESULT_AVAILABLE);
+    for (let i = 0; i < 1000 && !ready(); i++) await new Promise((resolve) => setTimeout(resolve, 2));
+    if (ready() && !gl.getParameter(timer.GPU_DISJOINT_EXT)) {
+      gpuMs = queries.map((query) => gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6).sort((a, b) => a - b)[queries.length >> 1];
+    }
+    queries.forEach((query) => gl.deleteQuery(query));
+  }
+  return { ms: (done - from) / FRAMES, cpu: (submitted - from) / FRAMES, gpuMs, calls, buffer: `${gl.drawingBufferWidth}x${gl.drawingBufferHeight}`, gpu: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) };
 }, tier);
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
@@ -55,7 +76,7 @@ const browser = await browserFor();
 const errors = [];
 let gpu = null;
 console.log(`${width}x${height} at ${dpr}, ${runs} runs per side${sides.map(([n, url]) => `, ${n} ${url}`).join('')}`);
-console.log(['place', 'tier', 'side', 'median ms', 'range ms', 'cpu ms', 'draw calls', 'drawn at'].join('\t'));
+console.log(['place', 'tier', 'side', 'median ms', 'range ms', 'cpu ms', 'gpu ms', 'draw calls', 'drawn at'].join('\t'));
 for (const spec of places) {
   const [place, level] = spec.split(':');
   const open = [];
@@ -80,7 +101,8 @@ for (const spec of places) {
       if (!has(i)) return console.log([spec, tier, name, 'no such tier'].join('\t'));
       const ms = got[i].map((x) => x.ms), last = got[i].at(-1);
       gpu = last.gpu;
-      console.log([spec, tier, name, median(ms).toFixed(2), `${Math.min(...ms).toFixed(2)}-${Math.max(...ms).toFixed(2)}`, median(got[i].map((x) => x.cpu)).toFixed(2), last.calls, last.buffer].join('\t'));
+      const timed = got[i].map((x) => x.gpuMs).filter((x) => x !== null);
+      console.log([spec, tier, name, median(ms).toFixed(2), `${Math.min(...ms).toFixed(2)}-${Math.max(...ms).toFixed(2)}`, median(got[i].map((x) => x.cpu)).toFixed(2), timed.length ? median(timed).toFixed(2) : 'n/a', last.calls, last.buffer].join('\t'));
     });
     if (open.length === 2 && has(0) && has(1)) console.log([spec, tier, 'head/base', `${(100 * median(got[1].map((x) => x.ms)) / median(got[0].map((x) => x.ms))).toFixed(1)}%`].join('\t'));
   }
