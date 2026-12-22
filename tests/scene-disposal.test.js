@@ -1,7 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, BoxGeometry, Mesh, InstancedMesh } from 'three';
+import { Scene, BoxGeometry, Mesh, InstancedMesh, MeshBasicMaterial, DirectionalLight, WebGLRenderTarget } from 'three';
 import { disposeScene } from '../src/fx/optimize.js';
+import { makeWater } from '../src/world/water.js';
+import { labelTexture } from '../src/textures.js';
+
+const noop = () => {};
+const gradient = () => ({ addColorStop: noop });
+globalThis.document = { createElement() {
+  const canvas = { width: 0, height: 0 };
+  const ctx = new Proxy({ createRadialGradient: gradient, createLinearGradient: gradient }, { get: (o, k) => o[k] ?? noop });
+  canvas.getContext = () => ctx;
+  return canvas;
+} };
+
+/** How many times each resource has been released, read when asked. */
+function released(...resources) {
+  const counts = resources.map(() => 0);
+  resources.forEach((r, i) => r.addEventListener('dispose', () => counts[i]++));
+  return () => counts;
+}
+const sceneOf = (...objects) => new Scene().add(...objects);
 
 test('leaving a meadow releases each batch and preserves the shared blade geometry', () => {
   const scene = new Scene();
@@ -19,4 +38,37 @@ test('leaving a meadow releases each batch and preserves the shared blade geomet
   disposeScene(scene);
   assert.equal(released.length, 3);
   assert.ok(released.includes(first) && released.includes(second) && released.includes(box.geometry));
+});
+
+test('leaving a pond releases its colours and both ripple layers', () => {
+  const { material } = makeWater();
+  const counts = released(material.map, material.normalMap, material.clearcoatNormalMap);
+  disposeScene(sceneOf(new Mesh(new BoxGeometry(), material)));
+  assert.deepEqual(counts(), [1, 1, 1]);
+});
+
+test('a texture two places share is released with each and stays ready to draw again', () => {
+  const tile = labelTexture('A');
+  const counts = released(tile);
+  const place = () => sceneOf(new Mesh(new BoxGeometry(), [new MeshBasicMaterial(), new MeshBasicMaterial({ map: tile })]));
+  disposeScene(place());
+  assert.equal(labelTexture('A'), tile);
+  assert.ok(tile.image.width > 0 && tile.version > 0, 'its canvas is still there to upload');
+  disposeScene(place());
+  assert.deepEqual(counts(), [2]);
+});
+
+test('a picture rendered once keeps its render target texture', () => {
+  const target = new WebGLRenderTarget(4, 4);
+  const counts = released(target.texture);
+  disposeScene(sceneOf(new Mesh(new BoxGeometry(), new MeshBasicMaterial({ map: target.texture }))));
+  assert.deepEqual(counts(), [0]);
+});
+
+test('leaving a place releases the shadow map of its sun', () => {
+  const sun = new DirectionalLight();
+  sun.shadow.map = new WebGLRenderTarget(4, 4); // (as the renderer makes it at the first frame)
+  const counts = released(sun.shadow.map);
+  disposeScene(sceneOf(sun));
+  assert.deepEqual(counts(), [1]);
 });

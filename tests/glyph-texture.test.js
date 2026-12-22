@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { glyphTexture } from '../src/textures.js';
+import { glyphTexture, dropGlyphTextures, labelTexture, furTexture } from '../src/textures.js';
 
 function canvas() {
   const image = { corner: null };
@@ -29,3 +29,15 @@ for (const first of [true, false]) {
     assert.equal(glyphTexture(text, { border: '#fff2db' }), label);
   });
 }
+
+test('dropping a scene lets go of every letter face, and keeps the textures that materials are cached on', () => {
+  const face = glyphTexture('A', { solid: true });
+  const label = labelTexture('A'), fur = furTexture('#cf8a45');
+  let released = 0;
+  face.addEventListener('dispose', () => released++);
+  dropGlyphTextures();
+  assert.equal(released, 1);
+  assert.notEqual(glyphTexture('A', { solid: true }), face, 'painted anew');
+  assert.equal(labelTexture('A'), label);
+  assert.equal(furTexture('#cf8a45'), fur);
+});

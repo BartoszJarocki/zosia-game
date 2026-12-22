@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Post } from './fx/post.js';
 import { windTime } from './world/nature.js';
 import { disposeScene, optimizeScene } from './fx/optimize.js';
+import { dropGlyphTextures } from './textures.js';
 import { CONFIG } from './config.js';
 import { startDrag } from './input/drag.js';
 import { strayTarget } from './input/stray.js';
@@ -106,7 +107,7 @@ let current = null;
 export const getStage = () => current;
 
 export function setStage(stage) {
-  if (current) { current.alive = false; current.exit(); disposeScene(current.scene); }
+  if (current) { current.alive = false; current.exit(); disposeScene(current.scene); dropGlyphTextures(); }
   tweens = new Set();
   current = stage;
   frameCamera();

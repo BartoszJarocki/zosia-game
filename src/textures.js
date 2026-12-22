@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 const cache = new Map();
+const glyphs = new Map();
 const FONT = '"Fredoka", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif';
 
 function roundRect(c, x, y, w, h, r) {
@@ -22,7 +23,7 @@ export const DICE = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2
  */
 export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, border = '#ffffff', layout = 'line', solid = false } = {}) {
   const key = [text, bg, fg, dots, border, layout, solid].join('|');
-  if (cache.has(key)) return cache.get(key);
+  if (glyphs.has(key)) return glyphs.get(key);
   const S = 512;
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
@@ -88,8 +89,14 @@ export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, b
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  cache.set(key, tex);
+  glyphs.set(key, tex);
   return tex;
+}
+
+/** Let go of every glyph face and its 512 px canvas, when a scene is dropped. The next call paints it anew. */
+export function dropGlyphTextures() {
+  for (const tex of glyphs.values()) tex.dispose(); // (also those no longer on any mesh)
+  glyphs.clear();
 }
 
 function paintBlock(c, bg) {
