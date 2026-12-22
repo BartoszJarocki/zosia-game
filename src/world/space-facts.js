@@ -22,7 +22,7 @@ export const YEARS = { mercury: 0.24, venus: 0.62, earth: 1, mars: 1.88, jupiter
 function planetsRoundSun(who) {
   return ({ copy }) => {
     const g = new THREE.Group(), sun = copy('sun');
-    const FLAT = 0.48, DEPTH = 0.12, AT = [0.6, 0.8, 1, 1.19, 1.48, 1.93, 2.34, 2.68], FROM = [2, 5.4, 0.9, 2.5, 3.9, 2.9, 4.5, 5.8];
+    const FLAT = 0.48, DEPTH = 0.12, AT = [0.63, 0.82, 1, 1.19, 1.48, 1.93, 2.34, 2.68], FROM = [2, 5.4, 0.9, 2.5, 3.9, 2.9, 4.5, 5.8];
     const lines = AT.map((r) => new THREE.RingGeometry(r - 0.007, r + 0.007, 128));
     const lanes = untouchable(new THREE.Mesh(mergeGeometries(lines), new THREE.MeshBasicMaterial({ color: '#7f93dd', side: THREE.DoubleSide })));
     lines.forEach((line) => line.dispose());
@@ -37,7 +37,7 @@ function planetsRoundSun(who) {
         if (kind === who) { mark.position.copy(planet.position); mark.scale.setScalar(size * open + 0.001); }
       };
     });
-    const mark = mesh(new THREE.RingGeometry(1.45, 1.75, 40), new THREE.MeshBasicMaterial({ color: '#ffdc64' }), { shadow: false });
+    const mark = mesh(new THREE.RingGeometry(1.45, 1.75, 40), new THREE.MeshBasicMaterial({ color: '#ffffff' }), { shadow: false });
     mark.visible = !!who;
     g.add(sun, lanes, mark);
     g.userData.alone = true;
@@ -45,13 +45,16 @@ function planetsRoundSun(who) {
     g.userData.move = (t) => {
       const open = smooth(t, 0, 1.4);
       g.position.set(who ? 0 : 0.65 * open, who ? 0.05 * open : 0, 0);
-      sun.scale.setScalar(mix(who ? 0.001 : 1, 0.28, open));
+      sun.scale.setScalar(mix(who ? 0.001 : 1, 0.24, open));
       lanes.scale.setScalar(Math.max(0.001, open));
       planets.forEach((move) => move(t, open));
     };
     return g;
   };
 }
+
+/** Where Mercury's painted ground has no crater yet, all round it: a new one shows best there. */
+const CLEAR_GROUND = [[-0.96, -0.16, -0.22], [-0.75, 0.09, 0.66], [-0.25, 0.54, 0.81], [0.17, -0.25, 0.95], [0.86, 0, 0.52], [0.79, 0.34, -0.51], [0, -0.19, -0.98], [-0.55, -0.22, -0.81]].map((at) => V(...at).normalize());
 
 /** One rock hits Mercury and leaves one crater, which then turns with the planet. */
 function impact({ ball, tilt }) {
@@ -79,7 +82,10 @@ function impact({ ball, tilt }) {
   const turn = new THREE.Quaternion(), aim = new THREE.Quaternion();
   g.userData.move = (t) => {
     turn.copy(tilt).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), ball.rotation.y));
-    if (t === 0) aim.copy(turn).invert().multiply(new THREE.Quaternion().setFromUnitVectors(out, V(-0.42, 0.2, 0.88).normalize()));
+    if (t === 0) {
+      const facing = V(-0.35, 0.15, 0.92).applyQuaternion(aim.copy(turn).invert());
+      aim.setFromUnitVectors(out, CLEAR_GROUND.reduce((a, b) => (b.dot(facing) > a.dot(facing) ? b : a)));
+    }
     ground.quaternion.copy(turn).multiply(aim);
     up.copy(out).applyQuaternion(ground.quaternion);
     const fall = Math.min(1, Math.max(0, (t - 0.5) / (HIT - 0.5))), after = t - HIT;
@@ -292,7 +298,7 @@ function wind({ tilt }) {
 /** The comet goes round the Sun on a long loop, seen a little from above. The nearer it is, the longer its tail, which always points away from the Sun. */
 function cometTail({ copy }) {
   const g = new THREE.Group(), sun = copy('sun'), head = copy('comet');
-  const LONG = 3.4, E = 0.5, FLAT = 0.68, NEAR = LONG * (1 - E), TURN = 26, FIRST = 7, SUN = V(-0.5, 0, 0);
+  const LONG = 3.4, E = 0.5, FLAT = 0.68, NEAR = LONG * (1 - E), TURN = 26, FIRST = 7, SUN = V(-0.5, -0.25, 0);
   const picture = paint(256, 128, (c, w, h) => {
     const along = c.createLinearGradient(0, 0, w, 0);
     along.addColorStop(0, '#ffffff'); along.addColorStop(0.35, '#b5efff'); along.addColorStop(1, 'rgba(130,205,255,0)');
