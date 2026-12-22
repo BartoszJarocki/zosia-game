@@ -7,10 +7,12 @@ import { clipKey } from '../src/voice-key.js';
 
 const lines = (prefix) => Array.from({ length: 60 }, (_, i) => `${prefix} ${i}`);
 const fetched = [];
+let online = true;
 const loads = (text) => fetched.filter((url) => url === `/voice/${clipKey(text, CONFIG)}.mp3`).length;
 globalThis.fetch = async (url) => {
-  if (url.endsWith('manifest.json')) return { ok: true, json: async () => ({ clips: [...lines('a'), ...lines('b')].map((t) => clipKey(t, CONFIG)) }) };
+  if (url.endsWith('manifest.json')) return { ok: true, json: async () => ({ clips: [...lines('a'), ...lines('b'), ...lines('c')].map((t) => clipKey(t, CONFIG)) }) };
   fetched.push(url);
+  if (!online) throw new TypeError('Failed to fetch');
   return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) };
 };
 const playing = [];
@@ -28,7 +30,10 @@ unlockAudio();
 
 /** Waits for the next recording to start and returns how to end it. */
 const next = async () => {
-  while (!playing.length) await new Promise((r) => setTimeout(r, 5));
+  for (const end = Date.now() + 3000; !playing.length;) {
+    assert.ok(Date.now() < end, 'a recording starts');
+    await new Promise((r) => setTimeout(r, 5));
+  }
   const src = playing.shift();
   return () => src.onended();
 };
@@ -61,4 +66,12 @@ test('the clips of the line being said stay, playing or still to play, however m
   assert.equal(loads(queued), 1, 'the queued clip played without a second load');
   await hear(playingNow);
   assert.equal(loads(playingNow), 1, 'the clip that was playing was not dropped');
+});
+
+test('with no network a clip comes from the offline cache, also while no service worker serves the page', async () => {
+  const asked = [];
+  globalThis.caches = { match: async (url, { ignoreSearch }) => { asked.push(url); return ignoreSearch ? { ok: true, arrayBuffer: async () => new ArrayBuffer(1) } : undefined; } };
+  online = false;
+  await hear(lines('c')[0]);
+  assert.deepEqual(asked, [`/voice/${clipKey(lines('c')[0], CONFIG)}.mp3`]);
 });

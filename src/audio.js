@@ -133,7 +133,10 @@ const keyFor = (text) => clipKey(text, CONFIG);
 function loadClip(key) {
   let p = buffers.get(key);
   if (!p) {
-    p = fetch(`/voice/${key}.mp3`)
+    const url = `/voice/${key}.mp3`;
+    // Until the app's next start after an install, no service worker serves this page: ask its cache directly.
+    p = fetch(url)
+      .catch(async (e) => (await globalThis.caches?.match(url, { ignoreSearch: true })) ?? Promise.reject(e))
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then((b) => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
     p.catch(() => buffers.delete(key));
