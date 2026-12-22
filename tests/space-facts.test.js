@@ -455,3 +455,29 @@ test('a moon keeps the same side to its planet', async () => {
   }
 });
 
+test('every picture stays on the screen, between the name and the card, however she holds the iPad', async () => {
+  for (const screen of SCREENS) {
+    hold(screen);
+    const s = open();
+    for (const [kind, fact] of all) {
+      await hear(s, kind, fact);
+      if (fact === 1) await pictureIn(s, 6);
+      await play(s, 2.5);
+      const top = s.order.indexOf(kind) >= 0 && ['sun', ...PLANETS].includes(kind) ? screen.row : screen.name;
+      for (let t = 2.5; t < 13; t += 0.5) {
+        const here = kind === 'moon' ? ball(s, 'moon') : parts(s).filter((o) => !o.isInstancedMesh); // (the Sun beside the Moon and the day sky go past the edge on purpose)
+        if (here.length) {
+          const b = box(...here), say = `${kind} ${fact} at ${t} s, ${screen.w} x ${screen.h}: ${JSON.stringify(b)}`;
+          assert.ok(b.left >= 0 && b.right <= innerWidth, say);
+          assert.ok(b.top >= top && b.bottom <= screen.card, say);
+        }
+        await play(s, 0.5, 0.5);
+      }
+      __hud.onBack();
+      await play(s, 1.5);
+    }
+    s.exit();
+  }
+  hold(SCREENS[0]);
+});
+

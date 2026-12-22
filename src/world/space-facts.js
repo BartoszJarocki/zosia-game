@@ -294,7 +294,7 @@ function wind({ tilt }) {
 /** The comet goes round the Sun on a long loop, seen a little from above. The nearer it is, the longer its tail, which always points away from the Sun. */
 function cometTail({ copy }) {
   const g = new THREE.Group(), sun = copy('sun'), head = copy('comet');
-  const LONG = 3.4, E = 0.5, FLAT = 0.68, NEAR = LONG * (1 - E), TURN = 26, FIRST = 6, SUN = V(-0.5, -0.25, 0);
+  const LONG = 2.75, E = 0.5, FLAT = 0.68, NEAR = LONG * (1 - E), TURN = 26, FIRST = 6, SUN = V(-0.5, 0.12, 0);
   const picture = paint(256, 128, (c, w, h) => {
     const along = c.createLinearGradient(0, 0, w, 0);
     along.addColorStop(0, '#ffffff'); along.addColorStop(0.35, '#b5efff'); along.addColorStop(1, 'rgba(130,205,255,0)');
@@ -308,7 +308,7 @@ function cometTail({ copy }) {
   const tail = untouchable(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ map: picture, transparent: true, depthWrite: false })));
   g.add(sun, tail, head);
   g.userData.alone = true;
-  g.userData.wide = 5.7;
+  g.userData.wide = 5.1;
   const at = V(), away = V();
   g.userData.move = (t) => {
     const mean = TAU * (t - FIRST) / TURN, open = smooth(t, 0, 1.2);
@@ -316,14 +316,14 @@ function cometTail({ copy }) {
     for (let i = 0; i < 6; i++) angle -= (angle - E * Math.sin(angle) - mean) / (1 - E * Math.cos(angle)); // (Kepler: it hurries past the Sun)
     at.set(-LONG * (Math.cos(angle) - E), -LONG * Math.sqrt(1 - E * E) * Math.sin(angle), 0);
     const near = NEAR / at.length();
-    away.copy(at).normalize().multiplyScalar(3.3 * near ** 1.3);
+    away.copy(at).normalize().multiplyScalar(3 * near ** 1.5);
     at.y *= FLAT;
     away.y *= FLAT;
     head.position.copy(SUN).add(at).multiplyScalar(open);
     head.scale.setScalar(mix(1, 0.5, open));
     tail.position.copy(head.position);
     tail.rotation.z = Math.atan2(away.y, away.x);
-    tail.scale.set(away.length(), 1.7 * near ** 0.4, 1);
+    tail.scale.set(away.length(), 1.5 * near ** 0.4, 1);
     sun.position.copy(SUN).setX(SUN.x - 8 * (1 - open));
     sun.scale.setScalar(0.62);
   };
