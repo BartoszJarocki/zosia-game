@@ -1,6 +1,7 @@
 // Stylised water: two scrolling ripple layers (normal + clearcoat normal), shallow→deep colour,
 // sun glints that bloom, and animated shore foam.
 import * as THREE from 'three';
+import { keep } from '../textures.js';
 
 let normalTex = null;
 /** Tileable ripple normal map made from a sum of wrapped sine waves. */
@@ -24,7 +25,7 @@ function rippleNormals() {
     const i = (y * S + x) * 4;
     data[i] = (n.x * 0.5 + 0.5) * 255; data[i + 1] = (n.y * 0.5 + 0.5) * 255; data[i + 2] = (n.z * 0.5 + 0.5) * 255; data[i + 3] = 255;
   }
-  normalTex = new THREE.DataTexture(data, S, S);
+  normalTex = keep(new THREE.DataTexture(data, S, S)); // (the clones are marked with it: one GPU copy for every water)
   normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping;
   normalTex.generateMipmaps = true;
   normalTex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -88,7 +89,7 @@ function foamTexture() {
     c.arc(Math.random() * 1024, Math.random() * 64, 3 + Math.random() * 9, 0, Math.PI * 2);
     c.fill();
   }
-  foamTex = new THREE.CanvasTexture(cv);
+  foamTex = keep(new THREE.CanvasTexture(cv));
   foamTex.wrapS = THREE.RepeatWrapping;
   return foamTex;
 }

@@ -80,6 +80,11 @@ export class DeliveryMission extends Mission {
     this.post = { tilt: 0.4, focus: 0.42, band: 0.3 };
   }
 
+  exit() {
+    super.exit();
+    pictureCache.forEach((tex) => tex.dispose()); // (parcels that shrank away are out of the scene)
+  }
+
   build() {
     this.meadow({ clear: [[0, 0, 8]] });
     this.addHeroes(new THREE.Vector3(-5.6, 0, 1.8), 0.55, new THREE.Vector3(5.6, 0, 1.6), -0.55);

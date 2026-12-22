@@ -47,6 +47,12 @@ function flipWinding(g) {
 
 const key = (m) => `${m.material.uuid}|${m.castShadow}|${m.receiveShadow}`;
 
+/** A merged part may be on the GPU already: the crew's portrait is drawn before the merge. */
+function discard(m) {
+  m.removeFromParent();
+  if (!m.geometry.userData.shared) m.geometry.dispose();
+}
+
 function mergeInto(parent, meshes, useWorld) {
   const geos = meshes.map((m) => prep(m, useWorld ? m.matrixWorld : m.matrix));
   const merged = mergeGeometries(geos, false);
@@ -56,7 +62,7 @@ function mergeInto(parent, meshes, useWorld) {
   out.castShadow = meshes[0].castShadow;
   out.receiveShadow = meshes[0].receiveShadow;
   out.renderOrder = meshes[0].renderOrder;
-  meshes.forEach((m) => m.removeFromParent());
+  meshes.forEach(discard);
   parent.add(out);
   return true;
 }
@@ -123,7 +129,7 @@ export function bakeInside(group) {
     if (!merged) continue;
     const out = new THREE.Mesh(merged, meshes[0].material);
     out.castShadow = meshes[0].castShadow; out.receiveShadow = meshes[0].receiveShadow;
-    meshes.forEach((mm) => mm.removeFromParent());
+    meshes.forEach(discard);
     group.add(out);
     removed += meshes.length - 1;
   }
@@ -164,9 +170,16 @@ export function flatten(group) {
   [...group.children].forEach((c) => { if (!c.isMesh && c.children.length === 0) c.removeFromParent(); });
 }
 
+/**
+ * Free what a dropped scene holds on the GPU. What is made once for later scenes (userData.shared: keep() in
+ * textures.js) stays, so coming back uploads little. A render target's texture has nothing to upload from, so it stays.
+ */
 export function disposeScene(scene) {
   scene.traverse((o) => {
-    if (o.isInstancedMesh) o.dispose();
+    if (o.isInstancedMesh || o.isLight) o.dispose(); // (a light holds its shadow map)
     if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    for (const m of [o.material].flat()) {
+      for (const v of Object.values(m ?? {})) if (v?.isTexture && !v.isRenderTargetTexture && !v.userData.shared) v.dispose();
+    }
   });
 }

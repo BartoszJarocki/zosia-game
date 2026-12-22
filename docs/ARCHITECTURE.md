@@ -25,12 +25,14 @@ Tests: `npm test` (Node's built-in runner, `tests/`).
 
 ## Scene lifecycle
 
-- `engine.setStage(stage)`: marks the old stage `alive = false`, calls `exit()`, disposes its geometry,
-  clears all tweens, then `enter()` → `collect()` (finds `userData.tick` objects) → `optimizeScene()` → post-processing setup.
+- `engine.setStage(stage)`: marks the old stage `alive = false`, calls `exit()`, disposes its geometry, textures
+  and lights, clears all tweens, then `enter()` → `collect()` (finds `userData.tick` objects) → `optimizeScene()` → post-processing setup.
+- **What stays on the GPU:** a texture marked with `keep()` (textures.js) survives scene changes; use it for what is made once and the island draws (its faces, fur, ground, water ripples). A dropped scene frees every other texture on its materials, and `releaseTextures()` forgets the cached faces nobody kept.
 - `main.js` wraps every switch in `pawWipe()` (`game.hub()`, `game.startMission(kind)`); the wipe ignores requests while running.
 - **Stage** (engine.js): `scene`, `view {pos, look, minWidth}` (camera framing, read every frame), `post` (tilt-shift settings and an optional `bloom()` predicate evaluated each frame),
   `tappable(obj, fn)` / `untap`, `onUpdate(fn)` (returns an unsubscribe), `update(dt, t)`.
 - Async flows check `this.alive` after every `await`; tweens of a dead stage never resolve, which ends those flows.
+- That disposal reads only the materials of objects still in the scene. A stage frees what it holds elsewhere: `scene.background`, shader uniforms, render targets, and per-instance textures whose mesh left during play.
 
 ## Mission interface (`src/scenes/mission.js`)
 
@@ -90,6 +92,7 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 - `sfx.*`: synthesised Web Audio effects (no files): pop, good, oops, bark, meow, ding, siren, fanfare…
 - `say(segments)`: plays pre-recorded ElevenLabs clips (`public/voice/<key>.mp3`, key = hash of text + voice + model + settings)
   through Web Audio, with `CONFIG.voicePause` between segments; falls back to the device's Polish TTS for anything unrecorded.
+  The last 40 decoded clips stay in memory; an older one is decoded again from its file.
   A newer `say()` interrupts the current one. `hush()` stops everything.
 - Every line lives in `src/lang/pl.js` (`T.*`); `allSegments(levels, letters)` lists everything the level data can make the
   game say, which `npm run voices` records.

@@ -505,6 +505,12 @@ class SyllableTrain extends Mission {
     this.blocks = [];
     this.ghosts = [];
     this.cards = new Map(); // (the card's two faces per word, made once)
+    this.maps = []; // (faces taken off or swapped out during play, so dropping the scene misses them)
+  }
+
+  exit() {
+    super.exit();
+    this.maps.forEach((map) => map.dispose());
   }
 
   build() {
@@ -535,9 +541,14 @@ class SyllableTrain extends Mission {
   cardFor(shown) {
     if (!this.card) return;
     const key = `${this.word}|${shown}`;
-    if (!this.cards.has(key)) this.cards.set(key, cardFace(this.word, this.parts, shown));
+    if (!this.cards.has(key)) this.cards.set(key, this.own(cardFace(this.word, this.parts, shown)));
     this.card.userData.face.material.map = this.cards.get(key);
     this.card.userData.face.material.needsUpdate = true;
+  }
+
+  own(map) {
+    this.maps.push(map);
+    return map;
   }
 
   /** Where a block sits on wagon i (a syllable block is lower than a letter block). */
@@ -550,7 +561,7 @@ class SyllableTrain extends Mission {
   makeBlock(w, color, i, n) {
     const { size, front } = this.layout;
     const b = new THREE.Mesh(rbox(SYL_W, SYL_H, 1, 0.14), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(SYL_W * 0.94, SYL_H * 0.9), new THREE.MeshStandardMaterial({ map: syllableFace(w.syllable, { bg: color }), roughness: 0.45, alphaTest: 0.5 }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(SYL_W * 0.94, SYL_H * 0.9), new THREE.MeshStandardMaterial({ map: this.own(syllableFace(w.syllable, { bg: color })), roughness: 0.45, alphaTest: 0.5 }));
     face.position.z = 0.505;
     b.add(face);
     b.castShadow = b.receiveShadow = true;
@@ -578,7 +589,7 @@ class SyllableTrain extends Mission {
   ghostsOn() {
     this.parts.forEach((s, i) => {
       if (this.ghosts[i] || this.wagons.some((w) => w.slot === i)) return;
-      const g = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.98), new THREE.MeshBasicMaterial({ map: syllableFace(s, { fg: '#9fb8f5', stroke: 'rgba(255,255,255,0.95)' }), transparent: true, opacity: 0.95, depthWrite: false }));
+      const g = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.98), new THREE.MeshBasicMaterial({ map: this.own(syllableFace(s, { fg: '#9fb8f5', stroke: 'rgba(255,255,255,0.95)' })), transparent: true, opacity: 0.95, depthWrite: false }));
       const at = this.slotPoint(i).add(new THREE.Vector3(0, -0.15, 0.55));
       g.position.copy(at);
       const off = this.onUpdate((dt, t) => { if (!g.parent) off(); else g.position.y = at.y + Math.sin(t * 2.5 + i) * 0.05; });
@@ -792,6 +803,12 @@ class WhoseTrain extends Mission {
     this.view = { pos: new THREE.Vector3(0, 11.2, 13.7), look: new THREE.Vector3(0, 1.5, -1.2), minWidth: Math.max(15, longest + 3) };
     this.post = { tilt: 0.3, focus: 0.5, band: 0.42 };
     this.trains = [];
+    this.maps = []; // (name boards drive out of the scene with their trains, so dropping it misses them)
+  }
+
+  exit() {
+    super.exit();
+    this.maps.forEach((map) => map.dispose());
   }
 
   build() {
@@ -804,7 +821,9 @@ class WhoseTrain extends Mission {
     const cars = carsFor(word), w = boardWidth(word), h = 1.15;
     const t = trainAt(cars, this.left + 1.1, z);
     const board = new THREE.Group();
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: boardTexture(word, w, h), roughness: 0.6 }));
+    const map = boardTexture(word, w, h);
+    this.maps.push(map);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.6 }));
     face.position.z = 0.06;
     board.add(face, mesh(rbox(w + 0.08, h + 0.08, 0.1, 0.04), mat('#e2e8f0')));
     for (const dx of [-w / 2 + 0.4, w / 2 - 0.4]) board.add(mesh(new THREE.BoxGeometry(0.1, 0.5, 0.1), mat('#64748b'), { x: dx, y: -h / 2 - 0.2, z: -0.05 }));

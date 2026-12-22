@@ -92,6 +92,24 @@ export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, b
   return tex;
 }
 
+/**
+ * Marks a texture that is made once and drawn again by later scenes: it stays on the GPU. A dropped scene frees every
+ * other texture it holds (disposeScene), so faces, of which a session can make hundreds, are kept only for the island.
+ */
+export const keep = (tex) => { tex.userData.shared = true; return tex; };
+
+/**
+ * When a scene is dropped, frees the cached faces that nobody kept, canvas and all, also those that left their scene
+ * during play. Asked for again, a face is painted anew.
+ */
+export function releaseTextures() {
+  for (const [key, tex] of cache) {
+    if (tex.userData.shared) continue;
+    tex.dispose();
+    cache.delete(key);
+  }
+}
+
 function paintBlock(c, bg) {
   c.save();
   c.strokeStyle = 'rgba(177, 108, 48, 0.13)';
@@ -215,7 +233,7 @@ export function pupHeadTexture({ tan, brown, light }) {
     c.fill();
   }
   furStrokes(c, W, H, 2600);
-  const t = toTex(cv);
+  const t = keep(toTex(cv));
   cache.set(key, t);
   return t;
 }
@@ -239,7 +257,7 @@ export function furTexture(color) {
   const [cv, c] = canvas(256);
   c.fillStyle = color; c.fillRect(0, 0, 256, 256);
   furStrokes(c, 256, 256, 900);
-  const t = toTex(cv);
+  const t = keep(toTex(cv));
   cache.set(key, t);
   return t;
 }
@@ -262,7 +280,7 @@ export function hairTexture(base) {
     c.stroke();
   }
   c.globalAlpha = 1;
-  const t = toTex(cv);
+  const t = keep(toTex(cv));
   cache.set(key, t);
   return t;
 }
@@ -286,7 +304,7 @@ export function grassTexture(base = '#6fcf5c', repeat = 24) {
     c.stroke();
   }
   c.globalAlpha = 1;
-  const t = toTex(cv, { repeat });
+  const t = keep(toTex(cv, { repeat }));
   cache.set(key, t);
   return t;
 }
@@ -307,7 +325,7 @@ export function waterTexture(base = '#38bdf8', repeat = 8) {
     c.quadraticCurveTo(x + w / 2, y - 5, x + w, y);
     c.stroke();
   }
-  const t = toTex(cv, { repeat });
+  const t = keep(toTex(cv, { repeat }));
   cache.set(key, t);
   return t;
 }
