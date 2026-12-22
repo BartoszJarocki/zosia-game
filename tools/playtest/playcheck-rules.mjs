@@ -7,6 +7,7 @@
 //   plan       'fast' | 'wrong-first' | 'quick' | 'mash' | 'polite'
 //   celebrated the run reached the ending
 //   repeatAnswerMs  on a second visit in the same sitting, from the scene being uncovered to something to answer with
+//   repeatNoAnswer  true when there was a second visit and nothing came to answer with
 //   taps[]     { t, label, aim: 'thing' | 'empty' | 'bubble' | 'fingers', hit, soundMs }
 //              soundMs: from the tap to the first sound it started, or null when none started within a second
 //   rounds[]   { q: 'skill:item', bubble, right, answerMs, waitNextMs, alongMs (of the wait, a ride or feast she tapped along with),
@@ -20,6 +21,7 @@ export const SOUND_MS = 200;
 export const MIDDLE_WAIT_MS = 4000;
 export const LONGEST_WAIT_MS = 8000;
 export const HELP_AFTER_ONE_WRONG = 1; // the shared ladder's "try again"
+export const ANSWER_WAIT_MS = 20000; // how long the player waits for something to answer with
 
 /**
  * Rows of missions without an `ask` column where the bubble may show what the right option shows. Each is
@@ -151,7 +153,9 @@ const reported = (ms, why) => ({ pass: null, ms, why });
 
 /** 4. On a repeat visit she soon has something to answer with: how long that takes. An open question alone does not count. */
 export function repeatVisitAnswers(runs) {
-  const ms = runs.find((r) => r.plan === 'fast')?.repeatAnswerMs;
+  const fast = runs.find((r) => r.plan === 'fast');
+  if (fast?.repeatNoAnswer) return reported(ANSWER_WAIT_MS, `she could not answer within ${ANSWER_WAIT_MS / 1000} s`);
+  const ms = fast?.repeatAnswerMs;
   return ms == null ? notMeasured('no repeat visit') : reported(ms, `she can answer after ${s1(ms)}`);
 }
 

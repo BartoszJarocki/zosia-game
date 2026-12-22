@@ -23,7 +23,7 @@
 import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { answerNamed, bubbleShowsAnswer } from './playcheck-rules.mjs';
+import { ANSWER_WAIT_MS, answerNamed, bubbleShowsAnswer } from './playcheck-rules.mjs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
 
@@ -181,7 +181,7 @@ const byCounting = (q) => kind === 'counting' || ((kind === 'moon' || kind === '
  * Resolves to when it was there, or to null when the question closed first or nothing came.
  */
 const answerable = async (q) => {
-  for (const end = Date.now() + 20000; Date.now() < end; await page.waitForTimeout(100)) {
+  for (const end = Date.now() + ANSWER_WAIT_MS; Date.now() < end; await page.waitForTimeout(100)) {
     const s = await qState();
     if (s.celebrated || s.id !== q.id) break;
     const counting = byCounting(q), onScreen = (o) => o.x >= 0 && o.x <= W && o.y >= 0 && o.y <= H; // (a block can wait above the screen to drop in)
@@ -376,7 +376,7 @@ await page.waitForFunction(() => { const s = window.__pup.getStage(); return s?.
 await page.waitForTimeout(2500);
 if (process.env.FINALE) await st(() => { const s = window.__pup.session(); s.missionsCompleted = s.targetMissions; });
 for (let i = 0; i < 20 && (await st(() => window.__pup.getStage()?.kind)) !== kind; i++) { await st((k) => window.__pup.game.startMission(k), kind); await page.waitForTimeout(700); }
-let repeatAnswerMs = null;
+let repeatAnswerMs = null, repeatNoAnswer = false;
 if (plan === 'fast' && !process.env.FINALE) {
   const asked = () => page.waitForFunction(() => window.__pup.getStage().learn?.current, null, { timeout: 30000 });
   await asked();
@@ -384,10 +384,9 @@ if (plan === 'fast' && !process.env.FINALE) {
   const uncovered = await now();
   await asked();
   const at = await answerable(await qState());
-  if (at != null) {
-    repeatAnswerMs = at - uncovered;
-    await mark(`REPEAT VISIT: she can answer after ${(repeatAnswerMs / 1000).toFixed(1)} s`);
-  }
+  if (at == null) repeatNoAnswer = true;
+  else repeatAnswerMs = at - uncovered;
+  await mark(at == null ? `REPEAT VISIT: she could not answer within ${ANSWER_WAIT_MS / 1000} s` : `REPEAT VISIT: she can answer after ${(repeatAnswerMs / 1000).toFixed(1)} s`);
 }
 const played = await st(() => window.__pup.getStage()?.level);
 if (played !== level) { console.error(`${kind}: asked for level ${level} but the game plays level ${played}`); process.exit(2); }
@@ -568,7 +567,7 @@ const taps = (await st(() => window.__taps)).map((t) => {
 });
 const sorted = [...fps].sort((x, y) => x - y);
 const summary = {
-  kind, level, savedLevel, plan, pace, repeatAnswerMs, viewport: `${W}x${H}`, celebrated: Boolean(done), missionSeconds: celebratedAt ? Math.round((celebratedAt - tStart) / 100) / 10 : null,
+  kind, level, savedLevel, plan, pace, repeatAnswerMs, repeatNoAnswer, viewport: `${W}x${H}`, celebrated: Boolean(done), missionSeconds: celebratedAt ? Math.round((celebratedAt - tStart) / 100) / 10 : null,
   rounds, taps, errors, consoleErrors: consoleErrors.slice(0, 10), fps: { min: sorted[0], median: sorted[sorted.length >> 1], n: fps.length }, tier,
   cutClips: timeline.filter((e) => e.type === 'clip' && e.cut).length, clips: timeline.filter((e) => e.type === 'clip').length,
   wrongEvents: events.filter((e) => !e.correct).map((e) => e.errorType).reduce((m, k) => ({ ...m, [k]: (m[k] || 0) + 1 }), {}),

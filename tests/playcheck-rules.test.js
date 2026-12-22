@@ -101,6 +101,13 @@ test('rule 4 reports how long on a repeat visit until she can answer, and never 
   assert.equal(repeatVisitAnswers([run('mercury', 'mash')]).ms, undefined);
 });
 
+test('rule 4 says when she could not answer at all on a repeat visit', () => {
+  const v = repeatVisitAnswers([{ ...run('mercury', 'fast'), repeatAnswerMs: null, repeatNoAnswer: true }]);
+  assert.equal(v.pass, null);
+  assert.equal(v.ms, 20000);
+  assert.equal(v.why, 'she could not answer within 20 s');
+});
+
 test('rule 5 reports what she watched from the last answer to the celebration, without what she tapped along with', () => {
   const rounds = [round({ waitNextMs: 3000 }), round({ waitNextMs: 12000, alongMs: 9000 })];
   const v = watchedAtEnding([{ ...run('lookout', 'fast', { rounds }), celebrated: true }]);
