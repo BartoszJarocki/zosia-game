@@ -298,7 +298,7 @@ function wind({ tilt }) {
 /** The comet goes round the Sun on a long loop, seen a little from above. The nearer it is, the longer its tail, which always points away from the Sun. */
 function cometTail({ copy }) {
   const g = new THREE.Group(), sun = copy('sun'), head = copy('comet');
-  const LONG = 3.4, E = 0.5, FLAT = 0.68, NEAR = LONG * (1 - E), TURN = 26, FIRST = 7, SUN = V(-0.5, -0.25, 0);
+  const LONG = 3.4, E = 0.5, FLAT = 0.68, NEAR = LONG * (1 - E), TURN = 26, FIRST = 6, SUN = V(-0.5, -0.25, 0);
   const picture = paint(256, 128, (c, w, h) => {
     const along = c.createLinearGradient(0, 0, w, 0);
     along.addColorStop(0, '#ffffff'); along.addColorStop(0.35, '#b5efff'); along.addColorStop(1, 'rgba(130,205,255,0)');
@@ -328,7 +328,7 @@ function cometTail({ copy }) {
     tail.position.copy(head.position);
     tail.rotation.z = Math.atan2(away.y, away.x);
     tail.scale.set(away.length(), 1.7 * near ** 0.4, 1);
-    sun.position.copy(SUN).setX(SUN.x - 5 * (1 - open));
+    sun.position.copy(SUN).setX(SUN.x - 8 * (1 - open));
     sun.scale.setScalar(0.62);
   };
   return g;

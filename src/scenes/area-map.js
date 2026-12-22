@@ -288,7 +288,7 @@ export class AreaMap extends Stage {
     const lines = this.facts[kind];
     this.factIndex = lines.length > 1 ? 1 : 0;
     this.showHud();
-    this.showFact();
+    this.showFact(true);
     this.activity();
     const intro = lines.slice(0, 2);
     say(first ? [...intro, ...this.lines.more] : intro);

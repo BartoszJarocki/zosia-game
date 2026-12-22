@@ -77,12 +77,14 @@ test('every picture belongs to a fact that Chase says', () => {
   }
 });
 
-test('a picture comes with its fact, also with the one she hears on landing, and leaves with it', async () => {
+test('a picture comes with its fact and leaves with it, and on landing it waits until the name is said', async () => {
   const s = open();
   for (const kind of ROAD_ORDER) {
     const stop = s.bodies[kind], map = seen(stop);
     let alone;
     await s.tapStop(kind);
+    play(s, 1);
+    assert.ok([...seen(stop)].every((o) => map.has(o)), `${kind}: a picture before Chase has said the name`);
     for (let fact = 1; fact < SPACE_FACTS[kind].length; fact++) {
       if (fact > 1) globalThis.__hud.onNext();
       play(s, 1);
@@ -174,9 +176,9 @@ test('the tail of the comet grows all the way to the Sun, and always points away
     assert.ok(out.clone().normalize().dot(new THREE.Vector3(1, 0, 0).applyQuaternion(tail.quaternion)) > 0.999, `${t} s: the tail points at the Sun or aside`);
     return { far: out.length(), long: tail.scale.x };
   };
-  const first = look(1.5);
+  const first = look(1.2);
   let last = first;
-  for (let t = 2; t <= 6.5; t += 0.5) {
+  for (let t = 2; t <= 5.5; t += 0.5) {
     const now = look(t);
     assert.ok(now.far < last.far * 1.05 && now.long > last.long * 1.03, `${t} s: ${JSON.stringify([last, now])}`);
     last = now;
