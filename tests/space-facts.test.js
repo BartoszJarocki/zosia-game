@@ -412,3 +412,22 @@ test('the Earth beside Jupiter always shows Africa and Europe, whatever side the
   }
 });
 
+test('a moon keeps the same side to its planet', async () => {
+  for (const kind of ['earth', 'mars']) {
+    const s = open(), stop = s.bodies[kind];
+    await hear(s, kind, 2);
+    await play(s, 0.1);
+    const moons = ball(s, 'moon'), near = (moon) => {
+      const list = spots(moon), i = list.reduce((best, p, k) => (p.distanceTo(stop.position) < list[best].distanceTo(stop.position) ? k : best), 0);
+      return new THREE.Vector3().fromBufferAttribute(moon.geometry.attributes.position, i).normalize();
+    };
+    assert.equal(moons.length, kind === 'earth' ? 1 : 2);
+    const first = moons.map(near);
+    for (let t = 0; t < 12; t += 1.5) {
+      await play(s, 1.5, 0.5);
+      moons.forEach((moon, i) => assert.ok(near(moon).dot(first[i]) > 0.98, `${kind}: moon ${i} shows its planet another side after ${t} s`));
+    }
+    s.exit();
+  }
+});
+

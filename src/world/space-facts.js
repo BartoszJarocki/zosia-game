@@ -122,18 +122,19 @@ function moons(list) {
       if (color) moon.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(color); } });
       const lane = untouchable(mesh(new THREE.RingGeometry(orbit - 0.006, orbit + 0.006, 128),
         new THREE.MeshBasicMaterial({ color: '#b5e3ff', transparent: true, opacity: 0.48, side: THREE.DoubleSide, forceSinglePass: true }), { rx: -1.22, shadow: false }));
-      g.add(moon, lane);
-      return (t) => {
-        const angle = from + t * speed;
-        moon.position.set(orbit * Math.cos(angle), orbit * Math.sin(angle), 0).applyQuaternion(lane.quaternion);
-      };
+      const arm = new THREE.Group(); // (it turns with the moon on it, so the planet always sees the same side of the moon)
+      arm.add(moon);
+      moon.position.x = orbit;
+      moon.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
+      g.add(lane.add(arm));
+      return (t) => { arm.rotation.z = from + t * speed; };
     });
     g.userData.move = (t) => moves.forEach((move) => move(t));
     return g;
   };
 }
 const EARTH_MOON = [{ size: 0.26, orbit: 1.48, from: Math.PI, speed: 0.48 }];
-const POTATO = { shape: [1.13, 0.86, 1], color: '#e5c4a0' };
+const POTATO = { shape: [1, 0.86, 1.13], color: '#e5c4a0' };
 const MARS_MOONS = [{ size: 0.16, orbit: 1.39, from: 3.6, speed: 0.14, ...POTATO }, { size: 0.11, orbit: 1.7, from: 5.5, speed: 0.09, ...POTATO }];
 
 /** A ball lit by the Sun from one side. The other side is dark, or (clear) lets the day sky through. */
