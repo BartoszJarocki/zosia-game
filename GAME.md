@@ -774,8 +774,7 @@ and the Sun with Earth.
 
 ### ☄️ Comet Catch · `comet`
 
-Comets with letters glide slowly past. Catch every comet with the asked letter, counting them as you go. The next
-comets come while she is praised, and their letter is asked when the praise ends. No clue talks over her count.
+Comets with letters glide slowly past. Catch every comet with the asked letter, counting them as you go.
 
 | Level | pool | ask | targets | total | speed | similar | rounds |
 |---|---|---|---|---|---|---|---|
@@ -802,6 +801,8 @@ new letters and more comets to catch with a little more speed (3), then lookalik
 - **A gentler run** after a rough one has two fewer comets (never fewer than one wrong comet beside the right ones),
   slower (0.7 of the level's speed, or half of it when the grown-ups chose half speed), no lookalikes, and the
   letter in the bubble
+- **Between letters** the next comets come while she is praised, and their letter is asked when the praise ends. No
+  clue talks over her count.
 
 ### 💡 The Lighthouse · `lighthouse`
 
