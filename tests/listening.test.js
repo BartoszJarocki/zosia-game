@@ -73,6 +73,7 @@ const { LookoutMission } = await import('../src/scenes/lookout.js');
 const { StonesMission } = await import('../src/scenes/stones.js');
 const { MoonMission } = await import('../src/scenes/moon.js');
 const { MercuryMission } = await import('../src/scenes/mercury.js');
+const { CountingMission } = await import('../src/scenes/counting.js');
 
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
 const until = async (predicate, what) => {
@@ -277,4 +278,21 @@ test('in the pause before a first question, a tap on the bubble does not ask it 
   await flush();
   await heard();
   await onlyBounces();
+});
+
+test('a treat she counts is heard to the end, with no held clue coming over it', async (t) => {
+  const s = await mission(t, CountingMission, 3);
+  s.howManyRound();
+  const blocks = () => s.tappables.filter((o) => o.userData.num !== undefined && o.parent);
+  const bones = () => s.tappables.filter((o) => o.userData.num === undefined && o.userData.tapHeight === 0 && o.userData.still);
+  await until(() => blocks().length && bones().length === s.last, 'the bones and the numerals');
+  await heard();
+  const wrong = () => blocks().find((o) => o.userData.num !== s.last);
+  await wrong().userData.onTap(wrong());
+  await wrong().userData.onTap(wrong());
+  await flush();
+  const lines = voice.lines.length;
+  bones()[0].userData.onTap(bones()[0]);
+  await flush();
+  assert.deepEqual([started(lines), voice.now.cut], [[said(T.number(1))], false]);
 });

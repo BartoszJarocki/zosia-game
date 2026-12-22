@@ -5,7 +5,7 @@ import { makeBush } from '../world/nature.js';
 import { makePupHouse, makeFence } from '../world/props.js';
 import { sparkle } from '../fx/particles.js';
 import { glyphTexture, TILE_COLORS } from '../textures.js';
-import { say, sfx } from '../audio.js';
+import { sfx } from '../audio.js';
 import * as ui from '../ui.js';
 import { shuffle } from '../util.js';
 import { T } from '../lang/pl.js';
@@ -230,7 +230,7 @@ export class CountingMission extends Mission {
         bone.position.y += Math.sin(t * Math.PI) * 0.9;
         bone.scale.setScalar(s0 + (ON_TRAY - s0) * t);
       }, ease.inOut).then(() => { bone.rotation.set(0, LIE, 0); sfx.crunch(); rings[i]?.material.color.set(FULL); this.pupWags(); }));
-      say(T.number(f.count()));
+      this.say(T.number(f.count()));
       if (auto && f.count() === n) { right(); finish(); }
       else if (!auto) this.pupGlow(true); // "tap Chase when you're done" comes from the quiet-time help
       return true;
@@ -379,7 +379,7 @@ export class CountingMission extends Mission {
         const { bone, flight } = this.flyBone(f.plate.position.clone().setY(0.16));
         f.bone = bone;
         flights.push(Promise.all([flight, f.landed]).then(() => { f.obj.userData.setHappy?.(0.8); hop(f.obj, 0.3, 300); if (f.kitten) sfx.meow(); })); // (a hop mid-drop would leave it in the air)
-        say(T.number(fed()));
+        this.say(T.number(fed()));
         if (fed() === n) finish();
       };
       for (const f of friends) {
@@ -459,11 +459,12 @@ export class CountingMission extends Mission {
         this.tappable(bone, () => {
           // touch-counting: each tap lights a bone and says the next number (a bone still in the air only gets the tick)
           if (!bone.userData.still || solved || bone.userData.counted) return;
+          this.poke();
           bone.userData.counted = true;
           tapCount++;
           sparkle(this, bone.position.clone().add(new THREE.Vector3(0, 0.3, 0)), { count: 6, size: 0.1, speed: 1.5 });
           hop(bone, 0.3, 300);
-          say(T.number(tapCount));
+          this.say(T.number(tapCount));
         });
       });
     }
