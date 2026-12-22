@@ -360,6 +360,30 @@ test('the tail of the comet grows all the way to the Sun, and always points away
   for (let t = 8; t < 40; t += 0.5) assert.ok(look(t).long <= last.long * 1.1);
 });
 
+test('one rock comes down from outside on Mercury and leaves one crater where it hit', async () => {
+  const s = open(), stop = s.bodies.mercury;
+  await land(s, 'mercury');
+  const before = seen(s.scene), fresh = () => [...seen(s.scene)].filter((o) => !before.has(o) && !before.has(o.parent));
+  await next();
+  const rocks = new Set(), depth = () => place([...rocks][0]).distanceTo(stop.position) / LAYOUT.mercury.r;
+  let hit;
+  for (let i = 0; i < 200 && (i < 10 || depth() > 1.1); i++) {
+    await play(s, 0.02, 0.02);
+    for (const o of fresh()) if (!o.parent?.isMesh) rocks.add(o);
+    assert.equal(rocks.size, 1, 'one rock');
+    assert.ok(depth() > 0.99, 'it flies through the planet');
+    hit = place([...rocks][0]).sub(stop.position).normalize();
+  }
+  await play(s, 5);
+  const craters = fresh();
+  assert.equal(craters.length, 1, 'the crater stays');
+  await play(s, 0.02, 0.02);
+  const middle = spots(craters[0]).reduce((a, b) => a.add(b), new THREE.Vector3()).divideScalar(craters[0].geometry.attributes.position.count).sub(stop.position).normalize();
+  const turned = hit.applyAxisAngle(new THREE.Vector3(0, 1, 0).applyQuaternion(s.bodies.mercury.userData.spinner.parent.getWorldQuaternion(new THREE.Quaternion())), 0.12 * 5);
+  assert.ok(middle.dot(turned) > 0.95, 'the crater is somewhere else');
+  s.exit();
+});
+
 test('among the orbits the Sun is by far the largest, and Mercury never touches it', async () => {
   for (const [kind, fact] of [['sun', 2], ['mercury', 3], ['neptune', 1]]) {
     const s = open();

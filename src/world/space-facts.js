@@ -4,7 +4,7 @@ import { mat, mesh } from '../models.js';
 import { makeCloud, makeTree } from './nature.js';
 import { makeHome } from '../scenes/area-map.js';
 import { PLANETS } from '../levels/telescope.js';
-import { paint } from './space-art.js';
+import { paint, newCrater } from './space-art.js';
 
 const TAU = Math.PI * 2;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -59,20 +59,13 @@ const CLEAR_GROUND = [[-0.96, -0.16, -0.22], [-0.75, 0.09, 0.66], [-0.25, 0.54, 
 /** One rock hits Mercury and leaves one crater, which then turns with the planet. */
 function impact({ ball, tilt }) {
   const g = new THREE.Group(), ground = new THREE.Group(), out = V(0, 0, 1), up = V();
-  const HIT = 2.4, SIZE = 0.15;
-  const cap = new THREE.SphereGeometry(1.004, 40, 14, 0, TAU, 0, SIZE * 2).rotateX(Math.PI / 2);
-  const RINGS = [[0, '#76645f', 1], [0.36, '#6b5855', 1], [0.5, '#3a2a31', 1], [0.55, '#ffeed6', 1], [0.64, '#f3dfc7', 0.8], [1, '#f3dfc7', 0]];
-  const colors = [], color = new THREE.Color();
-  for (let i = 0; i < cap.attributes.position.count; i++) {
-    const f = Math.floor(i / 41) / 14, k = Math.max(1, RINGS.findIndex(([at]) => at >= f));
-    const [a, from, fromAlpha] = RINGS[k - 1], [b, to, toAlpha] = RINGS[k], s = (f - a) / (b - a);
-    color.set(from).lerp(new THREE.Color(to), s);
-    colors.push(color.r, color.g, color.b, mix(fromAlpha, toAlpha, s));
-  }
-  cap.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
-  const crater = new THREE.Mesh(cap, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.8 }));
-  const stone = mat('#8d7468');
-  const rock = mesh(new THREE.DodecahedronGeometry(0.13, 0), stone, { shadow: false });
+  const HIT = 2.4, SIZE = 0.17, FROM = V(3.1, 1.5, 0.9), ABOVE = V(), HALF = SIZE / 0.8;
+  const cap = new THREE.SphereGeometry(1.004, 32, 12, 0, TAU, 0, Math.asin(HALF * 1.2)).rotateX(Math.PI / 2), { position: at, uv } = cap.attributes;
+  for (let i = 0; i < at.count; i++) uv.setXY(i, 0.5 + at.getX(i) / HALF / 2, 0.5 + at.getY(i) / HALF / 2);
+  const crater = new THREE.Mesh(cap, new THREE.MeshStandardMaterial({ map: newCrater('mercury'), transparent: true, depthWrite: false, roughness: 0.75 }));
+  const stone = mat('#e9e4ee');
+  const rock = mesh(new THREE.DodecahedronGeometry(0.19, 0), stone, { shadow: false });
+  rock.add(mesh(new THREE.DodecahedronGeometry(0.215, 0), new THREE.MeshBasicMaterial({ color: '#33222c', side: THREE.BackSide }), { shadow: false }));
   const flash = untouchable(mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, depthWrite: false }), { shadow: false }));
   const bits = untouchable(new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), stone, 16));
   bits.frustumCulled = false;
@@ -84,13 +77,15 @@ function impact({ ball, tilt }) {
     turn.copy(tilt).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), ball.rotation.y));
     if (t === 0) {
       const facing = V(-0.35, 0.15, 0.92).applyQuaternion(aim.copy(turn).invert());
-      aim.setFromUnitVectors(out, CLEAR_GROUND.reduce((a, b) => (b.dot(facing) > a.dot(facing) ? b : a)));
+      const place = CLEAR_GROUND.reduce((a, b) => (b.dot(facing) > a.dot(facing) ? b : a));
+      aim.setFromRotationMatrix(new THREE.Matrix4().lookAt(place, V(), V(0, 1, 0))); // (north up, so its shade falls as in the other craters)
     }
     ground.quaternion.copy(turn).multiply(aim);
     up.copy(out).applyQuaternion(ground.quaternion);
-    const fall = Math.min(1, Math.max(0, (t - 0.5) / (HIT - 0.5))), after = t - HIT;
+    const fall = Math.min(1, Math.max(0, (t - 0.2) / (HIT - 0.2))), after = t - HIT;
     rock.visible = after < 0;
-    rock.position.set(2.9, 0.75, 1.3).lerp(up, fall ** 1.3);
+    ABOVE.copy(up).multiplyScalar(2.2);
+    rock.position.copy(FROM).lerp(ABOVE, fall).lerp(ABOVE.lerp(up, fall), fall); // (it bends down to the ground, never through the planet)
     rock.rotation.set(t * 2.2, t * 1.7, 0);
     crater.visible = after >= 0;
     crater.material.opacity = smooth(after, 0, 0.25);

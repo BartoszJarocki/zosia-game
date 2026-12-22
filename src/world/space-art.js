@@ -65,6 +65,13 @@ function clouds(c, w, h, seed, color, count, depth) {
 
 const CRATERED = { mercury: ['#b69880', 1, 62], moon: ['#e1e4f0', 4, 38] };
 
+/** A light rim, a shaded wall and a paler floor. */
+function crater(c, w, x, y, rx, size) {
+  spot(c, w, '#fff3d990', x, y + size * 0.09, rx * 1.14, size * 1.14);
+  spot(c, w, '#251b34a3', x, y, rx, size);
+  spot(c, w, '#eee9df66', x + rx * 0.08, y + size * 0.15, rx * 0.86, size * 0.8);
+}
+
 /** flat: ground to stand on, not wrapped round a ball: craters all over it and round, too faint to be taken for one she counts. */
 function craters(c, w, h, base, seed, count, flat = false) {
   const r = rand(seed);
@@ -76,9 +83,7 @@ function craters(c, w, h, base, seed, count, flat = false) {
   for (let i = 0; i < count; i++) {
     const x = r() * w, y = h * (flat ? r() : 0.18 + r() * 0.64), size = 3 + r() ** 2 * 16;
     const rx = flat ? size : size / Math.sin(y / h * Math.PI);
-    spot(c, w, '#fff3d990', x, y + size * 0.09, rx * 1.14, size * 1.14);
-    spot(c, w, '#251b34a3', x, y, rx, size);
-    spot(c, w, '#eee9df66', x + rx * 0.08, y + size * 0.15, rx * 0.86, size * 0.8);
+    crater(c, w, x, y, rx, size);
   }
 }
 
@@ -210,6 +215,15 @@ export function ground(kind) {
   return paint(1024, 1024, (c) => {
     c.scale(2, 2);
     craters(c, 512, 512, ...CRATERED[kind], true);
+  });
+}
+
+/** One more crater for a planet, on a patch of its own ground: laid on the ball it looks like the painted ones. The crater is 0.8 of the picture wide. */
+export function newCrater(kind) {
+  return paint(256, 256, (c, w) => {
+    const size = w * 0.4;
+    spot(c, w, CRATERED[kind][0], w / 2, w / 2 + size * 0.09, size * 1.14);
+    crater(c, w, w / 2, w / 2, size, size);
   });
 }
 
