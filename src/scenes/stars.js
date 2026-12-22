@@ -256,10 +256,8 @@ export class StarsMission extends Mission {
 
   async round(r) {
     this.plan ||= starRounds(this.L);
-    if (r === 0) {
-      await this.say(T.starsStart());
-      if (!this.alive) return;
-    }
+    if (r === 0) await this.greet(T.starsStart());
+    if (!this.alive) return;
     const count = this.windingDown && r === this.rounds - 1 ? this.plan.at(-1) : this.plan[r];
     this.makePicture(count);
     let talk = null;

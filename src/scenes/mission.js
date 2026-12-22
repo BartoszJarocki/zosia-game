@@ -14,7 +14,7 @@ import { QuestionTracker } from '../learning/question.js';
 import { createAssist, onIdle, onWrong, onActivity, TIMING } from '../learning/assist.js';
 import { levelFor, recordMission, pickItem } from '../progress.js';
 import { scoreRun } from '../progress/levelup.js';
-import { missionDone, replayed, checkAttention } from '../session/session.js';
+import { missionDone, replayed, checkAttention, heardOpening, noteOpening } from '../session/session.js';
 import { onMissionComplete } from '../adventure/rewards.js';
 
 /** She taps faster than a "no" is said: while she hears one, the same is not started again this soon. */
@@ -300,14 +300,43 @@ export class Mission extends Stage {
     const token = (this.sayToken = (this.sayToken || 0) + 1);
     const aid = this.aid;
     this.speaking = true;
+    const speak = () => {
+      const heard = say(segments);
+      if (this.unheard) heard.then(() => { if (token === this.sayToken) this.noteHeard(segments); });
+      return heard;
+    };
     const line = aid?.after
-      ? aid.after.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? say(segments) : undefined))
-      : say(segments);
+      ? aid.after.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? speak() : undefined))
+      : speak();
     return (this.lastLine = line.then(() => {
       const newest = token === this.sayToken;
       if (newest) this.speaking = false;
       return newest;
     }));
+  }
+  /**
+   * A place's opening: all of `full` until she has heard it to the end once this sitting, then `short` (often nothing),
+   * so a repeat visit goes to the question. variant: a place that opens in more than one way (a new kind of question).
+   */
+  opening(full, short = [], variant = '') {
+    const id = variant ? `${this.kind}:${variant}` : this.kind;
+    if (heardOpening(id)) return short;
+    this.unheard = { id, words: full };
+    return full;
+  }
+  /** An opening said on its own before the first round, once `ready` (her rocket has landed). A repeat waits for neither. */
+  async greet(full, ready) {
+    const words = this.opening(full);
+    if (!words.length) return;
+    await ready;
+    if (this.alive && !this.leaving) await this.say(words);
+  }
+  /** A line played to its end: an opening in it counts as heard, unless she left on it. */
+  noteHeard(segments) {
+    const said = [segments].flat(), due = this.unheard;
+    if (!due || !this.alive || this.leaving || !due.words.every((w) => said.includes(w))) return;
+    this.unheard = null;
+    noteOpening(due.id);
   }
   /** Help was shown: 1 question repeated · 2 clue · 3 answer revealed. */
   helped(level) { this.learn.assist(level); }

@@ -191,10 +191,8 @@ export class VenusMission extends Mission {
 
   async round(r) {
     this.plan ||= venusRounds(this.rounds);
-    if (r === 0) {
-      await this.say(T.venusStart());
-      if (!this.alive) return;
-    }
+    if (r === 0) await this.greet(T.venusStart());
+    if (!this.alive) return;
     const target = this.windingDown && r === this.rounds - 1 ? this.plan.at(-1) : this.plan[r];
     await this.shapeRound(target);
     if (!this.alive) return;

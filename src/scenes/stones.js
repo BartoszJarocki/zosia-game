@@ -180,7 +180,7 @@ export class StonesMission extends Mission {
       raise(0);
       showNumber(); // (not the last river's number until the question is asked)
       this.question('numeral', 1, hooks, { options: this.L.choices }); // open now: the first stones can be tapped before the question is spoken
-      this.askAfter(Promise.all([wait(900), this.talk]), r === 0 ? (nextMode ? T.riverFirstNext() : T.riverFirst()) : T.riverAgain());
+      this.askAfter(Promise.all([wait(900), this.talk]), r === 0 ? this.opening(nextMode ? T.riverFirstNext() : T.riverFirst(), T.riverAgain(), nextMode ? 'next' : '') : T.riverAgain());
     });
   }
 
@@ -284,7 +284,7 @@ export class StonesMission extends Mission {
         hint: (said) => this.countSoFar(stones.slice(0, missing - 1), T.whichFits(), said),
         reveal: () => this.hint(right(), () => solved),
       }, { options: 2 });
-      this.askAfter(Promise.all([wait(900 + n * 110), this.talk]), r === 0 ? T.riverMissing() : T.whichFits());
+      this.askAfter(Promise.all([wait(900 + n * 110), this.talk]), r === 0 ? this.opening(T.riverMissing(), T.whichFits(), 'missing') : T.whichFits());
     });
   }
 

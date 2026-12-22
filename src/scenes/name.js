@@ -913,7 +913,7 @@ class WhoseTrain extends Mission {
           resolve();
         };
         this.trains.forEach((t) => this.tappable(t, onTap));
-        this.askAfter(this.talk, r === 0 ? [...T.trainsCame(), ...T.whoseAsk(whose)] : T.whoseAsk(whose));
+        this.askAfter(this.talk, [...(r === 0 ? this.opening(T.trainsCame()) : []), ...T.whoseAsk(whose)]);
       });
     });
   }

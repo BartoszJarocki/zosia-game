@@ -65,8 +65,8 @@ export class LookoutMission extends Mission {
 
   floorY(f) { return Y0 + (YTOP - Y0) * (f / this.N); }
 
-  /** The first ride's opening line: the alarm in the finale, the lost kittens otherwise. */
-  startLine() { return this.finale ? T.finaleStart() : T.kittensStart(); }
+  /** The first ride's opening line, once a sitting: the alarm in the finale, the lost kittens otherwise. */
+  startLine() { return this.finale ? this.opening(T.finaleStart(), [], 'finale') : this.opening(T.kittensStart()); }
 
   /**
    * A floor's landing, sized to the floor height: its sign and a waiting kitten sit level with each other on the

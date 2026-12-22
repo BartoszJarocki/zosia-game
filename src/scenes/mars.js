@@ -138,11 +138,7 @@ export class MarsMission extends Mission {
   }
 
   async round(r) {
-    if (r === 0) {
-      await this.landed;
-      if (!this.alive) return;
-      await this.say(T.marsStart());
-    }
+    if (r === 0) await this.greet(T.marsStart(), this.landed);
     if (!this.alive) return;
     await this.rocksRound();
   }

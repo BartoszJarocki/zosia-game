@@ -305,11 +305,7 @@ export class MercuryMission extends Mission {
   }
 
   async round(r) {
-    if (r === 0) {
-      await this.landed;
-      if (!this.alive) return;
-      await this.say(T.mercuryStart());
-    }
+    if (r === 0) await this.greet(T.mercuryStart(), this.landed);
     if (!this.alive) return;
     await this.craterRound();
     if (!this.alive) return;

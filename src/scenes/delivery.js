@@ -173,7 +173,7 @@ export class DeliveryMission extends Mission {
         simplify: () => this.removeOption(lastWrong?.parent ? lastWrong : parcels.find((p) => p !== right && p.parent)),
         reveal: () => this.hint(right, () => solved),
       });
-      this.askAfter(Promise.all([wait(500), this.talk]), r === 0 ? [...T.deliveryStart(), ...row.ask(target, said)] : row.ask(target, said));
+      this.askAfter(Promise.all([wait(500), this.talk]), [...(r === 0 ? this.opening(T.deliveryStart()) : []), ...row.ask(target, said)]);
     });
   }
 
@@ -293,7 +293,7 @@ export class DeliveryMission extends Mission {
         simplify: () => this.removeOption(lastWrong?.parent ? lastWrong : boxes.find((b) => b !== right && b.parent)),
         reveal: () => this.hint(right, () => solved),
       });
-      this.askAfter(Promise.all([wait(700 + n * 140), this.talk]), r === 0 ? [...T.deliveryStart(), ...row.ask(target, said)] : row.ask(target, said));
+      this.askAfter(Promise.all([wait(700 + n * 140), this.talk]), [...(r === 0 ? this.opening(T.deliveryStart()) : []), ...row.ask(target, said)]);
     });
   }
 

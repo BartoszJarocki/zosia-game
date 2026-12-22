@@ -201,7 +201,7 @@ export class PicnicMission extends Mission {
       }, { options: 2 });
       const story = eater === this.kitten ? T.kittenTummy() : [];
       const landed = wait(700 + Math.max(...counts) * 70);
-      this.askAfter(Promise.all([landed, this.talk]), [...(r === 0 ? T.picnicStart() : []), ...story, ...ask]);
+      this.askAfter(Promise.all([landed, this.talk]), [...(r === 0 ? this.opening(T.picnicStart()) : []), ...story, ...ask]);
     });
   }
 

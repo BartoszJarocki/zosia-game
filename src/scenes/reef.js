@@ -455,7 +455,8 @@ export class ReefMission extends Mission {
   async round(r) {
     this.plan ||= reefPlan(this.L);
     if (r === 0) {
-      await this.say(T.reefStart(factCursor++));
+      const hello = this.opening(T.reefStart(factCursor));
+      if (hello.length) { factCursor++; await this.say(hello); } // (a fact is used up only when it is said)
       if (!this.alive) return;
     }
     const target = this.plan[r] || this.plan.at(-1);
