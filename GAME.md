@@ -206,8 +206,9 @@ with its letter's sound and then a vowel (not "słoń", "gruszka") and is what s
 
 A kitten hides behind one of the letter blocks: "Kotek się schował! Znajdź Be!" Tapping the right
 block makes it fly away and the kitten appears, then sits down in a row at the front with the others she found;
-at the end they all play together ("Uratowałaś wszystkie kotki!"). The story is told in the first round only;
-after that she hears the praise, the letter's word and the next question ("Brawo! Be jak banan!" "Znajdź Pe!").
+at the end they all play together ("Uratowałaś wszystkie kotki!"). The story is told in the first round, once a
+sitting; after that she hears the praise, the letter's word and the next question ("Brawo! Be jak banan!" "Znajdź
+Pe!").
 When the answer is shown, the kitten peeks out over its block.
 
 | Level | pool | choices | ask | similar | rounds | needs |
