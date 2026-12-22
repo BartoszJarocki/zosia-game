@@ -26,7 +26,7 @@ import { pick } from '../util.js';
 import { PLACES } from '../places.js';
 
 /** How much grass the device can take. */
-export const detail = () => ({ low: 0.3, medium: 0.6, high: 1 }[post.tier] ?? 0.6);
+export const detail = () => ({ low: 0.3, sharp: 0.3, medium: 0.6, high: 1 }[post.tier]);
 
 /**
  * Shared flow: N rounds → progress paws → optional outro → celebration + badge (+ level up).
