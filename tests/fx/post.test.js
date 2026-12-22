@@ -121,8 +121,12 @@ test('a drop from medium can be undone once', () => {
   assert.deepEqual(visits(SLOW, FAST, SLOW, FAST), ['sharp', 'medium', 'sharp', 'sharp']);
 });
 
+test('a drop from sharp can be undone once, also on a device that tried medium again', () => {
+  assert.deepEqual(visits(SLOW, FAST, SLOW, SLOW, FAST, SLOW, FAST), ['sharp', 'medium', 'sharp', 'low', 'sharp', 'low', 'low']);
+});
+
 test('a device that struggled at high never climbs back to it', () => {
-  assert.deepEqual(visits(FAST, SLOW, FAST, SLOW, FAST, SLOW, FAST), ['high', 'medium', 'medium', 'sharp', 'sharp', 'low', 'low']);
+  assert.deepEqual(visits(FAST, SLOW, FAST, SLOW, FAST), ['high', 'medium', 'medium', 'sharp', 'sharp']);
 });
 
 for (const stored of ['low', 'low-locked']) {

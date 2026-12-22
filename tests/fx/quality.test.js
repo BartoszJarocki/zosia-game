@@ -34,11 +34,11 @@ test('one fast window, then a middling one: the count of fast windows starts aga
   assert.deepEqual(play(w, 3.1, 16.7, true), ['fast']);
 });
 
-test('from any stored value, the tier changes at most four times, whatever the frame rates do', () => {
+test('from any stored value, the tier changes at most six times, whatever the frame rates do', () => {
   const changes = (stored, passed = []) => {
     assert.ok(!passed.includes(stored), `goes round: ${[...passed, stored].join(' → ')}`);
     const next = [QUALITY[stored].slow, QUALITY[stored].fast].filter(Boolean);
     return Math.max(0, ...next.map((name) => 1 + changes(name, [...passed, stored])));
   };
-  for (const stored of Object.keys(QUALITY)) assert.ok(changes(stored) <= 4, stored);
+  for (const stored of Object.keys(QUALITY)) assert.ok(changes(stored) <= 6, stored);
 });
