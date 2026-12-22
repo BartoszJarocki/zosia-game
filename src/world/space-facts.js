@@ -266,7 +266,7 @@ function iceBesideHouse() {
   return g;
 }
 
-/** Streaks of cloud race round Neptune against its turn, as most of its winds do. */
+/** Streaks of cloud race round Neptune against its turn, as most of its winds do (NASA's Voyager fact sheet). */
 function wind({ tilt }) {
   const g = new THREE.Group(), v = V(), middle = V();
   g.quaternion.copy(tilt);
