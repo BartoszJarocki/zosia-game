@@ -330,7 +330,8 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Lane 3. Tap choices next to the speaker on Moon, Stars, Reef and Port. Save `neighbours.png`. Pass when each tap reaches the choice.
 - [ ] Lane 4. Tap where a celebration button appears, at once. Save `early-tap.png`. Pass when the celebration stays.
 - [ ] Lane 5. Tap the same button after 2 s. Save `late-tap.png`. Pass when it works.
-- [ ] Lane 6. Mash the Lookout with the `mash` plan. Save `mash.png`. Pass when under a third of the clips are cut off.
+- [ ] Lane 6. Mash the Lookout with the `mash` plan at trunk and head. Save `mash.png`. Pass when no line is cut by a bubble tap, no "no" is cut by a clue, and the share of cut clips is lower than on trunk.
+  The rule is not a fixed share, because a "no" must be able to interrupt whatever is being said.
 - [ ] Lane 7. Give two wrong answers 3 s apart. Save `two-wrongs.png`. Pass when both hear the spoken "no".
 - [ ] Lane 8. Tap the middle cone as it lands. Save `cone.png`. Pass when the cone answers.
 - [ ] Lane 9. Drag a Garage block with a palm resting on the grass. Save `palm.png`. Pass when the block drops in its hole.
