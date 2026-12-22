@@ -302,11 +302,11 @@ export class Mission extends Stage {
   /** Help was shown: 1 question repeated · 2 clue · 3 answer revealed. */
   helped(level) { this.learn.assist(level); }
   /**
-   * She tapped the speech bubble to hear the question again. Between questions, and before this one has been asked,
-   * there is nothing to repeat: the bubble only bounces.
+   * She tapped the speech bubble to hear the question again. Between questions, and while this one still waits to be
+   * said for the first time, there is nothing to repeat: the bubble only bounces.
    */
   replay() {
-    if (!this.aid?.asked) return ui.nudgeBubble();
+    if (!this.aid || this.aid.queued || !this.prompt.length) return ui.nudgeBubble();
     this.unlessSpeaking(() => { this.helped(1); replayed(); onActivity(this.aid.state); this.ask(this.prompt); });
   }
   /** A tap on the bubble starts nothing over a line she is hearing (and logs no help): the bubble bounces, so it is felt. */
@@ -350,7 +350,7 @@ export class Mission extends Stage {
   /** Say the question now, and again whenever she goes quiet. (A scene that queues its lines drops it once she has moved on.) */
   ask(segments) {
     this.prompt = segments;
-    if (this.aid) this.aid.asked = true;
+    if (this.aid) this.aid.queued = false;
     const q = this.learn.current;
     this.say(segments, () => this.learn.current === q).then(() => {
       if (this.learn.current !== q) return;
@@ -362,6 +362,7 @@ export class Mission extends Stage {
   askAfter(talk, segments) {
     if (!talk) return this.ask(segments);
     this.prompt = segments;
+    if (this.aid) this.aid.queued = true;
     const q = this.learn.current;
     Promise.resolve(talk).then(() => { if (this.alive && this.learn.current === q) this.ask(segments); });
   }

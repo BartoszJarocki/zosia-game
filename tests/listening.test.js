@@ -74,6 +74,7 @@ const { StonesMission } = await import('../src/scenes/stones.js');
 const { MoonMission } = await import('../src/scenes/moon.js');
 const { MercuryMission } = await import('../src/scenes/mercury.js');
 const { CountingMission } = await import('../src/scenes/counting.js');
+const { PortMission } = await import('../src/scenes/port.js');
 
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
 const until = async (predicate, what) => {
@@ -295,4 +296,18 @@ test('a treat she counts is heard to the end, with no held clue coming over it',
   bones()[0].userData.onTap(bones()[0]);
   await flush();
   assert.deepEqual([started(lines), voice.now.cut], [[said(T.number(1))], false]);
+});
+
+test('at the Port, after she tooted along with the clap, the bubble still says how to toot', async (t) => {
+  const s = await mission(t, PortMission, 1);
+  s.pick = () => 'FOKA';
+  s.round(0);
+  await flush();
+  await heard(); // the story
+  await until(() => s.phase === 'asking' && voice.now, 'the clap');
+  s.toot();
+  for (let i = 0; i < 40 && voice.now; i++) await heard();
+  const lines = voice.lines.length;
+  await tapBubble();
+  assert.deepEqual(started(lines), [said(T.portToot())]);
 });
