@@ -52,3 +52,32 @@ test('a draggable with no move hook drags and drops as before', () => {
   assert.equal(seen.drops.length, 1);
   assert.ok(obj.position.y > 1, 'it was lifted and followed the finger');
 });
+
+/** Finger `id` lands on a draggable that counts its taps. It is lifted after the test whatever happens. */
+function land(t, id, obj = new THREE.Object3D(), seen = { taps: 0 }) {
+  obj.userData.drag ??= { height: 1, onTap: () => { seen.taps++; }, onDrop: () => true };
+  startDrag(obj, { ...finger(400, 500), pointerId: id }, { camera, dom, isAlive: () => true });
+  const lift = () => listeners.get('pointerup')?.({ ...finger(400, 500), pointerId: id });
+  t.after(lift);
+  return { obj, seen, lift };
+}
+
+test('a second finger taps its own thing while a resting finger holds another', (t) => {
+  const resting = land(t, 1);
+  const other = land(t, 2);
+  assert.equal(other.seen.taps, 1, 'at once, with the first finger still down');
+  assert.equal(resting.seen.taps, 0);
+  other.lift();
+  assert.equal(other.seen.taps, 1, 'and only once');
+  resting.lift();
+  assert.equal(resting.seen.taps, 1, 'the resting finger still finishes its own');
+});
+
+test('a second finger on the thing already held does not tap it a second time', (t) => {
+  const resting = land(t, 1);
+  const second = land(t, 2, resting.obj, resting.seen);
+  second.lift();
+  assert.equal(resting.seen.taps, 0);
+  resting.lift();
+  assert.equal(resting.seen.taps, 1);
+});

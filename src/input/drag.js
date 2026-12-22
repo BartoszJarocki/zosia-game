@@ -26,8 +26,9 @@ export function pointOnPlane(e, camera, dom, height) {
 
 /** Begin dragging obj from this pointerdown. */
 export function startDrag(obj, e, { camera, dom, isAlive, wake = () => {}, answer = (handle) => handle() }) {
-  if (active) return;
   const d = obj.userData.drag;
+  // Another finger holds something, often a resting thumb. This one cannot drag, so its thing gets a tap.
+  if (active) { answer(() => { if (obj !== active) d.onTap?.(obj); }); return; }
   const start = { x: e.clientX, y: e.clientY };
   const from = obj.position.clone();
   const height = d.height ?? from.y;
