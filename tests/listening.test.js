@@ -422,6 +422,7 @@ for (const [place, Scene, level, open, key] of [
 ]) {
   test(`at ${place}, the clue that shows her where to look does not end by asking over a "no"`, async (t) => {
     const s = await mission(t, Scene, level);
+    if (Scene === LighthouseMission) s.pick = () => 3; // (one dot is lit before her tap, two after it)
     s.round(0);
     await until(() => { if (voice.now) voice.finish(); return open(s) && s.aid?.queued === false && !s.speaking; }, 'the question, heard');
     for (const seconds of [6, 10, 17]) {
@@ -511,7 +512,7 @@ async function howMany(t) {
   return { s, wrong: () => tap(blocks().find((o) => o.userData.num !== s.last)), count: () => tap(bones().find((o) => !o.userData.counted)) };
 }
 
-test('at the Treat House, "Za mało!" is not started over by a second tap on Chase, and is said again once she has given one more', async (t) => {
+test('at the Treat House, "Za mało!" is not started over by more taps on Chase, brings no clue, and is said again once she has given one more', async (t) => {
   const s = await mission(t, CountingMission, 4);
   s.pick = () => 4;
   s.giveRound();
@@ -522,8 +523,8 @@ test('at the Treat House, "Za mało!" is not started over by a second tap on Cha
   await give();
   await hearAll();
   const lines = voice.lines.length;
-  await done();
-  await done();
+  for (let i = 0; i < 3; i++) await done();
+  await hearAll();
   assert.deepEqual(spoken(lines), [said(T.tooFew())]);
   await give();
   await done();

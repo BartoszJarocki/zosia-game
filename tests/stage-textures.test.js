@@ -26,7 +26,7 @@ globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, 
 
 const THREE_STUB = `export * from '${import.meta.resolve('three')}';
   export class WebGLRenderer {
-    shadowMap = {}; domElement = { addEventListener() {} };
+    shadowMap = {}; domElement = { addEventListener(type, fn) { this[type] = fn; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1180, height: 820 }) };
     setSize() {} setPixelRatio() {} getPixelRatio() { return 1; } render() {} setAnimationLoop() {}
   }
   export class PMREMGenerator { fromScene() { return {}; } }`;
@@ -46,7 +46,7 @@ registerHooks({ resolve(specifier, context, next) {
 } });
 
 const THREE = await import('three');
-const { Stage, setStage, getStage } = await import('../src/engine.js');
+const { Stage, setStage, getStage, camera, renderer } = await import('../src/engine.js');
 const { glyphTexture } = await import('../src/textures.js');
 const { Hub } = await import('../src/scenes/hub.js');
 
@@ -84,4 +84,21 @@ test('coming back to the island paints only its two water colours and its picnic
   const anew = texturesOf(getStage()).filter((t) => !before.has(t.source) || freed.has(t.source));
   assert.deepEqual(anew.map((t) => t.image.width).sort((a, b) => a - b), [64, 256, 256]);
   setStage(new Stage());
+});
+
+test('a thumb that rested on a treat gives nothing when it lifts, if she tapped a thing that is only tapped meanwhile', (t) => {
+  const place = new Stage(), tapped = [];
+  const at = (x) => { const o = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()); o.position.x = x; place.scene.add(o); return o; };
+  const treat = place.draggable(at(-2), { height: 0, onTap: () => tapped.push('treat') });
+  const basket = place.tappable(at(2), () => tapped.push('basket'));
+  setStage(place);
+  camera.updateMatrixWorld();
+  place.scene.updateMatrixWorld(true);
+  const up = {};
+  t.mock.method(window, 'addEventListener', (type, fn) => { up[type] = fn; });
+  const finger = (o, pointerId, timeStamp) => { const p = o.position.clone().project(camera); return { pointerId, timeStamp, clientX: (p.x + 1) / 2 * 1180, clientY: (1 - p.y) / 2 * 820 }; };
+  renderer.domElement.pointerdown(finger(treat, 1, 1000));
+  renderer.domElement.pointerdown(finger(basket, 2, 1500));
+  up.pointerup(finger(treat, 1, 2000));
+  assert.deepEqual(tapped, ['basket']);
 });

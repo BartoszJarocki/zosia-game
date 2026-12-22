@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 function element(html = '') {
   const selectors = new Map();
   return {
-    html, isConnected: true, children: [], events: {}, style: { setProperty() {} }, classList: { add() {}, remove() {} },
+    html, isConnected: true, children: [], events: {}, style: { setProperty() {} }, classList: { add() {}, remove() {}, toggle() {} },
     set innerHTML(value) { this.children.forEach((child) => child.remove()); this.children = []; this.html = value; },
     append(child) { this.children.push(child); },
     remove() { this.isConnected = false; },
@@ -29,7 +29,9 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('/src/textures.js')) return { format: 'module', source: 'export const DICE = {};', shortCircuit: true };
   return next(url, context);
 } });
-const { missionHud, celebrate, CELEBRATION_IDLE_MS, starsHTML } = await import('../src/ui.js');
+const { missionHud, bubble, celebrate, CELEBRATION_IDLE_MS, starsHTML } = await import('../src/ui.js');
+const { startDrag } = await import('../src/input/drag.js');
+const { Object3D, PerspectiveCamera } = await import('three');
 
 const press = (node) => node.events.pointerdown({ preventDefault() {} });
 
@@ -137,4 +139,17 @@ test('the stars she just earned are the ones that pop in', () => {
   assert.deepEqual(stars(starsHTML(6, '', 9, 2)), ['on', 'on', 'on', 'on', 'on new', 'on new', '', '', '']);
   assert.deepEqual(stars(starsHTML(3, '', 5, 1)), ['on', 'on', 'on new', '', '']);
   assert.deepEqual(stars(starsHTML(3, 'small', 5)), ['on', 'on', 'on', '', ''], 'no level up: nothing pops');
+});
+
+test('a thumb that rested on a treat gives nothing when it lifts, if she tapped the speech bubble meanwhile', (t) => {
+  const treat = new Object3D(), up = {};
+  let treats = 0, repeats = 0;
+  treat.userData.drag = { height: 0, onTap: () => { treats++; } };
+  t.mock.method(window, 'addEventListener', (type, fn) => { up[type] = fn; });
+  bubble({ big: '3', onTap: () => { repeats++; } });
+  const thumb = { pointerId: 1, clientX: 50, clientY: 50 };
+  startDrag(treat, { ...thumb, timeStamp: 1000 }, { camera: new PerspectiveCamera(), dom: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) }, isAlive: () => true });
+  hud.querySelector('.bubble').onpointerdown();
+  up.pointerup({ ...thumb, timeStamp: 2000 });
+  assert.deepEqual([repeats, treats], [1, 0]);
 });
