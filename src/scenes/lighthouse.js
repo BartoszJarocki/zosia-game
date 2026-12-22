@@ -465,7 +465,7 @@ export class LighthouseMission extends Mission {
       if (this.alive) await this.showFlashes(flashes, { glow: mode === 'more' });
       if (!this.alive) return;
       this.phase = 'making';
-      await this.say(line);
+      if (!this.speaking) await this.say(line); // (the lamp flashed while she was still being asked)
     };
     const lamp = () => { this.pulseUntil(this.lamp, () => this.phase !== 'making' || this.count > 0); return T.lighthouseCountHelp(); };
     const hint = mode === 'more' ? (said = []) => showing(n - 1, 'watching', said, short()) : lamp; // more: the flashes she saw, again

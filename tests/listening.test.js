@@ -377,6 +377,20 @@ for (const [place, Scene, level, wrong, question, no] of [
   });
 }
 
+test('at the Lighthouse, three quick wrong taps while she is praised get the question once, and then the clue', async (t) => {
+  const s = await mission(t, LighthouseMission, 3);
+  s.pick = () => 2;
+  s.talk = s.say(['Brawo!']);
+  s.round(1);
+  await until(() => boat(s) && s.learn.current && s.tappables.includes(boat(s)), 'the boat');
+  const lines = voice.lines.length;
+  for (let i = 0; i < 3; i++) { s.tapBoat(); await flush(); }
+  await flush(); // (the lamp has shown her the count while the question still plays)
+  await hearAll();
+  const all = spoken(lines).join(' ');
+  assert.equal(all, said([...T.lighthouseTooFew(), ...T.lighthouseMake(2), ...T.lighthouseDoneTap(), ...T.lighthouseCountHelp()]));
+});
+
 /** The River's third row: the clue counts two stones aloud. */
 async function thirdRow(t, { asked = true } = {}) {
   const s = await mission(t, StonesMission, 5);
