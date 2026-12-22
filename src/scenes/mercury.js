@@ -17,7 +17,7 @@ import { Mission } from './mission.js';
 const TILE = 1.55, TILE_Z = 3.8, TILE_GAP = 2.2;
 const LOOK_MS = 2000, SEEN_MS = 900; // the quick look; how long the counted craters stay lit after her answer
 const CRATER_AT = new THREE.Vector3(0.8, 3, 0);
-const CRATER_CELL = 1.9, CRATER_R = 0.8, PATCH_R = 2.7;
+const CRATER_CELL = 1.9, CRATER_R = 0.8, PATCH_EDGE = 0.82;
 const PATCH = '#b69880', BOWL = '#4f454a', RIM = '#b9b9c2', LIT = '#ffd166', LIT_RIM = '#fff1b8';
 
 export class MercuryMission extends Mission {
@@ -113,7 +113,9 @@ export class MercuryMission extends Mission {
   makeCraters(n) {
     const group = new THREE.Group();
     const patchMat = new THREE.MeshStandardMaterial({ color: PATCH, roughness: 1 }); // (no painted craters where she counts)
-    const patch = mesh(new THREE.CircleGeometry(PATCH_R, 64), patchMat, { z: -0.04, shadow: false });
+    const face = new THREE.Shape(); // a die's face: the corner craters lie on it too, not on the dark sky
+    [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([x, y], i) => face.absarc(x * CRATER_CELL, y * CRATER_CELL, PATCH_EDGE, i * Math.PI / 2, (i + 1) * Math.PI / 2));
+    const patch = mesh(new THREE.ShapeGeometry(face), patchMat, { z: -0.04, shadow: false });
     group.add(patch);
     group.userData.patch = patch;
     this.craterDots = [];

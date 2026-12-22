@@ -155,6 +155,12 @@ test('Mercury keeps the craters, tiles, rocket, window and Sun clear and on scre
       assert.ok(separate(dotRects[i], dotRects[j]), `${width}x${height} craters ${i} and ${j} touch`);
     }
     const patch = s.craters.userData.patch;
+    s.craters.updateMatrixWorld(true);
+    for (const d of s.craterDots) for (let i = 0; i < 8; i++) {
+      const edge = new THREE.Vector3(0.8 * Math.cos(i * Math.PI / 4), 0.8 * Math.sin(i * Math.PI / 4), 1);
+      const ray = new THREE.Raycaster(d.localToWorld(edge.clone()), patch.getWorldDirection(new THREE.Vector3()).negate());
+      assert.equal(ray.intersectObject(patch).length, 1, 'a crater lies whole on its patch, not half on the dark sky');
+    }
     const patchNormal = patch.getWorldDirection(new THREE.Vector3());
     const toPatchCam = camera.position.clone().sub(patch.getWorldPosition(new THREE.Vector3())).normalize();
     assert.ok(patchNormal.dot(toPatchCam) > 0.99, `${width}x${height} craters face the camera`);
