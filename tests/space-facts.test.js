@@ -399,3 +399,16 @@ test('light comes from a Sun larger than the Moon, and the side it falls on shin
   s.exit();
 });
 
+test('the Earth beside Jupiter always shows Africa and Europe, whatever side the map showed', async () => {
+  for (const turned of [0, 1.2, 2, 3.5, 5]) {
+    const s = open();
+    s.bodies.earth.userData.spinner.rotation.y = turned;
+    await hear(s, 'jupiter', 3);
+    await play(s, 4);
+    const [earth] = ball(s, 'earth'), her = earth.worldToLocal(camera.position.clone()).normalize();
+    const east = (Math.atan2(her.z, -her.x) / (2 * Math.PI) - 0.22) * 360, north = Math.asin(her.y) * 180 / Math.PI; // (the painting puts Greenwich at 0.22 of its width)
+    assert.ok(Math.abs(east - 10) < 25 && Math.abs(north) < 30, `turned ${turned}: ${east} east, ${north} north`);
+    s.exit();
+  }
+});
+

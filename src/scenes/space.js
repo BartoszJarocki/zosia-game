@@ -485,7 +485,10 @@ export class Space extends AreaMap {
         const body = this.bodies[k], { spinner } = body.userData, copy = new THREE.Group(), inner = new THREE.Group();
         const parts = spinner.parent === body ? body.children.filter((o) => o === spinner || o.userData.decorative) : [spinner.parent];
         inner.add(...parts.map((o) => o.clone()));
-        inner.traverse((o) => { if (o.isSprite) o.raycast = () => {}; });
+        inner.traverse((o) => {
+          if (o.isSprite) o.raycast = () => {};
+          if (o.geometry === spinner.geometry) o.rotation.set(0, 0, 0); // (the side she knows it by: Africa and Europe, the red storm)
+        });
         inner.quaternion.copy(upright);
         inner.scale.setScalar(1 / LAYOUT[k].r);
         return copy.add(inner);
