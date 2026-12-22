@@ -148,7 +148,7 @@ const UPRIGHT = {
   pluto: { at: [-10, 10], park: [-4, 0] },
   blackhole: { at: [-9.5, 19], park: [-2.4, 3.2] },
   comet: { at: [0.5, 18.5], park: [-3.4, 0] },
-  stars: { at: [10, 19.5], park: [4.4, 0] },
+  stars: { at: [10, 18], park: [4.4, 0] },
 };
 
 /** One table for each shape of screen, with the same stops in the same order, each as big in both. */
@@ -156,8 +156,8 @@ export const LAYOUTS = {
   landscape: LANDSCAPE,
   portrait: Object.fromEntries(Object.entries(UPRIGHT).map(([kind, { at: [right, up], park }]) => {
     const { r, far } = LANDSCAPE[kind];
-    // Rows are close, so the clear ground round a stop and the height of its star follow its ball, not its ring or glow.
-    return [kind, { r, far, disc: r, star: r + 1.2, park, at: [right, MAP_UP.y * up, MAP_UP.z * up] }];
+    // Rows are close, so the clear ground round a stop, its room on screen and the height of its star follow its ball, not its ring or glow.
+    return [kind, { r, far, disc: r, room: 1.45 * r, star: r + 1.2, park, at: [right, MAP_UP.y * up, MAP_UP.z * up] }];
   })),
 };
 export const layoutFor = (width, height) => (width > height ? LAYOUTS.landscape : LAYOUTS.portrait);
@@ -227,7 +227,7 @@ export function parkedPosition(kind, layout = LAYOUTS.landscape) {
 
 export function mapPoints(here = 'earth', suggested = null, layout = LAYOUTS.landscape) {
   const points = ROAD_ORDER.flatMap((kind) => {
-    const r = Math.max(footprint(kind), layout[kind].r * (kind === 'sun' ? 2.5 : kind === 'comet' ? 3 : 1.45));
+    const r = Math.max(footprint(kind), layout[kind].room ?? layout[kind].r * (kind === 'sun' ? 2.5 : kind === 'comet' ? 3 : 1.45));
     return [...discPoints(kind, layout), ...faceBox(bodyPosition(kind, layout), r, r, layout[kind].r)];
   });
   points.push(...faceBox(parkedPosition(here, layout), 1.2, 1.6, 0.8));

@@ -569,6 +569,30 @@ test('a planet caught in the air by a turn lands where the upright road puts it'
   s.exit();
 });
 
+/** Calls seen(x, y) for every corner of every shape a stop draws, in screen pixels. */
+function drawn(body, seen) {
+  body.traverseVisible((o) => {
+    if (!o.isMesh || o === body.userData.hit) return;
+    const at = o.geometry.getAttribute('position');
+    for (let i = 0; i < at.count; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).project(camera);
+      seen((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
+    }
+  });
+}
+
+test('held upright the stops as drawn fill at least three quarters of the height', () => {
+  for (const size of [[1024, 1366], [820, 1180]]) {
+    const s = wideMap();
+    s.enter(); s.collect(); turn(s, ...size); frame(s);
+    let top = Infinity, bottom = -Infinity;
+    for (const body of Object.values(s.bodies)) drawn(body, (x, y) => { top = Math.min(top, y); bottom = Math.max(bottom, y); });
+    const share = (bottom - top) / size[1];
+    assert.ok(share >= 0.75, `${size.join('x')}: ${(100 * share).toFixed(1)}%`);
+    s.exit();
+  }
+});
+
 test('held upright, in every shape of window, no stop and no badge is under the heading', () => {
   for (const [width, height] of [[1024, 1366], [820, 1180], [1024, 1024], [981, 1024], [678, 1024], [507, 1024]]) {
     const s = wideMap();
@@ -581,17 +605,11 @@ test('held upright, in every shape of window, no stop and no badge is under the 
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
     for (const [kind, body] of Object.entries(s.bodies)) {
       body.traverseVisible((o) => {
-        if (o.userData.badge) {
-          const centre = o.getWorldPosition(new THREE.Vector3()), c = onto(centre.clone()), edge = onto(centre.addScaledVector(right, o.scale.x / 2));
-          assert.ok(!under(c.x, c.y, edge.x - c.x), `${width}x${height}: the badge of ${kind} is under the heading`);
-        }
-        if (!o.isMesh || o === body.userData.hit) return;
-        const at = o.geometry.getAttribute('position');
-        for (let i = 0; i < at.count; i++) {
-          const { x, y } = onto(new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld));
-          assert.ok(!under(x, y), `${width}x${height}: ${kind} is under the heading at ${x.toFixed(0)},${y.toFixed(0)}; heading ${heading.left.toFixed(0)}..${heading.right.toFixed(0)} to ${heading.bottom.toFixed(0)}`);
-        }
+        if (!o.userData.badge) return;
+        const centre = o.getWorldPosition(new THREE.Vector3()), c = onto(centre.clone()), edge = onto(centre.addScaledVector(right, o.scale.x / 2));
+        assert.ok(!under(c.x, c.y, edge.x - c.x), `${width}x${height}: the badge of ${kind} is under the heading`);
       });
+      drawn(body, (x, y) => assert.ok(!under(x, y), `${width}x${height}: ${kind} is under the heading`));
     }
     s.exit();
   }
