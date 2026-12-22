@@ -197,9 +197,10 @@ export class Mission extends Stage {
    * She picked something else. A clear, kind "no" (a falling tone, the thing she tapped shakes its head and so
    * does Chase, "Nie, to nie ten."), then the question again or the next step of help.
    * said: the scene's own "no" instead ("Nie, to Em.", "Za mało!"); it never names the answer.
-   * feedback:false when the scene answers in words itself.
+   * help:false when those words are the whole answer: no question again, no step of help.
+   * Resolves when the "no" has been said.
    */
-  wrong(chosen, { obj = null, said = null, feedback = true, quiet = false } = {}) {
+  wrong(chosen, { obj = null, said = null, help = true, quiet = false } = {}) {
     this.miss();
     this.learn.wrong({ chosen });
     if (!quiet) { // quiet: it still counts, but the scene answers in its own gentle way (no tone, no head shakes)
@@ -213,15 +214,15 @@ export class Mission extends Stage {
     onActivity(aid.state);
     const now = performance.now(), says = said ? said.join(' ') : ''; // (every general "no" says the same)
     aid.quietFrom = now;
-    if (!feedback) return;
     if (aid.no?.says === says && now - aid.no.at < NO_AGAIN_MS) { // she is hearing it: the help shows now, its words wait
       this.holdWords();
-      this.runAssist(action, [], { repeat: false });
-      return;
+      if (help) this.runAssist(action, [], { repeat: false });
+      return aid.no.line;
     }
     aid.after = null; // (a "no" interrupts)
     const no = aid.no = { says, at: now };
-    this.runAssist(action, said || T.no()).then(() => { if (aid.no === no) aid.no = null; });
+    no.line = (help ? this.runAssist(action, said || T.no()) : this.say(said)).then(() => { if (aid.no === no) aid.no = null; });
+    return no.line;
   }
   /** Lines about this question wait for the one being said to end. */
   holdWords() {

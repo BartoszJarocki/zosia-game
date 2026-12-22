@@ -472,3 +472,22 @@ async function howMany(t) {
   const tap = async (o) => { o.userData.onTap(o); await flush(); };
   return { s, wrong: () => tap(blocks().find((o) => o.userData.num !== s.last)), count: () => tap(bones().find((o) => !o.userData.counted)) };
 }
+
+test('at the Treat House, "Za mało!" is not started over by a second tap on Chase, and is said again once she has given one more', async (t) => {
+  const s = await mission(t, CountingMission, 4);
+  s.pick = () => 4;
+  s.giveRound();
+  await until(() => voice.now, 'the question');
+  await hearAll();
+  const give = async () => { const b = s.tappables.find((o) => o.userData.drag); b.userData.drag.onTap(b); await flush(); };
+  const done = async () => { s.pup.userData.onTap(s.pup); await flush(); };
+  await give();
+  await hearAll();
+  const lines = voice.lines.length;
+  await done();
+  await done();
+  assert.deepEqual(spoken(lines), [said(T.tooFew())]);
+  await give();
+  await done();
+  assert.equal(voice.now.text, said(T.tooFew()));
+});

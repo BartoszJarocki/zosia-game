@@ -265,12 +265,13 @@ export class CountingMission extends Mission {
         if (this.alive) finish();
         return;
       }
-      this.wrong(c, { feedback: false }); // a wrong amount: answered here, in words
-      if (c < n) { f.state = 'giving'; this.say(T.tooFew()); return; }
+      const few = c < n;
+      const no = this.wrong(c, { said: few ? T.tooFew() : compare ? T.tooManyAll() : T.tooManyBack(c - n), help: false }); // a wrong amount: these words are the answer
+      if (few) { f.state = 'giving'; return; }
       // the extra ones go back. Where n is what she has to find out (flash, hidden: compare), every treat goes back, because
       // exactly the extra ones would leave n lying on the tray
       const keep = compare ? 0 : n;
-      await this.say(compare ? T.tooManyAll() : T.tooManyBack(c - n));
+      await no;
       while (f.count() > keep && this.alive) await giveBack();
       if (!this.alive) return;
       f.state = 'giving';
