@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import * as THREE from 'three';
+import { moments } from './moments.js';
 
 const noop = () => {};
 globalThis.window = { addEventListener: noop, removeEventListener: noop };
@@ -108,7 +109,8 @@ test('her taps jump one after another: taps in the air are counted, and an autom
   s.alive = false; s.exit();
 });
 
-test('manual jumps reject too few, fade extras and require another flag tap', async () => {
+test('manual jumps reject too few, fade extras and require another flag tap', async (t) => {
+  const moment = moments(t);
   const s = await build(3);
   const task = s.jumpRound(false);
   assert.equal(flag(s).visible, false, 'the flag stands up after her first jump');
@@ -121,6 +123,7 @@ test('manual jumps reject too few, fade extras and require another flag tap', as
   await jumper(s).userData.onTap();
   await jumper(s).userData.onTap();
   assert.equal(prints(s).length, 4);
+  moment();
   await flag(s).userData.onTap();
   assert.equal(prints(s).length, 3);
   assert.equal(globalThis.__moonLines.at(-2), 'Za dużo! Teraz dobrze?');

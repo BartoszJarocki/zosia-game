@@ -17,6 +17,9 @@ import { scoreRun } from '../progress/levelup.js';
 import { missionDone, replayed, checkAttention } from '../session/session.js';
 import { onMissionComplete } from '../adventure/rewards.js';
 
+/** She taps faster than a "no" is said: it is not started again this soon. */
+const NO_AGAIN_MS = 1500;
+
 /** Item mixes (see learning/scheduler.js): tired → nothing new; winding down → something she knows. */
 const TIRED_MIX = { learning: 0.6, familiar: 0.4 };
 export const EASY_MIX = { familiar: 1, learning: 0.15 };
@@ -207,8 +210,12 @@ export class Mission extends Stage {
     if (!this.aid) return;
     const action = onWrong(this.aid.state);
     onActivity(this.aid.state);
-    this.aid.quietFrom = performance.now();
-    if (feedback) this.runAssist(action, said || T.no());
+    const now = performance.now();
+    this.aid.quietFrom = now;
+    if (!feedback) return;
+    if (now - this.aid.noAt < NO_AGAIN_MS) { this.runAssist(action, [], { repeat: false }); return; }
+    this.aid.noAt = now;
+    this.runAssist(action, said || T.no());
   }
   /** At levels that mix lookalikes on purpose, a lookalike mix-up gets named: "Nie, to Pe." */
   lookalikeNo(target, chosen) {
@@ -251,8 +258,9 @@ export class Mission extends Stage {
   /**
    * Do one help action: visuals via the scene's hooks, plus a short spoken line (said first).
    * A hook may return segments to say instead of the short prompt, or a promise when it speaks itself.
+   * repeat false: what she is hearing plays on, unless the help has words of its own.
    */
-  runAssist(action, said = []) {
+  runAssist(action, said = [], { repeat = true } = {}) {
     const aid = this.aid;
     if (!aid) return;
     if (action === 'nudge') { ui.nudgeBubble(); if (this.pup && !this.pupRides) hop(this.pup, 0.3); return; }
@@ -263,7 +271,8 @@ export class Mission extends Stage {
     const out = { hint: h.hint, simplify: h.simplify, reveal: h.reveal }[step]?.(said);
     if (out && typeof out.then === 'function') return;
     const plain = action === 'reveal' && h.reveal ? T.here() : short; // the answer pulses: point, don't ask again
-    this.say([...said, ...(Array.isArray(out) ? out : plain)]);
+    if (Array.isArray(out)) this.say([...said, ...out]);
+    else if (repeat) this.say([...said, ...plain]);
   }
   /** Say something (no help fires while speaking). A newer line cuts this one short. */
   say(segments) {

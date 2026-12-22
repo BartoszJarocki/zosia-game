@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { moments } from './moments.js';
 
 const noop = () => {};
 globalThis.window = { addEventListener: noop, removeEventListener: noop };
@@ -169,7 +170,8 @@ test('the manual button judges the lit beads while pebbles are still flying', as
   await advance(650); await round;
 });
 
-test('the button comes with her first pebble; too few waits, too many puts every bead out and she sends them again', async () => {
+test('the button comes with her first pebble; too few waits, too many puts every bead out and she sends them again', async (t) => {
+  const moment = moments(t);
   const s = await scene();
   const round = s.dropRound(false);
   assert.equal(s.button.visible, false, 'nothing to check before her first pebble');
@@ -184,6 +186,7 @@ test('the button comes with her first pebble; too few waits, too many puts every
   for (let i = 0; i < 9; i++) await s.pebbles[i % 4].userData.onTap();
   assert.equal(s.beads.length, 10);
   const lit = [...s.beads];
+  moment();
   await s.button.userData.onTap();
   await flush();
   assert.deepEqual(globalThis.__lines.slice(-2), ['Za dużo! Policz jeszcze raz!', 'Trzy kamyki!']);
@@ -200,17 +203,20 @@ test('the button comes with her first pebble; too few waits, too many puts every
   stop(s);
 });
 
-test('a wrong count climbs the shared help: the outlines, then the pebble or the button pulses', async () => {
+test('a wrong count climbs the shared help: the outlines, then the pebble or the button pulses', async (t) => {
+  const moment = moments(t);
   const s = await scene();
   s.dropRound(false);
   await s.pebbles[0].userData.onTap();
   s.button.userData.onTap();
   assert.equal(s.aid.state.level, 1);
   assert.ok(s.lights.slice(1).every((p) => !p.visible), 'the first miss shows nothing more');
+  moment();
   s.button.userData.onTap();
   assert.equal(s.aid.state.level, 2);
   assert.ok(s.lights.slice(0, 3).every((p) => p.visible), 'the second miss shows the three outlines');
   assert.ok(!s.pebbles.some((p) => p.userData.hinting) && !s.button.userData.hinting, 'and nothing pulses');
+  moment();
   s.button.userData.onTap();
   assert.equal(s.aid.state.level, 3);
   assert.ok(s.pebbles[0].userData.hinting, 'the third pulses a pebble to send');
