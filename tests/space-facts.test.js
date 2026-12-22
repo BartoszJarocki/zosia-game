@@ -183,6 +183,57 @@ test('on landing, once she has tapped on or left, the picture of that fact never
   }
 });
 
+/** She locks the iPad, or opens another app, and comes back. No frame runs and no timer fires meanwhile. */
+async function away(s, seconds) {
+  document.hidden = true;
+  for (const tell of [...looks]) tell();
+  clock += seconds;
+  document.hidden = false;
+  for (const tell of [...looks]) tell();
+  s.resumed(seconds * 1000);
+  await settle();
+}
+
+test('when she comes back to a locked iPad, Chase says the fact again and its picture starts again', async () => {
+  const s = open(), stop = s.bodies.mercury;
+  await hear(s, 'mercury', 2);
+  await play(s, 0.6);
+  const start = seen(stop);
+  await play(s, 3.4);
+  assert.ok(!same(seen(stop), start), 'the picture has not moved on');
+  heard = [];
+  await away(s, 300);
+  await play(s, 0.6);
+  assert.deepEqual(heard.map((h) => h.line), [SPACE_FACTS.mercury[2]]);
+  assert.ok(same(seen(stop), start), 'the picture has run on without her');
+  await play(s, 15);
+  assert.equal(s.visiting, 'mercury', 'she is sent away before she has had time to look');
+  s.exit();
+});
+
+test('locked while Chase says the name: on return she hears the fact and sees its picture', async () => {
+  const s = open();
+  await land(s, 'comet');
+  await play(s, 1);
+  heard = [];
+  await away(s, 60);
+  assert.ok(await pictureIn(s, 1) !== null, 'no picture');
+  assert.deepEqual(heard.map((h) => h.line), [SPACE_FACTS.comet[1]]);
+  s.exit();
+});
+
+test('locked on the way to a stop: she lands there and hears its name as always', async () => {
+  const s = open();
+  s.tapStop('comet');
+  await play(s, 0.5);
+  heard = [];
+  await away(s, 60);
+  for (let i = 0; i < 200 && !(s.visiting && !s.cameraMove); i++) await play(s, 0.05, 0.05);
+  await play(s, 3);
+  assert.deepEqual(heard.map((h) => h.line), SPACE_FACTS.comet.slice(0, 2));
+  s.exit();
+});
+
 test('a picture comes with its fact and leaves with it', async () => {
   const s = open();
   for (const kind of ROAD_ORDER) {

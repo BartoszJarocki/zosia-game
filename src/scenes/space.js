@@ -496,6 +496,7 @@ export class Space extends AreaMap {
   /** The picture of the fact she hears now takes the place of the last one. */
   showFact() {
     this.clearShow();
+    this.hud?.fact(this.factIndex);
     const kind = this.visiting, build = FACT_SHOWS[kind]?.[this.factIndex], key = `${kind} ${this.factIndex}`;
     if (!build) return;
     if (!this.shows.has(key)) this.shows.set(key, build(this.artOf(kind)));
@@ -531,7 +532,6 @@ export class Space extends AreaMap {
 
   react() {
     const kind = this.visiting, body = this.bodies[kind];
-    this.hud?.fact(this.factIndex);
     sfx.pop();
     this.showFact();
     if (this.show) return;
@@ -560,11 +560,7 @@ export class Space extends AreaMap {
         if (this.factIndex < this.facts[stop].length - 1) return this.fact();
         return this.backToMap(nextPlanet);
       },
-      onReplay: () => {
-        if (!active()) return;
-        this.showFact();
-        say(this.facts[stop][this.factIndex]);
-      },
+      onReplay: () => { if (active()) this.replay(); },
       onPlay: PLACES[stop]?.game ? () => { if (active()) this.game.startMission(stop); } : null,
       onLand: stop === this.home ? () => { if (active()) return this.returnHome(); } : null,
     });

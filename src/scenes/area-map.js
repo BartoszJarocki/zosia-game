@@ -304,6 +304,13 @@ export class AreaMap extends Stage {
     say(lines[this.factIndex]);
   }
 
+  /** The fact and its picture again, from the beginning. */
+  replay() {
+    this.activity();
+    this.showFact();
+    say(this.facts[this.visiting][this.factIndex]);
+  }
+
   showMap() {
     this.road.visible = true;
     Object.values(this.bodies).forEach((g) => { g.visible = true; });
@@ -412,6 +419,7 @@ export class AreaMap extends Stage {
     if (this.idleAt) this.idleAt += ms;
     if (this.inviteAt) this.inviteAt += ms;
     if (this.nudgeAt) this.nudgeAt += ms;
+    if (this.state === 'visiting' && !this.cameraMove) this.replay();
   }
 
   exit() {
