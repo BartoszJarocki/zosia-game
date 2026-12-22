@@ -26,6 +26,7 @@ globalThis.__numbers = [];
 // Exercise the real Stage and scene builders without a WebGL context or audio device.
 const engine = readFileSync(root + '/src/engine.js', 'utf8');
 const base = engine.slice(engine.indexOf('export class Stage'), engine.indexOf('\nlet current'));
+const hopSource = engine.slice(engine.indexOf('export function hop('), engine.indexOf('/** "I felt that"'));
 registerHooks({ load(url, context, next) {
   let source;
   if (url.endsWith('?raw')) source = `export default ${JSON.stringify(readFileSync(new URL(url), 'utf8'))};`;
@@ -33,19 +34,21 @@ registerHooks({ load(url, context, next) {
     export const camera = new THREE.PerspectiveCamera(42, 1180 / 820, 0.1, 500);
     export const renderer = { domElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: innerWidth, height: innerHeight }) }, info: { autoReset: true, render: { calls: 0 }, reset() {} }, getRenderTarget() { return null; }, setRenderTarget() {}, render() {} };
     export const ease = { inOut: (x) => x, linear: (x) => x };
-    export const animate = async (ms, fn) => { for (let i = 0; i <= 20; i++) fn(i / 20); };
-    export const hop = async () => {}; export const wait = async () => {};
+    export const animate = async (ms, fn) => { if (ms === globalThis.__heldMs) await globalThis.__held; for (let i = 0; i <= 20; i++) { fn(i / 20); globalThis.__onStep?.(ms, i); } };
+    export const wait = async () => {};
+    ${hopSource}
     ${base}`;
   if (url.endsWith('/src/audio.js')) source = 'export const say = async (s) => { globalThis.__lines.push([s].flat().join(" ")); }; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = { pop() {}, whoosh() {} };';
-  if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; }; export const launchHud = () => ({ number(n) { globalThis.__numbers.push(n); }, start(fn) { globalThis.__start = fn; }, remove() {} });';
+  if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; globalThis.__huds = (globalThis.__huds || 0) + 1; }; export const launchHud = () => ({ number(n) { globalThis.__numbers.push(n); }, start(fn) { globalThis.__start = fn; }, remove() {} });';
   if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const checkAttention = () => { globalThis.__checks++; if (globalThis.__attention === "finish") s.endedEarly = true; return globalThis.__attention; };';
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
-const { Space, ROAD_ORDER, LAYOUT } = await import(root + '/src/scenes/space.js');
+const { Space, ROAD_ORDER, LAYOUTS, layoutFor, mapView } = await import(root + '/src/scenes/space.js');
 const { SPACE_FACTS, SPACE_LINES, SPACE_TO } = await import(root + '/src/lang/pl.js');
 const { PLACES } = await import(root + '/src/places.js');
 const { getSession } = await import(root + '/src/session/session.js');
+const { createSession } = await import(root + '/src/session/director.js');
 const { getVisited } = await import(root + '/src/progress.js');
 const { camera } = await import(root + '/src/engine.js');
 const { optimizeScene } = await import(root + '/src/fx/optimize.js');
@@ -92,10 +95,10 @@ test('the built map keeps its rocket, discs and bouncing star inside the margins
         frame(s);
         const rocket = visibleBounds(s.rocket);
         assert.ok(margin(rocket), `${w}x${h} ${here}: rocket margin`);
-        for (const [kind, { at, disc }] of Object.entries(LAYOUT)) {
+        for (const [kind, { at, disc }] of Object.entries(layoutFor(w, h))) {
           const points = Array.from({ length: 64 }, (_, i) => {
             const a = i / 64 * Math.PI * 2;
-            return new THREE.Vector3(at[0] + Math.cos(a) * (disc + 0.18), -0.02, at[2] + Math.sin(a) * (disc + 0.18));
+            return new THREE.Vector3(at[0] + Math.cos(a) * (disc + 0.18), at[1] - 0.02, at[2] + Math.sin(a) * (disc + 0.18));
           });
           const pad = screenBounds(points);
           assert.ok(margin(pad), `${w}x${h} ${kind}: disc margin`);
@@ -362,4 +365,206 @@ test('map entries check attention once; idle invitations never force a finale fl
   assert.equal(session.endedEarly, true);
   assert.ok(globalThis.__lines.includes('Robi się późno. Wracamy do domu!'));
   finish.exit();
+});
+
+function wideMap(game = {}, opts = {}) {
+  Object.assign(getSession(), createSession(1), { visited: {}, endedEarly: false });
+  globalThis.__attention = 'ok';
+  globalThis.__onStep = null;
+  turn({ resize() {} }, ...WIDE_IPAD);
+  return new Space(game, opts);
+}
+
+/** She holds the iPad the other way: the engine reshapes the camera, then the map hears the resize (several times on an iPad). */
+function turn(s, width, height, events = 1) {
+  globalThis.innerWidth = width;
+  globalThis.innerHeight = height;
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  for (let i = 0; i < events; i++) s.resize();
+}
+const UPRIGHT_IPAD = [1024, 1366], WIDE_IPAD = [1366, 1024];
+const onScreen = (s) => { frame(s); return Object.fromEntries(s.stopsOnScreen().map((c) => [c.kind, c])); };
+const nearestStop = (s) => {
+  const stops = onScreen(s), p = s.rocket.position.clone().project(camera);
+  const x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
+  return Object.values(stops).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0].kind;
+};
+/** The road she sees climbs from the Sun to the stars and never crosses itself. */
+function assertUpright(s, stops = onScreen(s)) {
+  assert.equal(Object.keys(stops).length, 14);
+  for (const c of Object.values(stops)) assert.ok(c.x - c.r >= 0 && c.x + c.r <= innerWidth && c.y - c.r >= 0 && c.y + c.r <= innerHeight, `${c.kind} off screen`);
+  for (let i = 3; i < ROAD_ORDER.length; i++) assert.ok(stops[ROAD_ORDER[i]].y < stops[ROAD_ORDER[i - 3]].y, `${ROAD_ORDER[i]} is not above ${ROAD_ORDER[i - 3]}`);
+  const road = s.curve.getSpacedPoints(300).map((p) => p.clone().project(camera));
+  const side = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  for (let i = 0; i + 1 < road.length; i++) for (let j = i + 2; j + 1 < road.length; j++) {
+    const [a, b, c, d] = [road[i], road[i + 1], road[j], road[j + 1]];
+    assert.ok(side(a, b, c) === side(a, b, d) || side(c, d, a) === side(c, d, b), 'the road crosses itself');
+  }
+}
+
+test('turning the iPad on the map draws the other road, keeps the rocket at its stop and moves the names with the stops', async () => {
+  const s = wideMap();
+  s.enter(); s.collect(); frame(s);
+  await s.tapStop('saturn');
+  await s.backToMap();
+  const wide = onScreen(s), parked = s.rocket.position.clone();
+  turn(s, ...UPRIGHT_IPAD, 3);
+  assertUpright(s);
+  assert.equal(s.at, 'saturn');
+  assert.equal(nearestStop(s), 'saturn');
+  const stops = onScreen(s);
+  for (const { kind, x, y } of globalThis.__hud.labels) {
+    const at = { x: x / 100 * innerWidth, y: y / 100 * innerHeight };
+    assert.ok(Math.abs(at.x - stops[kind].x) < 20 && at.y > stops[kind].y, `the name of ${kind} is not under it`);
+  }
+  turn(s, ...WIDE_IPAD, 3);
+  const back = onScreen(s);
+  for (const kind of ROAD_ORDER) assert.ok(Math.hypot(back[kind].x - wide[kind].x, back[kind].y - wide[kind].y) < 1, `${kind} is back`);
+  assert.ok(s.rocket.position.distanceTo(parked) < 1e-6, 'the rocket is back where it waited');
+  s.exit();
+});
+
+test('twenty turns leave nothing behind, and several resize events in one turn build the road once', () => {
+  const s = wideMap();
+  s.enter(); s.collect(); optimizeScene(s.scene);
+  const alive = new Set();
+  let freed = 0;
+  const count = () => s.scene.traverse((o) => {
+    for (const thing of [o.geometry, ...[o.material].flat().map((m) => m?.map)]) {
+      if (!thing || alive.has(thing)) continue;
+      alive.add(thing);
+      thing.addEventListener('dispose', () => { alive.delete(thing); freed++; });
+    }
+  });
+  count();
+  const sizes = [], frees = [];
+  for (let i = 1; i <= 20; i++) {
+    freed = 0;
+    turn(s, ...(i % 2 ? UPRIGHT_IPAD : WIDE_IPAD), i < 11 ? 1 : 5);
+    count();
+    sizes.push(alive.size);
+    frees.push(freed);
+  }
+  assert.equal(sizes[19], sizes[1], 'geometries and textures after turn 20 as after turn 2');
+  assert.equal(frees[19], frees[1], 'five events free no more than one');
+  s.exit();
+});
+
+test('a turn during a flight ends the flight at the stop she tapped, on the new road', async () => {
+  const s = wideMap();
+  s.enter(); s.collect(); frame(s);
+  globalThis.__onStep = (ms, i) => {
+    if (ms <= 1100) return;
+    if (i === 10) turn(s, ...UPRIGHT_IPAD, 2);
+    if (i === 11) assert.ok(s.rocket.userData.flame.visible, 'the flame stays lit');
+    if (i === 20) globalThis.__onStep = null;
+  };
+  await s.tapStop('neptune');
+  assert.equal(s.visiting, 'neptune');
+  await s.backToMap();
+  assertUpright(s);
+  assert.equal(s.at, 'neptune');
+  assert.equal(nearestStop(s), 'neptune');
+  s.exit();
+});
+
+test('a turn during a visit leaves her planet, its picture and its words alone, and the map is upright when she leaves', async () => {
+  const s = wideMap();
+  s.enter(); s.collect(); frame(s);
+  await s.tapStop('mercury');
+  globalThis.__hud.onNext();
+  assert.ok(s.show, 'the second fact of Mercury has a picture');
+  const picture = s.show, lines = globalThis.__lines.length, huds = globalThis.__huds;
+  const place = () => { frame(s); return s.bodies.mercury.getWorldPosition(new THREE.Vector3()).project(camera); };
+  const wide = place();
+  turn(s, ...UPRIGHT_IPAD, 3);
+  const tall = place();
+  assert.ok(Math.abs(wide.x - tall.x) < 0.05 && Math.abs(wide.y - tall.y) < 0.05, 'the planet stays in the middle');
+  assert.equal(s.show, picture);
+  assert.equal(picture.parent.parent, s.bodies.mercury);
+  assert.equal(globalThis.__lines.length, lines, 'nothing is said again');
+  assert.equal(globalThis.__huds, huds, 'what she is reading, and the planets lighting up in turn, are not replaced');
+  globalThis.__onStep = (ms, i) => {
+    if (ms !== 1100 || i !== 0) return;
+    const now = s.bodies.mercury.getWorldPosition(new THREE.Vector3());
+    frame(s);
+    const seen = now.project(camera);
+    assert.ok(Math.abs(seen.x) < 0.05 && Math.abs(seen.y) < 0.2, `her planet jumps to ${seen.x.toFixed(2)}, ${seen.y.toFixed(2)} as the camera leaves`);
+    globalThis.__onStep = null;
+  };
+  await s.backToMap();
+  assertUpright(s);
+  assert.equal(nearestStop(s), 'mercury');
+  s.exit();
+});
+
+for (const [name, leave] of [['back to the map', (s) => s.backToMap()], ['home', (s) => s.returnHome()]]) {
+  test(`a turn while the camera glides ${name} ends on the upright map`, async () => {
+    const s = wideMap({ hub() {} });
+    s.enter(); s.collect(); frame(s);
+    await s.tapStop('mars');
+    let end = null;
+    globalThis.__onStep = (ms, i) => {
+      if (ms > 1100 || ms < 800) return;
+      if (i === 10) turn(s, ...UPRIGHT_IPAD, 2);
+      if (i === 20) end = s.view.pos.clone();
+    };
+    await leave(s);
+    globalThis.__onStep = null;
+    const upright = mapView(...UPRIGHT_IPAD, s.at, s.suggested);
+    assert.ok(end.distanceTo(upright.pos) < 2, `the glide ends ${end.distanceTo(upright.pos).toFixed(1)} from the upright map`);
+    s.exit();
+  });
+}
+
+test('a turn during the flight home frames the upright road and still lands her on the island', async () => {
+  let landed = 0;
+  const s = wideMap({ hub() { landed++; } });
+  s.enter(); s.collect(); frame(s);
+  await s.tapStop('jupiter');
+  await s.backToMap();
+  globalThis.__onStep = (ms, i) => { if (ms > 1100 && i === 10) { globalThis.__onStep = null; turn(s, ...UPRIGHT_IPAD, 2); } };
+  await s.returnHome();
+  assert.equal(landed, 1);
+  frame(s);
+  assert.equal(s.at, 'earth');
+  const upright = mapView(...UPRIGHT_IPAD, 'earth');
+  assert.ok(s.view.pos.distanceTo(upright.pos) < 2, `the camera is ${s.view.pos.distanceTo(upright.pos).toFixed(1)} from the upright map`);
+  s.exit();
+});
+
+test('a turn during the launch leaves the rocket on its pad, and the map comes up upright', async () => {
+  const s = wideMap({ hub() {} }, { launch: true });
+  s.enter(); s.collect(); optimizeScene(s.scene);
+  await new Promise(setImmediate);
+  const pad = s.rocket.position.clone();
+  turn(s, ...UPRIGHT_IPAD, 3);
+  assert.deepEqual(s.rocket.position.toArray(), pad.toArray());
+  globalThis.__start();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(s.state, 'waiting');
+  assertUpright(s);
+  assert.equal(nearestStop(s), 'earth');
+  s.exit();
+});
+
+test('a planet caught in the air by a turn lands where the upright road puts it', async () => {
+  const s = wideMap();
+  s.enter(); s.collect(); frame(s);
+  await s.tapStop('venus');
+  turn(s, ...UPRIGHT_IPAD);
+  let land;
+  globalThis.__held = new Promise((resolve) => { land = resolve; });
+  globalThis.__heldMs = 600;
+  await s.tapStop('venus'); // (the planet hops)
+  await s.backToMap();
+  land();
+  await new Promise(setImmediate);
+  globalThis.__heldMs = null;
+  const stop = s.curve.getPoint(ROAD_ORDER.indexOf('venus') / (ROAD_ORDER.length - 1));
+  assert.ok(s.bodies.venus.position.distanceTo(stop) < LAYOUTS.portrait.venus.r, 'Venus is off its stop on the road');
+  assertUpright(s);
+  s.exit();
 });

@@ -51,7 +51,7 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
-const { Space, ROAD_ORDER, LAYOUT } = await import('../src/scenes/space.js');
+const { Space, ROAD_ORDER, LAYOUTS } = await import('../src/scenes/space.js');
 const { FACT_SHOWS } = await import('../src/world/space-facts.js');
 const { unlockAudio } = await import('../src/audio.js');
 const { camera } = await import('../src/engine.js');
@@ -365,7 +365,7 @@ test('one rock comes down from outside on Mercury and leaves one crater where it
   await land(s, 'mercury');
   const before = seen(s.scene), fresh = () => [...seen(s.scene)].filter((o) => !before.has(o) && !before.has(o.parent));
   await next();
-  const rocks = new Set(), depth = () => place([...rocks][0]).distanceTo(stop.position) / LAYOUT.mercury.r;
+  const rocks = new Set(), depth = () => place([...rocks][0]).distanceTo(stop.position) / LAYOUTS.landscape.mercury.r;
   let hit;
   for (let i = 0; i < 200 && (i < 10 || depth() > 1.1); i++) {
     await play(s, 0.02, 0.02);

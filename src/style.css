@@ -496,8 +496,7 @@ svg { display: block; }
 }
 .space-name:active { color: #ffde5c; }
 @media (max-aspect-ratio: 1/1) {
-  .space-name { font-size: 2vw; }
-  .space-map .space-heading { top: 12vh; }
+  .space-name { font-size: 2.4vw; }
   .planet-order { font-size: min(6vw, 54px); }
 }
 @media (max-width: 580px) {
