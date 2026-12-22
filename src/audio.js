@@ -124,17 +124,27 @@ const manifestReady = fetch('/voice/manifest.json')
   .then((m) => { clips = new Set(m?.clips || []); })
   .catch(() => { clips = new Set(); });
 
+// Decoded clips are large, so only the latest are kept, least recently used first. The service worker has
+// every file, so a dropped one decodes again with no network.
 const buffers = new Map();
+const MAX_CLIPS = 40;
+let line = new Set(); // the clips of the line being said, playing or still to play: never dropped
 const keyFor = (text) => clipKey(text, CONFIG);
 function loadClip(key) {
-  if (!buffers.has(key)) {
-    const p = fetch(`/voice/${key}.mp3`)
+  let p = buffers.get(key);
+  if (!p) {
+    p = fetch(`/voice/${key}.mp3`)
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then((b) => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
     p.catch(() => buffers.delete(key));
-    buffers.set(key, p);
   }
-  return buffers.get(key);
+  buffers.delete(key);
+  buffers.set(key, p); // (a Map keeps the order of insertion: this is now the newest)
+  for (const old of buffers.keys()) {
+    if (buffers.size <= MAX_CLIPS) break;
+    if (!line.has(old)) buffers.delete(old);
+  }
+  return p;
 }
 
 /** Warm up clips we're about to need (no-op before audio is unlocked). */
@@ -202,6 +212,7 @@ export async function say(segments) {
   const parts = [segments].flat().filter(Boolean);
   globalThis.__sayLog?.push(parts.join(' ')); // tests: what was said (set window.__sayLog = [])
   const token = ++speakToken;
+  line = new Set(parts.map(keyFor));
   stopVoice();
   await manifestReady;
   if (document.hidden) { await shown(); if (token !== speakToken) return; } // (a line asked for while she's away waits for her)
