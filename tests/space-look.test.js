@@ -146,3 +146,24 @@ test('the sky is painted once for every game and leaves the GPU with the game', 
   }
   assert.equal(canvases.filter((c) => c.width === 2048).length, before);
 });
+
+const OPEN_SKY = ['mercury', 'venus', 'moon', 'jupiter', 'saturn', 'pluto', 'blackhole', 'comet', 'stars'];
+
+test('a game she has left lets go of the sky, so nothing keeps that game in memory', () => {
+  for (const kind of OPEN_SKY) {
+    const s = build(kind), sky = s.scene.getObjectByName('sky');
+    leave(s);
+    assert.ok(sky.parent === null, `${kind} is still held`);
+  }
+});
+
+test('the next game keeps its sky, whether it is built after the last one is left or before', () => {
+  const first = build('venus');
+  leave(first);
+  const next = build('saturn');
+  assert.ok(next.scene.getObjectByName('sky'), 'built after');
+  const early = build('stars');
+  leave(next);
+  assert.ok(early.scene.getObjectByName('sky'), 'built before');
+  leave(early);
+});
