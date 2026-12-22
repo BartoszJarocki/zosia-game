@@ -97,9 +97,9 @@ test('after a slow spell the page shows the lower tier and only what was measure
   stored.clear();
   const post = new Post(renderer, {});
   play(post, 3.1, 25);
-  assert.match(line(open()), /low graphics · frame rate not measured yet/);
-  play(post, 4, 30);
-  assert.match(line(open()), /low graphics · 30 frames a second in the last minute of busy play \(lowest 30\)/);
+  assert.match(line(open()), /sharp graphics · frame rate not measured yet/);
+  play(post, 4, 50); // (the last slow frames of the change fall into the first window at sharp)
+  assert.match(line(open()), /sharp graphics · (49|50) frames a second in the last minute of busy play \(lowest \1\)/);
 });
 
 test('"Copy progress" copies the tier, the frame rate and the screen next to the build', async () => {

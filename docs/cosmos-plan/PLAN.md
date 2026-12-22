@@ -141,6 +141,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Leave `antialias: true` in `src/engine.js`. The tiers without effects draw straight to the canvas and need it.
 - [ ] Add a tier `sharp` between `medium` and `low` in `QUALITY`. It has no effect passes and a pixel ratio of up to 2. A device too slow for `medium` then loses the glow and the blur before it loses the sharp picture. Today `low` draws a quarter of the iPad's pixels.
 - [ ] A device already stored as `low` or `low-locked` climbs to `sharp` through the normal rule for fast frames.
+- [ ] Within one day no stored value comes back, so the changes end after six at most. On a new day a device may try one step up again, because Low Power Mode or a hot iPad looks like a slow one.
 
 **You see.**
 
@@ -170,7 +171,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Metric. Median frame time in ms at `high`, Cone Road and Jupiter, drawn at the head and on trunk.
 - [ ] Probe. `node tools/playtest/frame-cost.mjs cones jupiter`, trunk and head interleaved, 7 runs per side, with no other browser open.
 - [ ] Baseline. Record trunk first. This review measured 9.31 ms today and 5.36 ms for the prototype on Cone Road.
-- [ ] Rule. Head above 70% of trunk on Cone Road at `high` or `medium` fails. `sharp` above 60% of the head's own `medium` on Cone Road, the island or Jupiter also fails.
+- [ ] Rule. Head above 70% of trunk on Cone Road at `high` or `medium` fails. `sharp` above 60% of the head's own `medium` in GPU time, by timer query, on Cone Road, the island or Jupiter also fails. Total frame time hides the step, because the processor and the GPU work side by side.
 
 **Review gate.** None. `aa` is not review-gated.
 
@@ -398,8 +399,8 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 
 - [ ] Metric. Seconds from a repeat visit to an answerable question.
 - [ ] Probe. `npm run playcheck` rule 4 for Mercury, Moon, Saturn, Jupiter, Pluto and the Lighthouse, at trunk and head.
-- [ ] Baseline. Record trunk first. The review measured 5.5 to 9.5 s until the question opens. A right tap counts only later, 12.0 s on Mercury, 9.0 s on the Moon and 13.0 s at the Lighthouse.
-- [ ] Rule. Any of the six over 6 s fails. Opening the question earlier while she still cannot answer does not count.
+- [ ] Baseline. Record trunk first. The baseline from `gate` reads 12.0 s on Mercury, 7.9 on the Moon, 6.3 on Saturn, 6.7 on Jupiter, 9.1 on Pluto and 10.7 at the Lighthouse.
+- [ ] Rule. Any of the six over 6 s, or over 60% of trunk, fails. Take the median of 3 runs, because some games draw a random question. Opening the question earlier while she still cannot answer does not count.
 
 **Review gate.** The operator reviews before merge.
 

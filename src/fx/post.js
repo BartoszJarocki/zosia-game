@@ -7,6 +7,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { QUALITY, createWatch, judgeFrame, createRate, measureRate } from './quality.js';
 
 const TiltShader = {
@@ -46,8 +47,31 @@ const GradeShader = {
     }`,
 };
 
+// Only the scene has edges to smooth. The passes after it fill the screen, where samples cost time and change nothing.
+class SmoothedRenderPass extends RenderPass {
+  constructor(camera) {
+    super(null, camera);
+    this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false });
+    this.copy = new ShaderPass(CopyShader);
+  }
+
+  setSize(width, height) { this.target.setSize(width, height); }
+
+  render(renderer, writeBuffer, readBuffer) {
+    super.render(renderer, writeBuffer, this.target); // (three resolves the samples as this draw ends)
+    this.copy.render(renderer, readBuffer, this.target);
+  }
+
+  dispose() {
+    this.target.dispose();
+    this.copy.dispose();
+  }
+}
+
 // (-v2: the first watcher took the calm 30 fps for a slow device, so what it stored, its lock included, is dropped)
 const QKEY = 'pup-patrol-quality-v2';
+const DAYKEY = 'pup-patrol-quality-day'; // when that was last used, as the device's local date
+const today = () => new Date().toDateString();
 const FPSKEY = 'pup-patrol-frame-rate';
 const KEPT_WINDOWS = 20; // about a minute of busy play
 
@@ -72,16 +96,26 @@ export function graphicsReport() {
   return { tier, rate };
 }
 
+/** The stored quality, moved on by its newDay at the first start of a new day. */
+function startingQuality() {
+  let quality;
+  try {
+    quality = localStorage.getItem(QKEY);
+    const day = localStorage.getItem(DAYKEY);
+    localStorage.setItem(DAYKEY, today()); // (first: a day that cannot be kept must not give a new try at every start)
+    const retry = day && day !== today() && QUALITY[quality]?.newDay;
+    if (retry) localStorage.setItem(QKEY, (quality = retry));
+  } catch {}
+  return quality;
+}
+
 export class Post {
   constructor(renderer, camera, preferred = 'auto') {
     this.renderer = renderer;
     this.camera = camera;
     this.scene = null;
     this.auto = preferred === 'auto';
-    let quality = preferred;
-    if (this.auto) {
-      try { quality = localStorage.getItem(QKEY); } catch {}
-    }
+    const quality = this.auto ? startingQuality() : preferred;
     this.quality = Object.hasOwn(QUALITY, quality) ? quality : 'medium';
     this.watcher = createWatch();
     this.rate = createRate();
@@ -93,7 +127,7 @@ export class Post {
   build() {
     const r = this.renderer;
     const dpr = window.devicePixelRatio || 1;
-    r.setPixelRatio({ low: 1, medium: Math.min(dpr, 1.5), high: Math.min(dpr, 2) }[this.tier]);
+    r.setPixelRatio({ low: 1, sharp: Math.min(dpr, 2), medium: Math.min(dpr, 1.5), high: Math.min(dpr, 2) }[this.tier]);
     if (this.composer) {
       for (const pass of this.composer.passes) pass.dispose();
       this.bloom.materialHighPassFilter.dispose(); // Three r186 omits it from UnrealBloomPass.dispose().
@@ -102,11 +136,11 @@ export class Post {
     }
     const w = window.innerWidth, h = window.innerHeight;
     r.setSize(w, h);
-    if (this.tier === 'low') return;
+    if (this.tier === 'low' || this.tier === 'sharp') return;
 
-    const rt = new THREE.WebGLRenderTarget(w * r.getPixelRatio(), h * r.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 });
+    const rt = new THREE.WebGLRenderTarget(w * r.getPixelRatio(), h * r.getPixelRatio(), { type: THREE.HalfFloatType, depthBuffer: false });
     const c = (this.composer = new EffectComposer(r, rt));
-    this.renderPass = new RenderPass(null, this.camera);
+    this.renderPass = new SmoothedRenderPass(this.camera);
     c.addPass(this.renderPass);
     // high threshold: only truly bright things (stars, sparkles, lamps) glow
     this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.45, 0.35, 2.4);
@@ -147,11 +181,11 @@ export class Post {
   /** full: this frame and the one before were rendered at full rate (not the calm 30 fps). elapsed: dt before the engine's cap. */
   render(dt, full, elapsed) {
     if (!this.scene) return;
+    this.watch(dt, full, elapsed); // (first: a tier change blanks the canvas, and this frame must still fill it)
     if (this.composer) {
       this.bloom.enabled = this.opts.bloom?.() ?? true;
       this.composer.render(dt);
     } else this.renderer.render(this.scene, this.camera);
-    this.watch(dt, full, elapsed);
   }
 
   // adapt quality to the device (only in 'auto')
@@ -167,7 +201,7 @@ export class Post {
     if (!next) return;
     this.quality = next;
     this.rate = createRate(); // (a rate belongs to one tier)
-    try { localStorage.setItem(QKEY, next); } catch {}
+    try { localStorage.setItem(QKEY, next); localStorage.setItem(DAYKEY, today()); } catch {}
     this.build();
   }
 }

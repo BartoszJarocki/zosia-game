@@ -6,12 +6,21 @@ const WINDOW_S = 3;  // judge every 3 s of full-rate frames
 const SLOW_FPS = 42; // under this: step down
 const FAST_FPS = 57; // over this two windows in a row: step up
 
+// What is stored → the tier it draws, where a slow or a fast verdict moves it, and (newDay) what it becomes on the first
+// start of a new day. Within a day no path returns to a value it has left, so no device goes up and down for ever.
+// From low the only way up that day is one climb to sharp. Low Power Mode or a hot iPad looks like a slow device, so a
+// new day lets a device that fell try one step up again, never back to high.
+// sharp: the full-resolution picture without effects, for a device too slow for them.
 export const QUALITY = {
   high: { tier: 'high', slow: 'medium-locked' },
-  medium: { tier: 'medium', slow: 'low', fast: 'high' },
-  low: { tier: 'low', fast: 'medium' },
-  'medium-locked': { tier: 'medium', slow: 'low-locked' },
-  'low-locked': { tier: 'low', fast: 'medium-locked' },
+  medium: { tier: 'medium', slow: 'sharp', fast: 'high' },
+  sharp: { tier: 'sharp', slow: 'low', fast: 'medium-locked' },
+  low: { tier: 'low', fast: 'sharp-final' },
+  'medium-locked': { tier: 'medium', slow: 'sharp-locked' },
+  'sharp-locked': { tier: 'sharp', slow: 'low', newDay: 'sharp' },
+  'sharp-final': { tier: 'sharp', slow: 'low-final', newDay: 'sharp' },
+  'low-final': { tier: 'low', newDay: 'low' },
+  'low-locked': { tier: 'low', fast: 'sharp-final' }, // (only stored by versions without sharp)
 };
 
 export const createWatch = () => ({ frames: 0, seconds: 0, fastWindows: 0 });

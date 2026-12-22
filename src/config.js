@@ -29,7 +29,7 @@ export const CONFIG = {
   // v3 only takes stability: 0 creative · 0.5 natural · 1 robust. (v2 also takes similarity_boost, style, speed.)
   voiceSettings: { stability: 0.5 },
   voicePause: 350,          // ms of silence between spoken segments
-  quality: 'auto',          // graphics: 'auto' | 'high' | 'medium' | 'low'
+  quality: 'auto',          // graphics: 'auto' | 'high' | 'medium' | 'sharp' | 'low'
 
   // Her 3D look: blonde hair pulled back, green clips, pink flower T-shirt.
   avatar: {
