@@ -14,6 +14,7 @@ const ndc = new THREE.Vector2();
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const hit = new THREE.Vector3();
 let active = null;
+let moved = false; // the finger holding it has carried it past TAP_PX: a drag, not a resting thumb
 
 /** Where the pointer meets the horizontal plane y = height (world coords), or null. */
 export function pointOnPlane(e, camera, dom, height) {
@@ -27,14 +28,15 @@ export function pointOnPlane(e, camera, dom, height) {
 /** Begin dragging obj from this pointerdown. */
 export function startDrag(obj, e, { camera, dom, isAlive, wake = () => {}, answer = (handle) => handle() }) {
   const d = obj.userData.drag;
-  // Another finger holds something, often a resting thumb. This one cannot drag, so its thing gets a tap.
-  if (active) { answer(() => { if (obj !== active) d.onTap?.(obj); }); return; }
+  // Another finger holds something. This one cannot drag. Beside a resting thumb its thing gets a tap; beside a
+  // real drag it is a palm coming down, which answers nothing.
+  if (active) { answer(() => { if (obj !== active && !moved) d.onTap?.(obj); }); return; }
   const start = { x: e.clientX, y: e.clientY };
   const from = obj.position.clone();
   const height = d.height ?? from.y;
   const grab = pointOnPlane(e, camera, dom, height);
   const offset = grab ? from.clone().sub(grab).setY(0) : new THREE.Vector3();
-  let moved = false;
+  moved = false;
   active = obj;
   const lift = d.lift ?? 0.4;
 

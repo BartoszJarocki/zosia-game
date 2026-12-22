@@ -81,3 +81,29 @@ test('a second finger on the thing already held does not tap it a second time', 
   resting.lift();
   assert.equal(resting.seen.taps, 1);
 });
+
+const moveTo = (id, x) => listeners.get('pointermove')({ ...finger(x, 500), pointerId: id });
+
+test('a palm landing on a piece while the first finger drags another does not tap it', (t) => {
+  const carrying = land(t, 1);
+  moveTo(1, 460);
+  moveTo(1, 401); // carried back to where it started: still a drag
+  const palm = land(t, 2);
+  palm.lift();
+  assert.equal(palm.seen.taps, 0);
+  carrying.lift();
+  assert.equal(palm.seen.taps, 0);
+  const next = land(t, 3);
+  const after = land(t, 4);
+  assert.equal(after.seen.taps, 1, 'the drag is over: a resting finger lets the next one tap again');
+  after.lift();
+  next.lift();
+});
+
+test('a resting finger that only jiggles still lets a second finger tap', (t) => {
+  const resting = land(t, 1);
+  moveTo(1, 408);
+  assert.equal(land(t, 2).seen.taps, 1);
+  resting.lift();
+  assert.equal(resting.seen.taps, 1);
+});
