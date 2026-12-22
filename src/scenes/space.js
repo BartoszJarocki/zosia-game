@@ -392,7 +392,6 @@ const SPACE = {
 export class Space extends AreaMap {
   constructor(game, opts = {}) {
     super(game, SPACE, opts);
-    this.layout = layoutFor(globalThis.innerWidth || 1180, globalThis.innerHeight || 820);
     this.shows = new Map(); // the pictures of facts heard on this trip, kept so hearing one again is instant
     this.show = null;
     this.frame = new THREE.Group(); // where a picture is shown: in the middle of the stop, facing her
@@ -401,6 +400,11 @@ export class Space extends AreaMap {
   addBackdrop() { addSpace(this.scene); }
 
   orient() { return { face: MAP_FACE.clone(), right: MAP_RIGHT.clone(), up: MAP_UP.clone() }; }
+
+  enter() {
+    this.layout = layoutFor(innerWidth, innerHeight);
+    super.enter();
+  }
 
   makeRoad(curve) {
     this.map.add(makeSky());
