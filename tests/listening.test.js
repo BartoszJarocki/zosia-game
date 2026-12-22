@@ -70,6 +70,8 @@ const { CONFIG } = await import('../src/config.js');
 const { T } = await import('../src/lang/pl.js');
 const { getSession, startSession } = await import('../src/session/session.js');
 const { LookoutMission } = await import('../src/scenes/lookout.js');
+const { StonesMission } = await import('../src/scenes/stones.js');
+const { MoonMission } = await import('../src/scenes/moon.js');
 
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
 const until = async (predicate, what) => {
@@ -81,17 +83,18 @@ const said = (line) => [line].flat().join(' ');
 const started = (from) => voice.lines.slice(from).map((l) => l.text);
 const tapBubble = async () => { globalThis.__bubble.onTap(); await flush(); };
 
-async function lookout(t, level) {
+async function mission(t, Scene, level) {
   Object.assign(globalThis, { __held: false, __bounces: 0 });
   Object.assign(voice, { lines: [], now: null });
   CONFIG.level = level;
   startSession();
-  const s = new LookoutMission({ home() {}, startMission() {} });
+  const s = new Scene({ home() {}, startMission() {} });
   s.build(); s.collect();
   await s.landed;
   t.after(() => { s.alive = false; s.exit(); voice.stop(); });
   return s;
 }
+const lookout = (t, level) => mission(t, LookoutMission, level);
 
 /** The first ride of `level`, its story and its question heard to the end. */
 async function firstRide(t, level = 3) {
@@ -163,4 +166,88 @@ test('the die bubble lets "Dotknij kostki!" and the number on the die finish', a
   die.userData.onTap(die);
   await until(() => voice.now, 'the number on the die');
   await unbroken('the number');
+});
+
+/** The second wrong floor a moment after the first, while its "no" is still being said. */
+async function twoQuickWrongs(s) {
+  await wrongFloor(s);
+  const no = voice.now, lines = voice.lines.length;
+  await wrongFloor(s);
+  return { no, lines };
+}
+const lit = (s) => s.signs[s.last - 1].userData.halo.material.opacity;
+
+test('a clue brought by a quick wrong tap shows at once and is said when the "no" has been said', async (t) => {
+  const s = await firstRide(t);
+  assert.equal(lit(s), 0);
+  const { no, lines } = await twoQuickWrongs(s);
+  assert.deepEqual([lit(s), started(lines), no.cut], [1, [], false]);
+  await heard();
+  assert.deepEqual(started(lines), [said(T.kittenLook())]);
+});
+
+test('a right answer while the clue waits wins: the clue is never said', async (t) => {
+  const s = await firstRide(t);
+  const { lines } = await twoQuickWrongs(s);
+  s.onPress(s.last);
+  await flush();
+  voice.stop();
+  await flush();
+  assert.ok(!started(lines).includes(said(T.kittenLook())));
+});
+
+test('leaving while the clue waits drops it', async (t) => {
+  const s = await firstRide(t);
+  const { lines } = await twoQuickWrongs(s);
+  s.leaveTo(() => {});
+  await flush();
+  assert.deepEqual(started(lines), []);
+});
+
+test('a new "no" 1.5 s later still interrupts, and the clue it overtakes is not said', async (t) => {
+  let skipped = 0;
+  const real = performance.now.bind(performance);
+  t.mock.method(performance, 'now', () => real() + skipped);
+  const s = await firstRide(t);
+  const { no, lines } = await twoQuickWrongs(s);
+  skipped = 1600;
+  await wrongFloor(s);
+  assert.equal(no.cut, true);
+  await heard();
+  assert.deepEqual(started(lines).map((l) => /^Nie/.test(l)), [true]);
+});
+
+test('a clue that counts aloud by itself waits for the "no" too', async (t) => {
+  const s = await mission(t, StonesMission, 5);
+  s.round(0);
+  const stone = (n) => s.tappables.find((o) => o.userData.num === n && o.parent && !o.userData.gone);
+  await until(() => stone(1), 'the first stones');
+  await stone(1).userData.onTap(stone(1));
+  await until(() => s.last === 2 && s.learn.current?.skill === 'sequence', 'the second row');
+  await until(() => voice.now, 'its question');
+  while (voice.now) await heard();
+  const wrong = () => s.tappables.find((o) => o.userData.num !== undefined && o.userData.num !== s.last && o.parent && !o.userData.gone);
+  await wrong().userData.onTap(wrong());
+  await flush();
+  const no = voice.now, lines = voice.lines.length;
+  await wrong().userData.onTap(wrong());
+  await flush();
+  assert.deepEqual([started(lines), no.cut], [[], false]);
+  await heard();
+  assert.deepEqual(started(lines), [said(T.number(1))]);
+});
+
+test('a number she counts herself is said at once, also while a "no" is being said', async (t) => {
+  const s = await mission(t, MoonMission, 1);
+  s.howManyRound();
+  await until(() => s.phase === 'choosing', 'the tiles');
+  await heard();
+  const wrong = () => s.blocks.find((b) => b.userData.num !== s.last && b.parent);
+  await wrong().userData.onTap(wrong());
+  await wrong().userData.onTap(wrong());
+  await flush();
+  const lines = voice.lines.length;
+  s.prints[0].userData.onTap(s.prints[0]);
+  await flush();
+  assert.deepEqual(started(lines), [said(T.number(1))]);
 });

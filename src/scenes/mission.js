@@ -213,9 +213,21 @@ export class Mission extends Stage {
     const now = performance.now();
     this.aid.quietFrom = now;
     if (!feedback) return;
-    if (now - this.aid.noAt < NO_AGAIN_MS) { this.runAssist(action, [], { repeat: false }); return; }
+    if (now - this.aid.noAt < NO_AGAIN_MS) { // too soon for another "no": the help shows now, its words wait for that one
+      this.holdWords();
+      this.runAssist(action, [], { repeat: false });
+      return;
+    }
     this.aid.noAt = now;
+    this.aid.after = null; // (a "no" interrupts)
     this.runAssist(action, said || T.no());
+  }
+  /** Lines about this question wait for the one being said to end. */
+  holdWords() {
+    const aid = this.aid, heard = this.lastLine;
+    if (!this.speaking || aid.after) return;
+    aid.after = heard;
+    heard.then(() => { if (aid.after === heard) aid.after = null; });
   }
   /** At levels that mix lookalikes on purpose, a lookalike mix-up gets named: "Nie, to Pe." */
   lookalikeNo(target, chosen) {
@@ -274,11 +286,18 @@ export class Mission extends Stage {
     if (Array.isArray(out)) this.say([...said, ...out]);
     else if (repeat) this.say([...said, ...plain]);
   }
-  /** Say something (no help fires while speaking). A newer line cuts this one short. */
+  /**
+   * Say something (no help fires while speaking). A newer line cuts this one short. A line that waits its turn
+   * (holdWords) is dropped if a newer one is asked for, she solves the question or she leaves meanwhile.
+   */
   say(segments) {
     const token = (this.sayToken = (this.sayToken || 0) + 1);
+    const aid = this.aid;
     this.speaking = true;
-    return say(segments).then(() => { if (token === this.sayToken) this.speaking = false; });
+    const line = aid?.after
+      ? aid.after.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? say(segments) : undefined))
+      : say(segments);
+    return (this.lastLine = line.then(() => { if (token === this.sayToken) this.speaking = false; }));
   }
   /** Help was shown: 1 question repeated · 2 clue · 3 answer revealed. */
   helped(level) { this.learn.assist(level); }
@@ -342,8 +361,8 @@ export class Mission extends Stage {
     const q = this.learn.current;
     Promise.resolve(talk).then(() => { if (this.alive && this.learn.current === q) this.ask(segments); });
   }
-  /** She did something (a tap): the quiet-time help restarts from now. */
-  poke() { if (this.aid) this.aid.quietFrom = performance.now(); }
+  /** She did something (a tap): the quiet-time help restarts from now, and what is said to her next does not wait. */
+  poke() { if (this.aid) { this.aid.quietFrom = performance.now(); this.aid.after = null; } }
   /** The question is over (solved / moving on): no more help for it. */
   stopIdle() { this.aid = null; this.prompt = ''; }
 
