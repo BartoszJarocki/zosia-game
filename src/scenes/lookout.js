@@ -300,7 +300,7 @@ export class LookoutMission extends Mission {
   /** "Dotknij kostki!": wait for her tap (after a while Chase rolls it), tumble, land showing `value` in front. */
   rollDie(value, first) {
     const die = this.die;
-    ui.bubble({ pic: '🎲', onTap: () => this.say(T.diceTap()) });
+    ui.bubble({ pic: '🎲', onTap: () => this.unlessSpeaking(() => this.say(T.diceTap())) });
     const q = this.learn.current;
     let done = false, quiet = 0;
     Promise.resolve(this.talk).then(() => { if (this.alive && !done && this.learn.current === q) this.say(first ? [...this.startLine(), ...T.diceTap()] : T.diceTap()); });
@@ -323,7 +323,7 @@ export class LookoutMission extends Mission {
         if (!this.alive) return;
         sfx.boing();
         sparkle(this, die.getWorldPosition(new THREE.Vector3()), { count: 12, size: 0.12 });
-        await say(T.number(value));
+        await this.say(T.number(value));
         resolve();
       };
       this.tappable(die, () => roll(false));
