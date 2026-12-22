@@ -5,6 +5,7 @@ import { makeGirl, makePup } from '../characters.js';
 import { paint, surface, starField } from '../world/space-art.js';
 import { makeCloud } from '../world/nature.js';
 import { makeRocket, makeLaunchPad } from '../world/rocket.js';
+import { FACT_SHOWS } from '../world/space-facts.js';
 import { sparkle } from '../fx/particles.js';
 import { say, sfx, hush, unlockAudio } from '../audio.js';
 import { SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS } from '../lang/pl.js';
@@ -256,52 +257,6 @@ function makeStars(face, r) {
   return g;
 }
 
-function makeMoons(earth, face, radius) {
-  const group = new THREE.Group();
-  group.quaternion.copy(face);
-  group.scale.setScalar(radius);
-  const sizes = earth ? [0.26] : [0.16, 0.11];
-  const material = new THREE.MeshStandardMaterial({ map: surface('moon'), color: earth ? '#ffffff' : '#e5c4a0' });
-  const moons = sizes.map((size, i) => {
-    const moon = mesh(new THREE.SphereGeometry(size, 24, 16), material, { shadow: false });
-    if (!earth) moon.scale.set(1.13, 0.86, 1);
-    group.add(moon);
-    const orbit = earth ? 1.48 : 1.39 + 0.31 * i;
-    const orbitLine = mesh(new THREE.RingGeometry(orbit - 0.006, orbit + 0.006, 128),
-      new THREE.MeshBasicMaterial({ color: '#b5e3ff', transparent: true, opacity: 0.48, side: THREE.DoubleSide }),
-      { rx: 1.22, shadow: false });
-    group.add(orbitLine);
-    return (t) => {
-      const angle = earth ? t * 0.48 : Math.PI * i - 0.32 + t * (i ? 0.09 : 0.14);
-      moon.position.set(orbit * Math.cos(angle), orbit * Math.sin(angle), 0).applyQuaternion(orbitLine.quaternion);
-      moon.rotation.y = -angle;
-    };
-  });
-  group.userData.move = (t) => moons.forEach((move) => move(t));
-  return group;
-}
-
-function makeRingPieces(axis, radius) {
-  const pieces = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial(), 136);
-  const piece = new THREE.Object3D();
-  for (let i = 0; i < pieces.count; i++) {
-    const a = i * 2.4, distance = 1.35 + (i % 19) * 0.038;
-    piece.position.set(distance * Math.cos(a), 0.045, distance * Math.sin(a));
-    piece.rotation.set(a, i, 0.3);
-    piece.scale.setScalar(0.026 + (i % 7) * 0.009);
-    piece.updateMatrix();
-    pieces.setMatrixAt(i, piece.matrix);
-    pieces.setColorAt(i, new THREE.Color(i % 6 ? '#bdeeff' : '#a36a4a'));
-  }
-  pieces.quaternion.copy(axis);
-  pieces.scale.setScalar(radius);
-  pieces.userData.move = (t) => {
-    pieces.quaternion.copy(axis);
-    pieces.rotateY(t * 0.28);
-  };
-  return pieces;
-}
-
 function makeSky() {
   const backdrop = mesh(new THREE.PlaneGeometry(460, 230), new THREE.MeshBasicMaterial({ map: starField() }), { shadow: false });
   backdrop.quaternion.copy(MAP_FACE);
@@ -403,6 +358,9 @@ const SPACE = {
 export class Space extends AreaMap {
   constructor(game, opts = {}) {
     super(game, SPACE, opts);
+    this.shows = new Map(); // the pictures of facts heard on this trip, kept so hearing one again is instant
+    this.show = null;
+    this.frame = new THREE.Group(); // where a picture is shown: in the middle of the stop, facing her
   }
 
   addBackdrop() { addSpace(this.scene); }
@@ -423,23 +381,6 @@ export class Space extends AreaMap {
       home.quaternion.copy(this.face);
       home.position.copy(this.right).multiplyScalar(r * 0.42).addScaledVector(this.up, -r * 0.46).addScaledVector(forward(this.face), r * 0.74);
       g.add(home);
-    }
-    if (kind === 'earth' || kind === 'mars') g.userData.detail = makeMoons(kind === 'earth', this.face, r);
-    if (kind === 'saturn') g.userData.detail = makeRingPieces(g.userData.spinner.parent.quaternion, r);
-    if (kind === 'neptune') {
-      const wind = new THREE.Group();
-      wind.quaternion.copy(this.face);
-      const material = new THREE.MeshBasicMaterial({ color: '#e1faff', transparent: true, opacity: 0.8 });
-      for (let i = 0; i < 6; i++) wind.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 1 + i % 3 * 0.35, 6), material,
-        { x: (i % 2 - 0.5) * r, y: (i - 2.5) * r * 0.3, z: r * 1.05, rz: Math.PI / 2, shadow: false }));
-      wind.userData.move = (t) => wind.position.copy(this.right).multiplyScalar(Math.sin(t * 7) * 0.8);
-      g.userData.detail = wind;
-    }
-    const detail = g.userData.detail;
-    if (detail) {
-      detail.visible = false;
-      detail.traverse((part) => { part.raycast = () => {}; });
-      g.add(detail);
     }
     return g;
   }
@@ -506,9 +447,8 @@ export class Space extends AreaMap {
   showMap() {
     this.hud?.remove();
     this.hud = null;
+    this.clearShow();
     if (this.marker) this.marker.visible = true;
-    if (this.detail) this.detail.visible = false;
-    this.detail = null;
     super.showMap();
   }
 
@@ -517,7 +457,6 @@ export class Space extends AreaMap {
     this.hud = null;
     this.road.visible = false;
     Object.entries(this.bodies).forEach(([k, g]) => { g.visible = k === kind; });
-    this.detail = this.bodies[kind].userData.detail;
     this.marker = this.bodies[kind].children.find((o) => o.userData.badge || o.userData.home);
     if (this.marker) this.marker.visible = false;
     this.rocket.visible = kind === 'sun';
@@ -536,17 +475,66 @@ export class Space extends AreaMap {
     return { pos: look.clone().addScaledVector(forward(this.face), distance), look, minWidth: r * minWidth };
   }
 
+  /** What a picture is made from: copies of the stops themselves, so a planet looks the same in every picture. */
+  artOf(kind) {
+    const upright = this.face.clone().invert(), ball = this.bodies[kind].userData.spinner;
+    return {
+      ball,
+      tilt: upright.clone().multiply(ball.parent.quaternion),
+      copy: (k) => {
+        const body = this.bodies[k], { spinner } = body.userData, copy = new THREE.Group(), inner = new THREE.Group();
+        const parts = spinner.parent === body ? body.children.filter((o) => o === spinner || o.userData.decorative) : [spinner.parent];
+        inner.add(...parts.map((o) => o.clone()));
+        inner.traverse((o) => { if (o.isSprite) o.raycast = () => {}; });
+        inner.quaternion.copy(upright);
+        inner.scale.setScalar(1 / LAYOUT[k].r);
+        return copy.add(inner);
+      },
+    };
+  }
+
+  /** The picture of the fact she hears now takes the place of the last one. */
+  showFact() {
+    this.clearShow();
+    const kind = this.visiting, build = FACT_SHOWS[kind]?.[this.factIndex], key = `${kind} ${this.factIndex}`;
+    if (!build) return;
+    if (!this.shows.has(key)) this.shows.set(key, build(this.artOf(kind)));
+    this.show = this.shows.get(key);
+    this.showStart = performance.now();
+    this.show.userData.move(0);
+    this.frame.quaternion.copy(this.face);
+    this.bodies[kind].add(this.frame.add(this.show));
+    this.fitShow();
+    if (this.show.userData.alone) this.standAside(true);
+  }
+
+  clearShow() {
+    if (!this.show) return;
+    if (this.show.userData.alone) this.standAside(false);
+    this.show.removeFromParent();
+    this.show = null;
+  }
+
+  /** The planet makes room for a picture that shows it in another place or size, and comes back after it. */
+  standAside(aside) {
+    const body = this.frame.parent;
+    for (const o of body.children) if (o !== this.frame && o !== body.userData.hit && o !== this.marker) o.visible = !aside;
+    this.rocket.visible = !aside && body === this.bodies.sun;
+  }
+
+  /** On a narrow screen a wide picture shrinks until it fits. */
+  fitShow() {
+    const { r } = LAYOUT[this.visiting], { wide = 0 } = this.show.userData;
+    const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(this.view.look) * camera.aspect / r;
+    this.frame.scale.setScalar(r * Math.min(1, half / wide));
+  }
+
   react() {
     const kind = this.visiting, body = this.bodies[kind];
     this.hud?.fact(this.factIndex);
     sfx.pop();
-    if (this.detail) {
-      this.detail.visible = this.factIndex === 2;
-      if (this.detail.visible) {
-        this.detailStart = performance.now();
-        return;
-      }
-    }
+    this.showFact();
+    if (this.show) return;
     if (kind === 'sun') {
       hop(this.rocket, 0.18, 500);
     } else if (kind === 'blackhole') {
@@ -574,7 +562,7 @@ export class Space extends AreaMap {
       },
       onReplay: () => {
         if (!active()) return;
-        this.detailStart = performance.now();
+        this.showFact();
         say(this.facts[stop][this.factIndex]);
       },
       onPlay: PLACES[stop]?.game ? () => { if (active()) this.game.startMission(stop); } : null,
@@ -592,16 +580,20 @@ export class Space extends AreaMap {
     for (const [kind, g] of Object.entries(this.bodies)) {
       const spin = g.userData.spinner;
       if (!spin) continue;
-      if (kind === 'jupiter' || kind === 'pluto' || kind === 'earth') spin.rotation.y = Math.sin(t * 0.3) * 0.22 - 0.12;
+      if (kind === 'jupiter' || kind === 'pluto') spin.rotation.y = Math.sin(t * 0.3) * 0.22 - 0.12;
       else spin.rotation[g.userData.spinAxis || 'y'] += dt * (kind === 'venus' ? -0.07 : 0.12);
     }
     this.rocket.userData.flame.scale.y = 1 + Math.sin(t * 24) * 0.15;
-    if (this.detail?.visible) this.detail.userData.move((now - this.detailStart) / 1000);
+    if (this.show) {
+      this.fitShow();
+      this.show.userData.move((now - this.showStart) / 1000);
+    }
   }
 
   releaseWorld() {
     this.launchUi?.remove();
     this.portrait.dispose();
+    for (const show of this.shows.values()) this.scene.add(show); // (so the ones not on screen are freed with the rest)
     const textures = new Set();
     this.scene.traverse((o) => {
       for (const m of [o.material].flat().filter(Boolean)) {
