@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { moments } from './moments.js';
 
 // She hears what is said to her: her own quick taps do not start a line over or talk over it.
 
@@ -75,6 +76,9 @@ const { MoonMission } = await import('../src/scenes/moon.js');
 const { MercuryMission } = await import('../src/scenes/mercury.js');
 const { CountingMission } = await import('../src/scenes/counting.js');
 const { PortMission } = await import('../src/scenes/port.js');
+const { LighthouseMission } = await import('../src/scenes/lighthouse.js');
+const { ReefMission } = await import('../src/scenes/reef.js');
+const { markDemoSeen } = await import('../src/progress.js');
 
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
 const until = async (predicate, what) => {
@@ -311,3 +315,91 @@ test('at the Port, after she tooted along with the clap, the bubble still says h
   await tapBubble();
   assert.deepEqual(started(lines), [said(T.portToot())]);
 });
+
+/** What has been said since line `from`, and what was cut. */
+const spoken = (from) => voice.lines.slice(from).map((l) => (l.cut ? `${l.text} (cut)` : l.text));
+const hearAll = async () => { for (let i = 0; i < 40 && voice.now; i++) await heard(); };
+const NO = /^Nie, (to )?nie ten\./;
+
+/** The River's third row: the clue counts two stones aloud. */
+async function thirdRow(t) {
+  const s = await mission(t, StonesMission, 5);
+  s.round(0);
+  const stone = (n) => s.tappables.find((o) => o.userData.num === n && o.parent && !o.userData.gone);
+  for (const n of [1, 2]) {
+    await until(() => s.last === n && stone(n), `stone ${n}`);
+    await stone(n).userData.onTap(stone(n));
+  }
+  await until(() => s.last === 3 && s.learn.current?.item === '3', 'the third row');
+  await flush();
+  await hearAll();
+  const wrong = () => s.tappables.find((o) => o.userData.num !== undefined && o.userData.num !== s.last && o.parent && !o.userData.gone);
+  return { s, tapWrong: async () => { const w = wrong(); await w.userData.onTap(w); await flush(); } };
+}
+
+for (const during of ['its first number', 'the "no" before it']) {
+  test(`in the River, the count that is a clue stops at a newer "no" during ${during}, and never talks over it`, async (t) => {
+    const pass = moments(t);
+    const { tapWrong } = await thirdRow(t);
+    await tapWrong();
+    await hearAll();
+    pass();
+    await tapWrong();
+    assert.match(voice.now.text, NO);
+    if (during === 'its first number') {
+      await heard();
+      assert.equal(voice.now.text, said(T.number(1)));
+    }
+    pass();
+    const lines = voice.lines.length;
+    await tapWrong();
+    assert.match(voice.now.text, NO);
+    await hearAll();
+    assert.deepEqual([spoken(lines).length, voice.lines[lines].cut], [1, false], spoken(lines).join(' | '));
+  });
+}
+
+for (const [place, Scene, level, open, key] of [
+  ['the Reef', ReefMission, 2, (s) => s.phase === 'asking', 'choice'],
+  ['the Reef, where it goes', ReefMission, 4, (s) => s.phase === 'asking', 'choice'],
+  ['the Lighthouse', LighthouseMission, 1, (s) => s.phase === 'choosing', 'num'],
+]) {
+  test(`at ${place}, the clue that shows her where to look does not end by asking over a "no"`, async (t) => {
+    const s = await mission(t, Scene, level);
+    s.round(0);
+    await until(() => { if (voice.now) voice.finish(); return open(s) && s.aid?.queued === false && !s.speaking; }, 'the question, heard');
+    for (const seconds of [6, 10, 17]) {
+      s.aid.quietFrom = performance.now() - seconds * 1000 - 1;
+      s.tickAssist();
+      if (seconds < 17) await hearAll();
+    }
+    voice.now?.end(); // ("Popatrz uważnie!" is over: she looks from one to the next)
+    voice.now = null;
+    await new Promise(setImmediate);
+    const wrong = s.tappables.find((o) => o.parent && ![undefined, null, s.last].includes(o.userData[key]));
+    const lines = voice.lines.length;
+    wrong.userData.onTap(wrong);
+    await flush();
+    await flush();
+    assert.match(voice.lines[lines].text, NO);
+    assert.deepEqual([spoken(lines).length, voice.lines[lines].cut], [1, false], spoken(lines).join(' | '));
+  });
+}
+
+for (const seen of [false, true]) {
+  test(`at the Port, "Za mało!" during ${seen ? 'a clap she knows' : 'the first clap'} is heard whole and ends the clap`, async (t) => {
+    if (seen) markDemoSeen('port.together');
+    const s = await mission(t, PortMission, 1);
+    s.pick = () => 'FOKA';
+    s.round(0);
+    await flush();
+    await heard(); // the story
+    await until(() => s.phase === 'asking' && voice.now, 'the clap');
+    const lines = voice.lines.length;
+    s.boats[0].userData.onTap(s.boats[0]);
+    await flush();
+    assert.ok(voice.now.text.startsWith(said(T.portTooFew())));
+    await hearAll();
+    assert.equal(spoken(lines).length, 1, spoken(lines).join(' | '));
+  });
+}

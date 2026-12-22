@@ -290,16 +290,16 @@ export class StonesMission extends Mission {
 
   /**
    * The River's clue: the stones so far sparkle in turn and are counted ("Jeden! Dwa!"), stopping before the one
-   * she needs, then the question (ask). said: the "no" before it, after a wrong stone.
+   * she needs, then the question (ask). said: the "no" before it, after a wrong stone. A newer line ends it.
    */
   async countSoFar(stones, ask, said = []) {
     const q = this.learn.current, still = () => this.alive && this.learn.current === q;
-    if (said.length) await this.say(said);
+    if (said.length && !(await this.say(said))) return;
     for (const [i, s] of stones.entries()) {
       if (!still()) return;
       sparkle(this, s.position.clone().add(new THREE.Vector3(0, 0.4, 0)), { count: 6, size: 0.1, speed: 1.4 });
       sfx.pop();
-      await this.say(T.number(i + 1));
+      if (!(await this.say(T.number(i + 1)))) return;
     }
     if (still()) this.say(ask);
   }

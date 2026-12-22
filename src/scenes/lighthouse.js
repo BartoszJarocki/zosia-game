@@ -396,7 +396,7 @@ export class LighthouseMission extends Mission {
       hint: async () => { // marks: the dots light one by one, no number said; flashes: the flashes again
         if (this.dots.length) await this.pointAlong(this.dots, (dot) => { dot.material.color.set(DOT_GLOW.lit); return () => dot.material.color.set(DOT_COLOR.lit); });
         else await this.showFlashes(n);
-        if (this.alive && this.phase === 'choosing') await this.say(T.lighthouseHowMany());
+        if (this.alive && this.phase === 'choosing' && !this.speaking) await this.say(T.lighthouseHowMany());
       },
       simplify: () => this.removeOption(this.lastWrong?.parent ? this.lastWrong : this.choices.find((b) => b !== right && b.parent)),
       reveal: () => right && this.hint(right, () => this.phase !== 'choosing'),

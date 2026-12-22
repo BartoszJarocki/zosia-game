@@ -289,6 +289,7 @@ export class Mission extends Stage {
   /**
    * Say something (no help fires while speaking). A newer line cuts this one short. A line that waits its turn
    * (holdWords) is dropped if a newer one is asked for, she solves the question or she leaves meanwhile.
+   * Resolves when it is over: true if nothing newer was asked for, so what belongs after it can be said.
    */
   say(segments) {
     const token = (this.sayToken = (this.sayToken || 0) + 1);
@@ -297,7 +298,11 @@ export class Mission extends Stage {
     const line = aid?.after
       ? aid.after.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? say(segments) : undefined))
       : say(segments);
-    return (this.lastLine = line.then(() => { if (token === this.sayToken) this.speaking = false; }));
+    return (this.lastLine = line.then(() => {
+      const newest = token === this.sayToken;
+      if (newest) this.speaking = false;
+      return newest;
+    }));
   }
   /** Help was shown: 1 question repeated · 2 clue · 3 answer revealed. */
   helped(level) { this.learn.assist(level); }

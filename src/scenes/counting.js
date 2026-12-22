@@ -496,7 +496,7 @@ export class CountingMission extends Mission {
     });
 
     // help: count the bones together, lighting each one (stops if anything else is said)
-    const step = async (segments) => { const p = this.say(segments), mine = this.sayToken; await p; return mine === this.sayToken && this.alive && !solved; };
+    const step = async (segments) => (await this.say(segments)) && this.alive && !solved;
     const countTogether = async (said = []) => {
       if (!(await step([...said, ...T.countTogether()]))) return;
       for (let k = 0; k < bones.length; k++) {

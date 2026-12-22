@@ -218,7 +218,7 @@ const spoken = () => { const from = globalThis.__lines.length; return () => glob
 /** Hold every line the scene says until let go, so a test can tap while Chase is clapping. */
 const holdLines = (s) => {
   const held = [], say = s.say.bind(s);
-  s.say = (segments) => { say(segments); return new Promise((resolve) => held.push(resolve)); };
+  s.say = (segments) => { const line = say(segments); return new Promise((resolve) => held.push(() => resolve(line))); };
   return () => held.splice(0).forEach((go) => go());
 };
 
