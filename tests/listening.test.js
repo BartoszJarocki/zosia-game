@@ -79,6 +79,10 @@ const { PortMission } = await import('../src/scenes/port.js');
 const { LighthouseMission } = await import('../src/scenes/lighthouse.js');
 const { BalloonsMission } = await import('../src/scenes/balloons.js');
 const { ReefMission } = await import('../src/scenes/reef.js');
+const { VenusMission } = await import('../src/scenes/venus.js');
+const { LettersMission } = await import('../src/scenes/letters.js');
+const { MarsMission } = await import('../src/scenes/mars.js');
+const { NameMission } = await import('../src/scenes/name.js');
 const { markDemoSeen } = await import('../src/progress.js');
 
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
@@ -336,9 +340,42 @@ test('a wrong tap while she is praised: her "no" is heard whole, and the questio
   assert.equal(voice.now, voice.lines[lines], 'nothing talks over it');
   await hearAll();
   await riding;
-  assert.deepEqual(spoken(lines).slice(1), [said(T.kittenWhere())]);
-  assert.match(spoken(lines)[0], NO);
+  assert.match(spoken(lines).join(' '), wholeThenOnce(T.kittenWhere()));
 });
+
+/** A "no" said to its end, then the question once, with nothing after it. */
+const wholeThenOnce = (question, no = NO.source.slice(1)) => new RegExp(`^${no} ${said(question).replace(/[?.!]/g, '\\$&')}$`);
+const thing = (key) => (s) => s.tappables.find((o) => o.parent && ![undefined, null, s.last].includes(o.userData[key]));
+const boat = (s) => ['asking', 'making'].includes(s.phase) && (s.boats?.[0] ?? s.boat);
+
+// The question is open and waits for the praise. She has not heard it, so the "no" is followed by all of it and not by the short one.
+for (const [place, Scene, level, wrong, question, no] of [
+  ["Venus's Clouds, while the clouds slide apart", VenusMission, 1, thing('choice'), T.venusAsk],
+  ['Mercury', MercuryMission, 1, thing('num'), T.mercuryStayAsk, said(T.mercuryWrong())],
+  ['Kitty Park', LettersMission, 2, thing('letter'), (s) => T.findLetter(s.last)],
+  ['Mars', MarsMission, 1, thing('num'), (s) => T.marsAsk(s.last)],
+  ['Mars, by its dots', MarsMission, 4, thing('num'), T.marsDots],
+  ['a new river', StonesMission, 1, thing('num'), T.riverAgain],
+  ['the Name Train', NameMission, 4, thing('letter'), (s) => T.spellNext(s.last)],
+  ['the Port', PortMission, 2, boat, (s) => [...T.portName(s.word), ...T.portToot()], said(T.portTooFew())],
+  ['the Lighthouse', LighthouseMission, 3, boat, (s) => [...T.lighthouseMake(s.target), ...T.lighthouseDoneTap()], said(T.lighthouseTooFew())],
+]) {
+  test(`at ${place}, a wrong tap while she is praised gets a whole "no" and then the whole question, once`, async (t) => {
+    if (Scene === PortMission) markDemoSeen('port.together');
+    const s = await mission(t, Scene, level);
+    s.talk = s.say(['Brawo!']);
+    s.round(1);
+    for (let i = 0; !(s.learn.current && wrong(s)); i++) { // (her tap comes the moment there is something to tap)
+      assert.ok(i < 5000, 'something to tap');
+      await (i % 50 ? undefined : new Promise(setImmediate));
+    }
+    const lines = voice.lines.length, tapped = wrong(s), asked = question(s);
+    tapped.userData.onTap(tapped);
+    await flush();
+    await hearAll();
+    assert.match(spoken(lines).join(' '), wholeThenOnce(asked, no));
+  });
+}
 
 /** The River's third row: the clue counts two stones aloud. */
 async function thirdRow(t) {
