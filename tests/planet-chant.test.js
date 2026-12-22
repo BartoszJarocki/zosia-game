@@ -98,14 +98,15 @@ test('with no voice at all the eight planets still light in order, then go dark'
 test('with no voice anything else she taps puts them out at once', cutShort);
 
 test('with the voice of the device they light in order and go dark when it stops', async () => {
-  let speaking = null;
+  let speaking = null, said;
   const length = PLANET_CHANT_AT.at(-1) + 0.9;
   globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
   globalThis.speechSynthesis = globalThis.window.speechSynthesis = {
-    speak(u) { speaking = setTimeout(() => u.onend(), length * 1000); }, cancel() { clearTimeout(speaking); },
+    speak(u) { said = u.text; speaking = setTimeout(() => u.onend(), length * 1000); }, cancel() { clearTimeout(speaking); },
   };
   const mars = visit();
   await chantOf(mars);
+  assert.equal(said, 'Merkury, Wenus, Ziemia, Mars, Jowisz, Saturn, Uran, Neptun!', 'the names in the order of the lights');
   await pass(0.5);
   assert.equal(mars.lit().length, 8, 'they stay lit while she hears the last name');
   await pass(0.6);

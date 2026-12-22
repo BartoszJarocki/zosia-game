@@ -402,6 +402,17 @@ test('among the orbits the Sun is by far the largest, and Mercury never touches 
   }
 });
 
+test('a white ring marks the planet the fact is about, and none at the Sun', async () => {
+  for (const [kind, fact] of [['sun', 2], ['mercury', 3], ['neptune', 1]]) {
+    const { show, at } = picture(kind, fact);
+    for (const t of [2, 7]) {
+      const where = at(t), rings = show.children.filter((o) => o.isMesh && o.visible && o.position.length() > 0);
+      assert.equal(rings.length, kind === 'sun' ? 0 : 1, `${kind}: ${rings.length} rings`);
+      for (const ring of rings) assert.ok(place(ring).distanceTo(where[kind]) < 0.001, `the ring is not at ${kind}`);
+    }
+  }
+});
+
 test('light comes from a Sun larger than the Moon, and the side it falls on shines', async () => {
   const s = open();
   await hear(s, 'moon', 2);
@@ -420,6 +431,38 @@ test('light comes from a Sun larger than the Moon, and the side it falls on shin
   assert.ok(across(sun) > 1.3 * across(moon), 'the Sun is not larger than the Moon');
   const beam = parts(s).find((o) => o !== sun && o !== moon), b = box(beam);
   assert.ok(beam.material.opacity > 0.5 && b.left < box(sun).right && b.right > box(moon).left, 'no light goes from the Sun to the Moon');
+  s.exit();
+});
+
+test('the Moon by day: a blue sky fills the screen, and the Moon is above the house', async () => {
+  for (const screen of SCREENS) {
+    hold(screen);
+    const s = open();
+    await hear(s, 'moon', 3);
+    await play(s, 3);
+    const sky = parts(s).find((o) => { const b = box(o); return b.left <= 0 && b.right >= innerWidth && b.top <= 0 && b.bottom >= innerHeight; });
+    assert.ok(sky && sky.material.opacity > 0.95, `${screen.w}: the stars show through`);
+    assert.ok(sky.geometry.attributes.color.getZ(0) > 1.5 * sky.geometry.attributes.color.getX(0), 'it is not blue');
+    const house = parts(s).filter((o) => o.parent.userData.home);
+    assert.ok(house.length && box(ball(s, 'moon')[0]).bottom < box(...house).top, `${screen.w}: the Moon is not above the house`);
+    s.exit();
+  }
+  hold(SCREENS[0]);
+});
+
+test('ice and rocks fill the rings of Saturn; a block of ice stops beside a house of its size', async () => {
+  const s = open();
+  await hear(s, 'saturn', 2);
+  await play(s, 4);
+  const [pieces, ...others] = parts(s);
+  assert.ok(pieces.isInstancedMesh && pieces.count > 100 && !others.length, 'not the ring pieces');
+  await next();
+  await play(s, 4);
+  const house = parts(s).filter((o) => o.parent.userData.home), ice = parts(s).filter((o) => !house.includes(o));
+  assert.equal(ice.length, 1);
+  assert.ok(house.length, 'no house');
+  const a = box(ice[0]), b = box(...house), high = (a.bottom - a.top) / (b.bottom - b.top), wide = (a.right - a.left) / (b.right - b.left);
+  assert.ok(Math.abs(high - 1) < 0.25 && Math.abs(wide - 1) < 0.25, `the ice is ${wide} as wide and ${high} as high as the house`);
   s.exit();
 });
 
@@ -455,6 +498,38 @@ test('a moon keeps the same side to its planet', async () => {
   }
 });
 
+test("Neptune's wind blows against its turn", async () => {
+  const s = open(), stop = s.bodies.neptune, globe = stop.userData.spinner;
+  await hear(s, 'neptune', 2);
+  await play(s, 1);
+  const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(globe.parent.getWorldQuaternion(new THREE.Quaternion())), arm = (o) => spots(o)[400].sub(stop.position);
+  const streaks = parts(s), all = [globe, ...streaks], from = all.map(arm);
+  await play(s, 0.05, 0.05);
+  const [planet, ...wind] = all.map((o, i) => from[i].clone().cross(arm(o)).dot(axis));
+  assert.ok(planet > 0 && wind.length && wind.every((w) => w < 0), `${planet} ${wind}`);
+  s.exit();
+});
+
+test('every picture moves, and a tap in its middle still reaches the stop', async () => {
+  const s = open(), ray = new THREE.Raycaster();
+  for (const [kind, fact] of all) {
+    await hear(s, kind, fact);
+    if (fact === 1) await pictureIn(s, 6);
+    await play(s, 1);
+    const pose = () => parts(s).flatMap((o) => [...o.matrixWorld.elements, ...(o.isInstancedMesh ? o.instanceMatrix.array : [])]), before = pose();
+    await play(s, 0.5);
+    const now = pose();
+    assert.ok(now.length !== before.length || now.some((x, i) => Math.abs(x - before[i]) > 0.01), `${kind} ${fact} stands still`);
+    ray.setFromCamera(new THREE.Vector2(0, 0.07), camera);
+    let hit = ray.intersectObject(s.bodies[kind], true)[0]?.object;
+    while (hit && !hit.userData.onTap) hit = hit.parent;
+    assert.equal(hit, s.bodies[kind], `${kind} ${fact}: a tap on it is lost`);
+    __hud.onBack();
+    await play(s, 1.5);
+  }
+  s.exit();
+});
+
 test('every picture stays on the screen, between the name and the card, however she holds the iPad', async () => {
   for (const screen of SCREENS) {
     hold(screen);
@@ -481,3 +556,18 @@ test('every picture stays on the screen, between the name and the card, however 
   hold(SCREENS[0]);
 });
 
+test('every picture she has seen is freed when she leaves the map', async () => {
+  const s = open(), made = new Map();
+  for (const [kind, fact] of all) {
+    await hear(s, kind, fact);
+    if (fact === 1) await pictureIn(s, 6);
+    await play(s, 3);
+    for (const o of parts(s)) for (const thing of [o.geometry, o.material.map]) if (thing && !thing.userData.shared && !made.has(thing)) { made.set(thing, `${kind} ${fact}`); thing.addEventListener('dispose', () => made.delete(thing)); }
+    __hud.onBack();
+    await play(s, 1.5);
+  }
+  assert.ok(made.size > 30, `${made.size}`);
+  s.exit();
+  disposeScene(s.scene);
+  assert.deepEqual([...new Set(made.values())], [], 'left on the GPU');
+});
