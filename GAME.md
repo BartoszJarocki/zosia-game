@@ -22,9 +22,11 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    The badge shelf in the corner shows what she has earned.
 3. **A mission** — short: a few rounds (the `rounds` column below; paw prints at the top fill in).
    The speech bubble shows what to look for, and tapping it repeats the question. While the question, a "no"
-   or a clue is being said, a tap only makes the bubble bounce and the line plays to its end. It only bounces
-   too once the question is answered (the praise plays on) and before the question has been asked. Where the
-   game shows through the bubble, only the speaker takes the tap, anywhere in a square of 88 px round it.
+   or a clue is being said, a tap says nothing new and the line plays to its end. The bubble bounces, and in the
+   Lighthouse the lamp also flashes again when there are flashes to count. A tap says nothing new before the
+   question has been asked, or once it is answered (the praise plays on). Then the bubble bounces too, but in
+   the River and the Name Train an answered question's bubble only makes its sound. Where the game shows
+   through the bubble, only the speaker takes the tap, anywhere in a square of 88 px round it.
    Help comes step by step and is the same in every mission:
    - **if she goes quiet:** the speech bubble bounces after ~6 s (no words: she may just be looking), a short
      prompt ("Gdzie jest Be?") after ~10 s, a clue ("Be jak banan!") after ~17 s, the answer pulses after ~25 s,
@@ -36,10 +38,12 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      number said, the stones so far are counted). With only two to choose from the clue comes instead, since
      taking one away would leave the answer. A third wrong tap, or a long wait, shows the answer: it pulses
      ("Tutaj!"). She always makes the last tap herself.
-     She can tap faster than this is said: for 1.5 s after a "no", another wrong tap still gets the falling sound
-     and the head shake, but the line she hears plays on. The help that tap brings shows at once. A clue with
-     words of its own waits until the "no" has been said. Her right answer, a newer "no" or leaving drops it,
-     and it never holds back or talks over what she counts herself.
+     She can tap faster than this is said. While she hears a "no", and for at most 1.5 s, another wrong tap that
+     would say the same still gets the falling sound and the head shake, but the line plays on. "Nie, to nie ten."
+     and "Nie, nie ten." count as the same. If something cut the "no" off, or she made another mistake ("Za dużo!"
+     after "Za mało!"), the new "no" is said at once. The help that tap brings shows at once. Its own words (a
+     clue, or "Tutaj!") wait until the "no" has been said. Her right answer, a newer "no" or leaving drops them,
+     and they never hold back or talk over what she counts herself.
    - **after a right tap:** a bright rising chime and "Tak!" / "Brawo!" / "Super!" before what it was ("Super! Dwa!").
      The praise plays while the next question comes: the next thing can be tapped at once, and the question is said
      when the praise ends. Where she counted, her number is said once ("Tak! Trzy!"), not counted through again.
@@ -54,8 +58,10 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      star, the next letter, the right tile after a wrong one) can be tapped as soon as her answer lands, while
      the praise is still being said.
    - **two hands:** one finger drags at a time. While one holds something without moving it (often a resting
-     thumb), another finger on a second thing taps it: the treat hops over, the piece is tried. Once the first
-     finger is dragging, a second thing only ticks and bounces, so a palm coming down answers nothing.
+     thumb), another finger on a second thing taps it: the treat hops over, the piece is tried. A thumb that rested
+     for more than 0.3 s while that happened gives nothing when it lifts. Two quick taps that overlap both count.
+     Once the first finger is dragging, a second thing that can be dragged only ticks and bounces, so a palm on
+     it answers nothing. A palm on a thing that is only tapped (a Garage basket, a mailbox) still answers.
    - **leaving:** the house button takes her home only when held for a moment (a ring fills round it), in a
      mission and on the space and sea maps, so a stray tap does not end a trip.
    - **the grown-ups' buttons** (the badge shelf on the island, the paw on the space and sea maps) open the

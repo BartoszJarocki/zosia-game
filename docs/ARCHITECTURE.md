@@ -108,6 +108,7 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
   `Mission.replay`; see-through, only the speaker's 88 px square).
 - Drag and drop since Phase 13 (`stage.draggable`). One drag at a time: while a finger holds one, a pointerdown on
   another draggable runs its `onTap`, unless the first finger has moved past `TAP_PX` (then the second is a palm).
+  A finger that lay still for more than `REST_MS` while another tapped (`tappedBeside`) gets no `onTap` when it lifts.
 
 ## Reusable helpers worth keeping
 
@@ -139,11 +140,17 @@ Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap, wh
 - **firstTry** = solved with no wrong choice before it. Miss taps and timeouts are recorded but don't cost the first try.
 - **Help levels:** 1 question repeated (short prompt, retry line or bubble tap) · 2 clue (hint / simplify)
   · 3 answer revealed (pulse). See *Unified help* below.
-- **A "no" is not restarted:** within 1.5 s of one, `Mission.wrong` runs the help step but only says what the
-  step itself adds (`runAssist(action, [], { repeat: false })`). Those words wait for the "no" (`holdWords`):
+- **A "no" is not restarted:** `aid.no` is the "no" she is hearing. A wrong answer that would say the same within
+  1.5 s runs the help step but only says what the step itself adds (`runAssist(action, [], { repeat: false })`).
+  "The same" compares the scene's own words (`said`); two general ones always match. A "no" that has ended or was
+  cut off, or other words, never hold one back. The step's words wait for the "no" (`holdWords`):
   `Mission.say` starts them when that line ends, unless a newer line, a right answer or leaving has dropped them.
   Her next tap (`poke()`) ends the wait. A scene says what she counts through `this.say`, so her count drops a
-  waiting clue instead of being talked over by it.
+  waiting clue instead of being talked over by it. Comet Catch does not yet: it says her counts with the plain
+  `say()`, so a clue or a bubble tap can still cut them.
+- **What follows a line:** `this.say` resolves to true only if nothing newer was asked for. A clue in several lines,
+  or a question after one, checks that (or `this.speaking`), so it does not talk over a newer "no". Mercury's clue
+  does not check yet: it speaks once the dust is off the craters.
 - **overTap:** 3+ taps within 1.2 s (the burst's wrong taps still count as attempts).
 - Events live in memory only (last 200), on `window.__pup.learning`; `?learnlog` prints them to the console.
   The legacy `items` stats and mission levels are unchanged and still drive the game.

@@ -311,9 +311,9 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Give the speaker in a see-through speech bubble a touch area of at least 88 px. It is 40 px today.
 - [ ] In `ui.celebrate`, ignore the two buttons for the first 1.5 s, so a leftover tap does not skip her reward.
 - [ ] In `startDrag`, when another finger already holds something, run the second thing's tap action.
-- [ ] In `Mission.wrong`, do not start the spoken "no" again within 1.5 s. The sound and the head shake still answer each tap.
+- [ ] In `Mission.wrong`, do not start the spoken "no" again within 1.5 s while she hears the same one. The sound and the head shake still answer each tap.
 - [ ] Reproduce the Cone Road tap that hits the bubble while cones drop in. Fix it, or record that it did not reproduce.
-  Did not reproduce at 1366 by 1024 or 1024 by 1366, so `cones.js` is unchanged. The middle sign's centre passes behind the bubble for about 33 ms, where she cannot see it. Every tap on the sign where it showed reached the cone.
+  Did not reproduce at 1366 by 1024 or 1024 by 1366, so `cones.js` is unchanged. The landing sign's centre is behind the bubble for 285 ms at 1366 by 1024 and for 68 ms at 1024 by 1366, where she cannot see it. All 12 taps on the landing sign were answered.
 
 **You see.**
 
