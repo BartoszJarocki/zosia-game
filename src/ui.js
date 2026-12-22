@@ -121,6 +121,8 @@ function el(html) {
 }
 const press = (node, fn) => node.addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.pop(); fn(); });
 const later = (ms) => new Promise((r) => setTimeout(r, ms));
+/** "I felt that": a button swells and settles back. */
+const bounce = (b) => b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }], 180); // (leaves no class behind)
 
 /** The ring that fills round a button while it is held. */
 const RING = '<svg class="hold-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>';
@@ -428,6 +430,8 @@ export function hideBubble() { ui.querySelector('.bubble')?.classList.add('hidde
 
 /** No tap for this long after "Jeszcze raz czy na wyspę?": back to the island by itself. */
 export const CELEBRATION_IDLE_MS = 10000;
+/** A tap on the celebration's buttons this soon is left over from her last answer: felt, not obeyed. */
+const CELEBRATION_GUARD_MS = 1500;
 
 export function celebrate({ kind, level = 1, total = 3, gained = 0, onHome, onAgain, talk = null }) {
   clear();
@@ -444,8 +448,17 @@ export function celebrate({ kind, level = 1, total = 3, gained = 0, onHome, onAg
   const leave = (fn) => { if (!live()) return; done = true; clearTimeout(timer); window.removeEventListener('pointerdown', rearm, true); fn(); };
   const arm = () => { clearTimeout(timer); timer = setTimeout(() => leave(onHome), CELEBRATION_IDLE_MS); };
   function rearm() { if (live()) arm(); else window.removeEventListener('pointerdown', rearm, true); } // any tap: she is still here
-  press(c.querySelector('.again'), () => leave(onAgain));
-  press(c.querySelector('.home'), () => leave(onHome));
+  let ready = false;
+  setTimeout(() => { ready = true; }, CELEBRATION_GUARD_MS);
+  const button = (selector, go) => {
+    const b = c.querySelector(selector);
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (ready) { sfx.pop(); leave(go); } else { sfx.tick(); bounce(b); }
+    });
+  };
+  button('.again', onAgain);
+  button('.home', onHome);
   ui.append(c);
   confetti();
   (talk || later(gained ? 8500 : 5500))
@@ -481,10 +494,9 @@ export function liftPanel({ floors, onPress }) {
       <div class="lift-display"><span class="arrow"></span><b>0</b></div>
       <div class="lift-buttons">${order.map((f) => `<button class="lift-btn" data-floor="${f}" aria-label="${f}">${f}</button>`).join('')}</div>
     </div>`);
-  const pressed = (b) => b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }], 180); // (leaves no class behind)
   p.querySelectorAll('.lift-btn').forEach((b) => b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (freshTap(e)) answer(() => onPress(Number(b.dataset.floor), b), { sounds: soundsStarted, tick: sfx.tick, bounce: () => pressed(b) });
+    if (freshTap(e)) answer(() => onPress(Number(b.dataset.floor), b), { sounds: soundsStarted, tick: sfx.tick, bounce: () => bounce(b) });
   }));
   ui.append(p);
   const btn = (f) => p.querySelector(`.lift-btn[data-floor="${f}"]`);

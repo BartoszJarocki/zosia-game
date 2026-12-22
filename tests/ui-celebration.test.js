@@ -11,6 +11,7 @@ function element(html = '') {
     remove() { this.isConnected = false; },
     querySelector(selector) { if (!selectors.has(selector)) selectors.set(selector, element()); return selectors.get(selector); },
     addEventListener(event, fn) { this.events[event] = fn; },
+    animate() {},
   };
 }
 const hud = element();
@@ -24,7 +25,7 @@ globalThis.document = {
 };
 globalThis.__celebrationLines = [];
 registerHooks({ load(url, context, next) {
-  if (url.endsWith('/src/audio.js')) return { format: 'module', source: 'export const say = async (lines) => { globalThis.__celebrationLines.push(...lines); }; export const sfx = { pop() {} }; export const soundsStarted = () => 0;', shortCircuit: true };
+  if (url.endsWith('/src/audio.js')) return { format: 'module', source: 'export const say = async (lines) => { globalThis.__celebrationLines.push(...lines); }; export const sfx = { pop() {}, tick() {} }; export const soundsStarted = () => 0;', shortCircuit: true };
   if (url.endsWith('/src/textures.js')) return { format: 'module', source: 'export const DICE = {};', shortCircuit: true };
   return next(url, context);
 } });
@@ -57,7 +58,7 @@ test('finishing cancels a held Home and replaces the mission controls with one f
   press(hud.children[0].querySelector('.home'));
   t.mock.timers.tick(600);
   celebrate({ kind: 'letters', level: 6, gained: 2, total: 10, onHome, onAgain: () => actions.push('again') });
-  t.mock.timers.tick(500);
+  t.mock.timers.tick(1500);
   assert.deepEqual(actions, []);
   const html = hud.children.map((node) => node.html).join('');
   assert.doesNotMatch(html, /topbar|bubble/);
@@ -78,6 +79,7 @@ test('same-level replay works during praise and cancels the later question and i
   const card = hud.children.at(-1);
   assert.equal(card.html.match(/class="on"/g).length, 3);
   assert.doesNotMatch(card.html, /on new/);
+  t.mock.timers.tick(1500);
   press(card.querySelector('.again'));
   press(card.querySelector('.home'));
   await new Promise(setImmediate);
@@ -100,6 +102,7 @@ test('each area asks its own question and returns home once when left idle', asy
     await new Promise(setImmediate);
     const card = hud.children.at(-1);
     assert.equal(globalThis.__celebrationLines.at(-1), question);
+    t.mock.timers.tick(1500);
     press(card.querySelector('.again'));
   }
   assert.deepEqual(agains, Object.keys(questions));
@@ -112,6 +115,21 @@ test('each area asks its own question and returns home once when left idle', asy
   assert.deepEqual(homes, ['moon']);
   t.mock.timers.tick(CELEBRATION_IDLE_MS);
   assert.deepEqual(homes, ['moon']);
+});
+
+test('a tap left over from her last answer does not skip the reward', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const actions = [];
+  celebrate({ kind: 'letters', talk: new Promise(() => {}), onHome: () => actions.push('home'), onAgain: () => actions.push('again') });
+  const card = hud.children.at(-1);
+  press(card.querySelector('.home'));
+  t.mock.timers.tick(1499);
+  press(card.querySelector('.again'));
+  press(card.querySelector('.home'));
+  assert.deepEqual(actions, []);
+  t.mock.timers.tick(1);
+  press(card.querySelector('.again'));
+  assert.deepEqual(actions, ['again']);
 });
 
 test('the stars she just earned are the ones that pop in', () => {
