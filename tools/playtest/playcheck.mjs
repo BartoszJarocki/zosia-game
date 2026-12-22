@@ -112,7 +112,7 @@ const tsv = [head, ...rows.map((r) => [r.c.kind, r.c.level, ...r.verdicts.map(ce
 writeFileSync(join(OUT, 'playcheck.tsv'), tsv.map((l) => l.join('\t')).join('\n') + '\n');
 
 const short = (v) => (v.report ? (v.ms == null ? 'n/a' : `${(v.ms / 1000).toFixed(1)}s`).padStart(6) : v.pass === null ? 'n/a ' : v.pass ? 'pass' : 'FAIL');
-say(`\n${'mission'.padEnd(11)} lv  r1   r2   r3   r4:ask r5:end  done  err  fps`);
+say(`\n${'mission'.padEnd(11)} lv  r1   r2   r3   r4:can r5:end  done  err  fps`);
 for (const r of rows) say(`${r.c.kind.padEnd(11)} ${String(r.c.level).padStart(2)}  ${r.verdicts.map(short).join(' ')} ${r.celebrated.padStart(5)} ${String(r.errors || 0).padStart(4)} ${String(r.fps ?? '').padStart(4)}`);
 for (const { id } of RULES.filter((r) => !r.report)) say(`rule ${id}: ${rows.filter((r) => r.verdicts.find((v) => v.id === id)?.pass === false).length} of ${rows.length} rows fail`);
 say(`table: ${join(OUT, 'playcheck.tsv')}`);

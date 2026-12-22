@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { judge, everyTapAnswers, questionIsHers, playsMoreThanWatches, repeatVisitAsks, watchedAtEnding, answerNamed } from '../tools/playtest/playcheck-rules.mjs';
+import { judge, everyTapAnswers, questionIsHers, playsMoreThanWatches, repeatVisitAnswers, watchedAtEnding, answerNamed } from '../tools/playtest/playcheck-rules.mjs';
 import { T } from '../src/lang/pl.js';
 
 const run = (kind, plan, { rounds = [], taps = [] } = {}) => ({ kind, level: 1, plan, rounds, taps });
@@ -93,12 +93,12 @@ test('a wrong tap before the Garage question is heard: asking it again does not 
   assert.equal(answerNamed('square', [...after, 'To jest kwadrat.'], heard, T.whereShape('triangle')), true, 'a name the question did not say');
 });
 
-test('rule 4 reports how long a repeat visit takes to ask, and never fails a run', () => {
-  const v = repeatVisitAsks([{ ...run('mercury', 'fast'), repeatAskMs: 7000 }]);
+test('rule 4 reports how long on a repeat visit until she can answer, and never fails a run', () => {
+  const v = repeatVisitAnswers([{ ...run('mercury', 'fast'), repeatAnswerMs: 12000 }]);
   assert.equal(v.pass, null);
-  assert.equal(v.ms, 7000);
-  assert.match(v.why, /first question after 7\.0 s/);
-  assert.equal(repeatVisitAsks([run('mercury', 'mash')]).ms, undefined);
+  assert.equal(v.ms, 12000);
+  assert.match(v.why, /she can answer after 12\.0 s/);
+  assert.equal(repeatVisitAnswers([run('mercury', 'mash')]).ms, undefined);
 });
 
 test('rule 5 reports what she watched from the last answer to the celebration, without what she tapped along with', () => {
@@ -138,6 +138,6 @@ test('rule 3 reads the fast run only', () => {
 });
 
 test('judge gives one verdict per rule; the report rules never fail', () => {
-  const v = judge([{ ...run('cones', 'fast', { rounds: waits(3000, 3000, 60000), taps: [tap('2', 10)] }), celebrated: true, repeatAskMs: 60000 }], { bubble: 'dots' });
+  const v = judge([{ ...run('cones', 'fast', { rounds: waits(3000, 3000, 60000), taps: [tap('2', 10)] }), celebrated: true, repeatAnswerMs: 60000 }], { bubble: 'dots' });
   assert.deepEqual(v.map((x) => [x.id, x.pass]), [[1, true], [2, true], [3, true], [4, null], [5, null]]);
 });

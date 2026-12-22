@@ -6,7 +6,7 @@
 // The parts of a summary the rules read:
 //   plan       'fast' | 'wrong-first' | 'quick' | 'mash' | 'polite'
 //   celebrated the run reached the ending
-//   repeatAskMs  on a second visit in the same sitting, from the scene being uncovered to its first question
+//   repeatAnswerMs  on a second visit in the same sitting, from the scene being uncovered to something to answer with
 //   taps[]     { t, label, aim: 'thing' | 'empty' | 'bubble' | 'fingers', hit, soundMs }
 //              soundMs: from the tap to the first sound it started, or null when none started within a second
 //   rounds[]   { q: 'skill:item', bubble, right, answerMs, waitNextMs, alongMs (of the wait, a ride or feast she tapped along with),
@@ -149,10 +149,10 @@ export function playsMoreThanWatches(runs) {
 
 const reported = (ms, why) => ({ pass: null, ms, why });
 
-/** 4. A repeat visit gets to its first question: how long that takes. */
-export function repeatVisitAsks(runs) {
-  const ms = runs.find((r) => r.plan === 'fast')?.repeatAskMs;
-  return ms == null ? notMeasured('no repeat visit') : reported(ms, `first question after ${s1(ms)}`);
+/** 4. On a repeat visit she soon has something to answer with: how long that takes. An open question alone does not count. */
+export function repeatVisitAnswers(runs) {
+  const ms = runs.find((r) => r.plan === 'fast')?.repeatAnswerMs;
+  return ms == null ? notMeasured('no repeat visit') : reported(ms, `she can answer after ${s1(ms)}`);
 }
 
 /** 5. The ending: how long she watches from her last right answer to the celebration, taps along not counted. */
@@ -168,7 +168,7 @@ export const RULES = [
   { id: 1, name: 'every tap answers', judge: everyTapAnswers },
   { id: 2, name: 'the question is hers', judge: questionIsHers },
   { id: 3, name: 'she plays more than she watches', judge: playsMoreThanWatches },
-  { id: 4, name: 'a repeat visit asks', report: true, judge: repeatVisitAsks },
+  { id: 4, name: 'she can answer on a repeat visit', report: true, judge: repeatVisitAnswers },
   { id: 5, name: 'watched at the ending', report: true, judge: watchedAtEnding },
 ];
 
