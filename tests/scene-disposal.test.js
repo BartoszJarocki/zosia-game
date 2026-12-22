@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, BoxGeometry, Mesh, InstancedMesh, Group, MeshBasicMaterial, DirectionalLight, WebGLRenderTarget } from 'three';
+import { Scene, BoxGeometry, Mesh, InstancedMesh, Group, MeshBasicMaterial, DirectionalLight, WebGLRenderTarget, Vector3 } from 'three';
 import { disposeScene, optimizeScene } from '../src/fx/optimize.js';
 import { makeWater } from '../src/world/water.js';
 import { labelTexture } from '../src/textures.js';
+import { dust, fireworks } from '../src/fx/particles.js';
 
 const noop = () => {};
 const gradient = () => ({ addColorStop: noop });
@@ -80,4 +81,23 @@ test('parts merged into one leave nothing behind, though they were drawn before 
   optimizeScene(sceneOf(new Group().add(...parts)));
   assert.ok(parts.every((p) => !p.parent), 'they were merged');
   assert.deepEqual(counts(), [1, 1]);
+});
+
+test('however many dust puffs and fireworks play, they leave nothing new on the GPU', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const ticks = new Set();
+  const stage = { alive: true, scene: new Scene(), onUpdate(fn) { ticks.add(fn); return () => ticks.delete(fn); } };
+  const show = () => {
+    dust(stage, new Vector3());
+    fireworks(stage, new Vector3(), { bursts: 1 });
+    t.mock.timers.tick(1000);
+    const meshes = [...stage.scene.children];
+    let freed = 0;
+    meshes.filter((m) => m.isInstancedMesh).forEach((m) => m.addEventListener('dispose', () => freed++));
+    for (let i = 0; i < 50; i++) ticks.forEach((fn) => fn(0.05));
+    assert.equal(stage.scene.children.length, 0, 'they faded');
+    assert.equal(freed, 1, 'the burst gave its buffers back');
+    return new Set(meshes.map((m) => m.geometry));
+  };
+  assert.deepEqual([...show()], [...show()], 'the same two balls each time');
 });

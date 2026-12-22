@@ -8,7 +8,9 @@ const GOLD = ['#ffd84a', '#fff1a8', '#ffb703'];
 const RAINBOW = ['#ff5d73', '#ffd84a', '#5ce1e6', '#7cff6b', '#c77dff', '#ff9f1c'];
 
 const starGeo = new THREE.ShapeGeometry(starShape(1, 0.45));
-starGeo.userData.shared = true;
+const sparkGeo = new THREE.SphereGeometry(0.09, 6, 4);
+const puffGeo = new THREE.SphereGeometry(1, 8, 6);
+for (const g of [starGeo, sparkGeo, puffGeo]) g.userData.shared = true; // (made once: one per burst would pile up on the GPU)
 const matCache = new Map();
 const glow = (hex, k) => {
   const key = hex + k;
@@ -56,13 +58,12 @@ export function sparkle(stage, pos, { count = 18, colors = GOLD, size = 0.16, sp
 
 /** Fireworks over a point (celebrations). */
 export function fireworks(stage, center, { bursts = 6, spread = 9, height = [6, 10] } = {}) {
-  const sphere = new THREE.SphereGeometry(0.09, 6, 4);
   for (let b = 0; b < bursts; b++) {
     setTimeout(() => {
       if (!stage.alive) return;
       const n = 70;
       const color = RAINBOW[Math.floor(Math.random() * RAINBOW.length)];
-      const mesh = new THREE.InstancedMesh(sphere, glow(color, 3), n);
+      const mesh = new THREE.InstancedMesh(sparkGeo, glow(color, 3), n);
       mesh.frustumCulled = false;
       const origin = new THREE.Vector3(center.x + (Math.random() - 0.5) * spread, height[0] + Math.random() * (height[1] - height[0]), center.z - 2 - Math.random() * 3);
       const vel = Array.from({ length: n }, () => new THREE.Vector3().randomDirection().multiplyScalar(3 + Math.random() * 1.2));
@@ -83,7 +84,7 @@ export function fireworks(stage, center, { bursts = 6, spread = 9, height = [6, 
           mesh.setMatrixAt(i, M);
         }
         mesh.instanceMatrix.needsUpdate = true;
-        if (t > 1.6) { mesh.removeFromParent(); off(); }
+        if (t > 1.6) { mesh.removeFromParent(); mesh.dispose(); off(); }
       });
     }, b * 380 + Math.random() * 200);
   }
@@ -92,11 +93,10 @@ export function fireworks(stage, center, { bursts = 6, spread = 9, height = [6, 
 /** Soft dust puff (truck wheels, landings). */
 const dustMat = new THREE.MeshStandardMaterial({ color: '#f5efe6', transparent: true, opacity: 0.7, roughness: 1, depthWrite: false });
 export function dust(stage, pos, { count = 5, size = 0.35 } = {}) {
-  const geo = new THREE.SphereGeometry(1, 8, 6);
   const parts = [];
   const mat = dustMat.clone();
   for (let i = 0; i < count; i++) {
-    const p = new THREE.Mesh(geo, mat);
+    const p = new THREE.Mesh(puffGeo, mat);
     p.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.1, (Math.random() - 0.5) * 0.6));
     p.userData.v = new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 0.8);
     stage.scene.add(p);
