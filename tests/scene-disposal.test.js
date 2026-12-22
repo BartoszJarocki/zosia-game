@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, BoxGeometry, Mesh, InstancedMesh, MeshBasicMaterial, DirectionalLight, WebGLRenderTarget } from 'three';
-import { disposeScene } from '../src/fx/optimize.js';
+import { Scene, BoxGeometry, Mesh, InstancedMesh, Group, MeshBasicMaterial, DirectionalLight, WebGLRenderTarget } from 'three';
+import { disposeScene, optimizeScene } from '../src/fx/optimize.js';
 import { makeWater } from '../src/world/water.js';
 import { labelTexture } from '../src/textures.js';
 
@@ -71,4 +71,13 @@ test('leaving a place releases the shadow map of its sun', () => {
   const counts = released(sun.shadow.map);
   disposeScene(sceneOf(sun));
   assert.deepEqual(counts(), [1]);
+});
+
+test('parts merged into one leave nothing behind, though they were drawn before the merge', () => {
+  const paint = new MeshBasicMaterial();
+  const parts = [new Mesh(new BoxGeometry(), paint), new Mesh(new BoxGeometry(), paint)];
+  const counts = released(...parts.map((p) => p.geometry));
+  optimizeScene(sceneOf(new Group().add(...parts)));
+  assert.ok(parts.every((p) => !p.parent), 'they were merged');
+  assert.deepEqual(counts(), [1, 1]);
 });
