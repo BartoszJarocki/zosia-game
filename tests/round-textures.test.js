@@ -46,6 +46,7 @@ registerHooks({ load(url, context, next) {
 const { CONFIG } = await import('../src/config.js');
 const { NameMission } = await import('../src/scenes/name.js');
 const { ConesMission } = await import('../src/scenes/cones.js');
+const { DeliveryMission } = await import('../src/scenes/delivery.js');
 
 const settle = async (n = 20) => { for (let i = 0; i < n; i++) await new Promise(setImmediate); };
 const game = { home() {}, startMission() {} };
@@ -116,4 +117,16 @@ test('a cone sign with its counted dots is freed once the cone has left the road
   assert.ok(lit.length > 0, 'the dots lit up');
   assert.ok(!cone.parent, 'the cone left');
   assert.deepEqual(lit.filter((t) => !gone.has(t)), []);
+});
+
+test('leaving the post office frees the picture of a parcel that shrank away', async () => {
+  const { s, round } = await start(1, DeliveryMission);
+  const parcels = [...s.tappables].filter((o) => o.userData.letter);
+  const left = freed(parcels.map((p) => p.children[0].material[4].map));
+  await tap(parcels.find((p) => p.userData.letter === s.last));
+  await round;
+  await settle();
+  assert.ok(parcels.some((p) => !p.parent), 'a parcel left');
+  leave(s);
+  assert.equal(left(), 0);
 });

@@ -93,9 +93,12 @@ export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, b
   return tex;
 }
 
-/** Let go of every glyph face and its 512 px canvas, when a scene is dropped. The next call paints it anew. */
-export function dropGlyphTextures() {
-  for (const tex of glyphs.values()) tex.dispose(); // (also those no longer on any mesh)
+/**
+ * Free the GPU copy of every texture kept here, on a mesh or not, when a scene is dropped. three uploads one again
+ * on its next use. Glyph faces go altogether, canvas and all: each is 512 px.
+ */
+export function releaseTextures() {
+  for (const tex of [...cache.values(), ...glyphs.values()]) tex.dispose();
   glyphs.clear();
 }
 

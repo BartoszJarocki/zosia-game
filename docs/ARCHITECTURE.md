@@ -25,8 +25,8 @@ Tests: `npm test` (Node's built-in runner, `tests/`).
 
 ## Scene lifecycle
 
-- `engine.setStage(stage)`: marks the old stage `alive = false`, calls `exit()`, disposes its geometry, textures,
-  lights and letter faces (cached textures upload again on next use), clears all tweens, then `enter()` → `collect()` (finds `userData.tick` objects) → `optimizeScene()` → post-processing setup.
+- `engine.setStage(stage)`: marks the old stage `alive = false`, calls `exit()`, disposes its geometry, textures
+  and lights, frees the GPU copy of every cached face in `textures.js` (each uploads again on next use), clears all tweens, then `enter()` → `collect()` (finds `userData.tick` objects) → `optimizeScene()` → post-processing setup.
 - `main.js` wraps every switch in `pawWipe()` (`game.hub()`, `game.startMission(kind)`); the wipe ignores requests while running.
 - **Stage** (engine.js): `scene`, `view {pos, look, minWidth}` (camera framing, read every frame), `post` (tilt-shift settings and an optional `bloom()` predicate evaluated each frame),
   `tappable(obj, fn)` / `untap`, `onUpdate(fn)` (returns an unsubscribe), `update(dt, t)`.
