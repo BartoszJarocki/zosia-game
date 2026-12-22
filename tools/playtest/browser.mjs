@@ -1,5 +1,5 @@
 // Every playtest script starts its browser here. CHROME names the browser, else the platform's usual one.
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
 const mac = process.platform === 'darwin';
@@ -10,7 +10,7 @@ const GL = {
 
 export function browserPath() {
   const path = process.env.CHROME || (mac ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium');
-  if (!existsSync(path)) throw new Error(`No browser at "${path}". Set CHROME to the path of a Chrome or Chromium executable.`);
+  if (!statSync(path, { throwIfNoEntry: false })?.isFile()) throw new Error(`No browser at "${path}". Set CHROME to the path of a Chrome or Chromium executable.`);
   return path;
 }
 
