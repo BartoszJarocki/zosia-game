@@ -209,6 +209,7 @@ export class ConesMission extends Mission {
               }, ease.out);
             }));
             cones.forEach((x) => x.removeFromParent());
+            if (face.map.userData.lit) face.map.dispose(); // (off the scene now, so dropping it would miss this)
             await this.drive(r);
             resolve();
           } else {

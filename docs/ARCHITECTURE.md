@@ -31,6 +31,7 @@ Tests: `npm test` (Node's built-in runner, `tests/`).
 - **Stage** (engine.js): `scene`, `view {pos, look, minWidth}` (camera framing, read every frame), `post` (tilt-shift settings and an optional `bloom()` predicate evaluated each frame),
   `tappable(obj, fn)` / `untap`, `onUpdate(fn)` (returns an unsubscribe), `update(dt, t)`.
 - Async flows check `this.alive` after every `await`; tweens of a dead stage never resolve, which ends those flows.
+- A texture made per instance whose mesh leaves the scene during play is out of reach of that disposal: its stage frees it.
 
 ## Mission interface (`src/scenes/mission.js`)
 
