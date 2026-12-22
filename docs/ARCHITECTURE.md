@@ -103,8 +103,10 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
   tappable within 14% of the screen (projected position + `userData.tapHeight`) is chosen. **Taps that hit nothing are
   currently ignored** (no signal).
 - HTML: overlay in `#ui` (`:where(#ui > *)` catches taps by default; the top bar and passthrough bubbles let them through).
-  Elevator panel buttons (`ui.liftPanel`), home/again buttons, the bubble (tap = repeat the question).
-- Drag and drop since Phase 13 (`stage.draggable`). No multi-touch handling (every pointerdown is a tap or a drag).
+  Elevator panel buttons (`ui.liftPanel`), home/again buttons (the celebration's ignore the first 1.5 s), the bubble
+  (tap = repeat the question; see-through, only the speaker's 88 px square).
+- Drag and drop since Phase 13 (`stage.draggable`). One drag at a time: while a finger holds one, a pointerdown on
+  another draggable runs its `onTap`.
 
 ## Reusable helpers worth keeping
 
@@ -136,6 +138,8 @@ Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap →
 - **firstTry** = solved with no wrong choice before it. Miss taps and timeouts are recorded but don't cost the first try.
 - **Help levels:** 1 question repeated (short prompt, retry line or bubble tap) · 2 clue (hint / simplify)
   · 3 answer revealed (pulse). See *Unified help* below.
+- **A "no" is not restarted:** within 1.5 s of one, `Mission.wrong` runs the help step but only says what the
+  step itself adds (`runAssist(action, [], { repeat: false })`).
 - **overTap:** 3+ taps within 1.2 s (the burst's wrong taps still count as attempts).
 - Events live in memory only (last 200), on `window.__pup.learning`; `?learnlog` prints them to the console.
   The legacy `items` stats and mission levels are unchanged and still drive the game.

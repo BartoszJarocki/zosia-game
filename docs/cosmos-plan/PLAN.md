@@ -298,7 +298,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 
 ## Make every tap do what she meant (`taps`)
 
-**Depends on.** `sky`, because both edit space scenes.
+**Depends on.** None. `sky` was listed because both edit space scenes, but no file below is one of them.
 
 **Files.**
 
