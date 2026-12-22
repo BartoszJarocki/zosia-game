@@ -5,11 +5,12 @@ import { clipKey } from '../src/voice-key.js';
 
 const lines = (prefix) => Array.from({ length: 60 }, (_, i) => `${prefix} ${i}`);
 const fetched = [];
-let online = true;
+let online = true, held = null; // held: the next request waits until the test lets it fail
 const loads = (text) => fetched.filter((url) => url === `/voice/${clipKey(text, CONFIG)}.mp3`).length;
 globalThis.fetch = async (url) => {
-  if (url.endsWith('manifest.json')) return { ok: true, json: async () => ({ clips: [...lines('a'), ...lines('b'), ...lines('c')].map((t) => clipKey(t, CONFIG)) }) };
+  if (url.endsWith('manifest.json')) return { ok: true, json: async () => ({ clips: [...lines('a'), ...lines('b'), ...lines('c'), ...lines('d')].map((t) => clipKey(t, CONFIG)) }) };
   fetched.push(url);
+  if (held) { const wait = held; held = null; return wait; }
   if (!online) throw new TypeError('Failed to fetch');
   return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) };
 };
@@ -66,10 +67,36 @@ test('the clips of the line being said stay, playing or still to play, however m
   assert.equal(loads(playingNow), 1, 'the clip that was playing was not dropped');
 });
 
-test('with no network a clip comes from the offline cache, also while no service worker serves the page', async () => {
-  const asked = [];
-  globalThis.caches = { match: async (url, { ignoreSearch }) => { asked.push(url); return ignoreSearch ? { ok: true, arrayBuffer: async () => new ArrayBuffer(1) } : undefined; } };
+test('a load that fails late leaves the newer load of the same clip alone', async () => {
+  const [text, ...others] = lines('d');
+  let fail;
+  held = new Promise((_, reject) => { fail = reject; });
+  await preload([text]);
+  await preload(others); // (more than are kept: the first load is dropped while still waiting)
+  await preload([text]);
+  fail(new TypeError('Failed to fetch'));
+  await new Promise((r) => setTimeout(r, 5));
+  await hear(text);
+  assert.equal(loads(text), 2);
+});
+
+test('a clip the offline cache holds plays whatever the network does, also while no service worker serves the page', async () => {
+  const [gone, stalled] = lines('c');
+  globalThis.caches = { match: async (url, { ignoreSearch }) => (ignoreSearch ? { ok: true, arrayBuffer: async () => new ArrayBuffer(1) } : undefined) };
   online = false;
-  await hear(lines('c')[0]);
-  assert.deepEqual(asked, [`/voice/${clipKey(lines('c')[0], CONFIG)}.mp3`]);
+  await hear(gone);
+  held = new Promise(() => {});
+  await hear(stalled);
+  assert.deepEqual([loads(gone), loads(stalled)], [0, 0], 'the network was not asked');
+  held = null;
+  online = true;
+});
+
+test('a clip the offline cache does not hold, or cannot be asked for, comes from the network', async () => {
+  const [, , missing, broken] = lines('c');
+  for (const [text, match] of [[missing, async () => undefined], [broken, async () => { throw new Error('SecurityError'); }]]) {
+    globalThis.caches = { match };
+    await hear(text);
+    assert.equal(loads(text), 1);
+  }
 });

@@ -134,12 +134,14 @@ function loadClip(key) {
   let p = buffers.get(key);
   if (!p) {
     const url = `/voice/${key}.mp3`;
-    // Until the app's next start after an install, no service worker serves this page: ask its cache directly.
-    p = fetch(url)
-      .catch(async (e) => (await globalThis.caches?.match(url, { ignoreSearch: true })) ?? Promise.reject(e))
+    // The offline cache first: until the app's next start after an install no service worker serves this page, and a
+    // stalled or failing network must not keep from her a clip that is already on the device.
+    p = Promise.resolve(globalThis.caches?.match(url, { ignoreSearch: true }))
+      .catch(() => {})
+      .then((hit) => hit ?? fetch(url))
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then((b) => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
-    p.catch(() => buffers.delete(key));
+    p.catch(() => { if (buffers.get(key) === p) buffers.delete(key); }); // (dropped and loaded again meanwhile: the newer load stays)
   }
   buffers.delete(key);
   buffers.set(key, p); // (a Map keeps the order of insertion: this is now the newest)
