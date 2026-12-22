@@ -80,7 +80,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Export `launch()` from `browser.mjs`. It takes the browser from `CHROME`, else the platform default, and picks the matching `--use-angle` flag.
 - [ ] Move all 36 callers to `launch()` with a codemod in `tools/codemods/`.
 - [ ] Draw contact sheets without `montage`, which this Mac does not have.
-- [ ] Add two reported rules to `playcheck-rules.mjs`, time to the first question on a repeat visit and time watched at the ending. They report only, until `pace` turns them into failures.
+- [ ] Add two reported rules to `playcheck-rules.mjs`, time until she can answer the first question on a repeat visit and time watched at the ending. They report only, until `pace` turns them into failures.
 - [ ] Fix the Garage false positive in the existing rules.
 - [ ] Show the quality tier, the frame rate of the last busy 3 s and the screen size on the grown-ups' page, so the parent can read them on the real iPad.
 - [ ] Record a fresh `playcheck-baseline.tsv`.
@@ -123,29 +123,34 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Rebased onto its parent after the verdict, patch-id unchanged.
 - [ ] The root appends it to the stack. The operator lands it bottom-up.
 
-## Smooth only the scene, not every effect pass (`aa`)
+## Draw sharper for less on her iPad (`aa`)
 
 **Depends on.** `gate`.
 
 **Files.**
 
-- [ ] Edit `src/fx/post.js`.
-- [ ] Edit `tests/fx/post.test.js`.
+- [ ] Edit `src/fx/post.js` and `src/fx/quality.js`.
+- [ ] Edit `tests/fx/post.test.js` and the quality tests.
+- [ ] Edit `GAME.md` where it names the tiers.
 
 **Build.**
 
 - [ ] In `Post.build`, set `samples: 0` on the composer target and give the scene pass its own 4-sample target.
 - [ ] Resolve that target into the composer once, before bloom.
 - [ ] Dispose it wherever `build` and `resize` replace the composer.
-- [ ] Leave `antialias: true` in `src/engine.js`. The `low` tier draws straight to the canvas and needs it.
+- [ ] Leave `antialias: true` in `src/engine.js`. The tiers without effects draw straight to the canvas and need it.
+- [ ] Add a tier `sharp` between `medium` and `low` in `QUALITY`. It has no effect passes and a pixel ratio of up to 2. A device too slow for `medium` then loses the glow and the blur before it loses the sharp picture. Today `low` draws a quarter of the iPad's pixels.
+- [ ] A device already stored as `low` or `low-locked` climbs to `sharp` through the normal rule for fast frames.
 
 **You see.**
 
-- [ ] Block and planet edges look the same as today. `frame-cost.mjs` prints a lower number.
+- [ ] Block and planet edges look the same as today at `medium` and `high`. `frame-cost.mjs` prints a lower number.
+- [ ] At `sharp`, letters and planet edges are as crisp as at `high`, with no glow.
 
 **Verify, unit.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.
 
 - [ ] `tests/fx/post.test.js` gains two cases. Only the scene target has samples, and a rebuild frees it. Run `node --test tests/fx/post.test.js`.
+- [ ] The quality tests cover slow frames from `medium` to `sharp` to `low`, fast frames back up, a locked device, and an old stored `low`.
 
 **Verify, live.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked. Ten lanes on `sonnet` at the PR head, per the boot recipe.
 
@@ -154,9 +159,9 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Lane 3. Draw one frozen Kosmos map frame at both. Save `space-diff.png`. Pass when the same limit holds.
 - [ ] Lane 4. Open Jupiter at `?q=high`. Save `jupiter.png`. Pass when planet edges show no stair steps.
 - [ ] Lane 5. Open Kitty Park at `?q=medium`. Save `letters-medium.png`. Pass when letter edges show no stair steps.
-- [ ] Lane 6. Open the island at `?q=low`. Save `island-low.png`. Pass when it draws, with no composer built.
+- [ ] Lane 6. Open Kitty Park at `?q=sharp` and `?q=low`. Save `sharp-low.png`. Pass when both draw with no composer, and `sharp` is visibly crisper.
 - [ ] Lane 7. Rotate from landscape to portrait and back. Save `rotate.png`. Pass when the picture fills the screen both times.
-- [ ] Lane 8. Force the tier high, medium, low, medium. Save `tiers.png`. Pass when it draws at each tier with 0 page errors.
+- [ ] Lane 8. Force the tier high, medium, sharp, low, medium. Save `tiers.png`. Pass when it draws at each tier with 0 page errors, and the grown-ups' page names each one.
 - [ ] Lane 9. Run `map-bloom.mjs`. Save `bloom.png`. Pass when every assertion holds.
 - [ ] Lane 10. Finish a mission and watch the fireworks. Save `fireworks.png`. Pass when stars and sparkles still glow.
 
@@ -165,7 +170,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Metric. Median frame time in ms at `high`, Cone Road and Jupiter, drawn at the head and on trunk.
 - [ ] Probe. `node tools/playtest/frame-cost.mjs cones jupiter`, trunk and head interleaved, 7 runs per side, with no other browser open.
 - [ ] Baseline. Record trunk first. This review measured 9.31 ms today and 5.36 ms for the prototype on Cone Road.
-- [ ] Rule. Head above 70% of trunk on Cone Road fails.
+- [ ] Rule. Head above 70% of trunk on Cone Road at `high` or `medium` fails. `sharp` above 60% of the head's own `medium` on Cone Road, the island or Jupiter also fails.
 
 **Review gate.** None. `aa` is not review-gated.
 
@@ -188,6 +193,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 **Build.**
 
 - [ ] In `disposeScene`, dispose every texture the scene's materials hold, except render target textures. A cached canvas uploads again on its next use.
+- [ ] In `disposeScene`, dispose every light too. That frees its shadow map, which is 2 of the textures each scene leaves behind today.
 - [ ] Empty the `glyphTexture` cache when `setStage` drops a stage. It keeps one 512 px canvas per glyph and colour today.
 - [ ] Cap `buffers` in `audio.js` at the 40 most recently used clips. Never drop the clip that is playing.
 
@@ -197,7 +203,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 
 **Verify, unit.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.
 
-- [ ] `tests/scene-disposal.test.js` covers a water texture, a shared cached texture used again, and a render target. Run `node --test tests/scene-disposal.test.js tests/glyph-texture.test.js`.
+- [ ] `tests/scene-disposal.test.js` covers a water texture, a shared cached texture used again, a render target, and a light's shadow map. Run `node --test tests/scene-disposal.test.js tests/glyph-texture.test.js`.
 
 **Verify, live.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked. Ten lanes on `sonnet` at the PR head, per the boot recipe.
 
@@ -369,7 +375,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 
 **You see.**
 
-- [ ] The second visit to Mercury asks its question within 3.5 s.
+- [ ] On the second visit to Mercury she can tap an answer within 6 s. Today it takes 12 s.
 
 **Verify, unit.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.
 
@@ -377,10 +383,10 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 
 **Verify, live.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked. Ten lanes on `sonnet` at the PR head, per the boot recipe.
 
-- [ ] Lane 1. Regression lane against trunk. Visit Mercury twice at trunk and head. Save `mercury.png`. Pass when the head's second question comes within 3.5 s.
-- [ ] Lane 2. Visit Moon and Jupiter twice. Save `moon-jupiter.png`. Pass when each repeat asks within 3.5 s.
-- [ ] Lane 3. Visit Pluto twice. Save `pluto.png`. Pass when the repeat asks within 3.5 s.
-- [ ] Lane 4. Visit the Lighthouse twice. Save `lighthouse.png`. Pass when the repeat asks within 3.5 s.
+- [ ] Lane 1. Regression lane against trunk. Visit Mercury twice at trunk and head. Save `mercury.png`. Pass when at the head she can answer within 6 s on the second visit.
+- [ ] Lane 2. Visit Moon and Jupiter twice. Save `moon-jupiter.png`. Pass when on each repeat she can answer within 6 s.
+- [ ] Lane 3. Visit Pluto twice. Save `pluto.png`. Pass when on the repeat she can answer within 6 s.
+- [ ] Lane 4. Visit the Lighthouse twice. Save `lighthouse.png`. Pass when on the repeat she can answer within 6 s.
 - [ ] Lane 5. Place two Saturn pieces fast. Save `saturn.png`. Pass when the next piece comes within 1.5 s and the praise is heard.
 - [ ] Lane 6. Catch every comet of one letter. Save `comet.png`. Pass when the next letter comes within 1.5 s.
 - [ ] Lane 7. Tap floors and the slide in the Lookout finale. Save `finale.png`. Pass when every tap sounds and moves something.
@@ -391,9 +397,9 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 **Verify, perf.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.
 
 - [ ] Metric. Seconds from a repeat visit to an answerable question.
-- [ ] Probe. `node docs/cosmos-plan/probes/intro.mjs mercury,moon,saturn,jupiter,pluto,lighthouse` at trunk and head.
-- [ ] Baseline. Record trunk first. This review measured 5.5 to 9.5 s.
-- [ ] Rule. Any of the six over 3.5 s fails.
+- [ ] Probe. `npm run playcheck` rule 4 for Mercury, Moon, Saturn, Jupiter, Pluto and the Lighthouse, at trunk and head.
+- [ ] Baseline. Record trunk first. The review measured 5.5 to 9.5 s until the question opens. A right tap counts only later, 12.0 s on Mercury, 9.0 s on the Moon and 13.0 s at the Lighthouse.
+- [ ] Rule. Any of the six over 6 s fails. Opening the question earlier while she still cannot answer does not count.
 
 **Review gate.** The operator reviews before merge.
 
@@ -722,6 +728,7 @@ Everything ran on 2026-12-21 at `5f79727`, in headless Chrome on an M1 Max, at 1
 |---|---|---|
 | What limits a frame? | Smoothing every pass. Cone Road takes 8.24 ms with it and 2.83 ms without. The processor side is under 1 ms. Median of 5 runs. | `timing.mjs` |
 | Can only the scene be smoothed? | Yes. 5.36 ms (4.24 to 6.09) against 9.31 ms (8.30 to 10.53), 7 runs per side. 0.003% of pixels differ by more than 16 levels. | `msaa.mjs`, `diff.mjs` |
+| Can a slow iPad keep a sharp picture? | Likely. Without effects at pixel ratio 2, Cone Road takes 3.4 ms (1.8 to 4.0) against 8.4 ms at `medium`, the island 2.2 against 5.0, and Jupiter 0.1 against 3.6. 7 runs per side, on a busy Mac. | `sharp.mjs` |
 | Does memory grow? | Yes. 6 visits add 30 textures through space, 57 through Kitty Park, 69 through the Name Train and 42 through the Lookout. | `texsrc.mjs` |
 | Do voice clips pile up? | Yes. `audio.js` never drops one. 11 clips held 6.3 MB. All 1,278 lines would hold about 730 MB, by calculation. | `leak.mjs` |
 | Can the space games use the map's sky? | Yes, for 1 more draw call. Choices stay readable. | `proto-sky.mjs` |
@@ -747,7 +754,7 @@ Still unproven. How any of this runs on her iPad, which quality tier it picks, a
 ## Appendix C. Risks
 
 - **No iPad in the loop.** Every number is from a Mac, and her A9X iPad is much slower. `gate` puts the tier and the frame rate on the grown-ups' page, so one look at the real iPad covers the gap. Applies to all PRs.
-- **The iPad may run at `low`.** That tier has no effect passes, so `aa` speeds up only `medium` and `high`. The aim is that `medium` holds on her iPad.
+- **The iPad probably runs at `low`.** An inference from the chip, not a measurement. Cone Road at `medium` takes 6.8 ms on an M1 Max, and an A9X is many times slower. `low` draws a quarter of the pixels, so `aa` adds the `sharp` tier in between.
 - **A dark sky could feel scary.** The map is already this dark. `sky` waits for the parent's eye.
 - **Freeing a texture that is still used.** Watch for a black or missing picture on a second visit in `mem`.
 - **Slower climbing could bore her.** The parent sped levels up in November because she was bored. In `rows`, one good run still moves her up a level.
