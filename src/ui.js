@@ -1,7 +1,7 @@
 import { sfx, say, soundsStarted } from './audio.js';
 import { freshTap } from './input/bounce.js';
 import { answer } from './input/answer.js';
-import { T, SPACE_FACTS, SPACE_TO, TELESCOPE_NAMES, PLANET_ORDER_LINES } from './lang/pl.js';
+import { T, SPACE_FACTS, SPACE_TO, TELESCOPE_NAMES, PLANET_ORDER_LINES, PLANET_CHANT, PLANET_CHANT_AT } from './lang/pl.js';
 import { PLANETS } from './levels/telescope.js';
 import { CONFIG } from './config.js';
 import { PLACES } from './places.js';
@@ -268,15 +268,31 @@ function spaceVisit(hud, { stop, orbit, nextPlanet, onReplay, onNext, onBack, on
       ${onLand ? `<button class="round-btn space-land" aria-label="Wróć na wyspę">${ICON.home}</button>` : ''}
     </div>
   </div>`);
-  visit.querySelectorAll('.planet-order button').forEach((button, i) => {
+  const planets = [...visit.querySelectorAll('.planet-order button')];
+  let lights = [];
+  const dark = () => { lights.forEach((light) => light.cancel()); lights = []; };
+  /** The planets light up one by one as they are named, and go dark together when the last one has been. */
+  async function chant() {
+    let mine = [];
+    await say(PLANET_CHANT, () => {
+      mine = lights = PLANET_CHANT_AT.map((at, i) => planets[i + 1].querySelector('i').animate(
+        [{}, { transform: 'scale(2.3)', offset: 0.4 }, { transform: 'scale(1.5)', boxShadow: '0 0 0 .06em #fff3b8, 0 0 .3em .14em #ffc93c' }],
+        { delay: at * 1000, duration: 700, fill: 'forwards' }));
+    });
+    await Promise.all(mine.map((light) => light.finished)).catch(() => {});
+    if (mine === lights) dark();
+  }
+  planets.forEach((button, i) => {
     press(button, () => {
       const kind = orbit[i];
-      say(kind === 'sun' ? SPACE_FACTS.sun[1] : PLANET_ORDER_LINES[kind]);
+      dark();
+      if (kind === 'sun') chant();
+      else say(PLANET_ORDER_LINES[kind]);
       button.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 600 });
     });
   });
   press(visit.querySelector('.space-back'), onBack);
-  press(visit.querySelector('.space-replay'), onReplay);
+  press(visit.querySelector('.space-replay'), () => { dark(); onReplay(); });
   const next = visit.querySelector('.space-next');
   press(next, onNext);
   if (onPlay) press(visit.querySelector('.space-play'), onPlay);
@@ -285,6 +301,7 @@ function spaceVisit(hud, { stop, orbit, nextPlanet, onReplay, onNext, onBack, on
   const caption = visit.querySelector('.space-fact');
   const dots = visit.querySelectorAll('.space-dots i');
   function fact(index) {
+    dark();
     caption.textContent = lines[index];
     dots.forEach((dot, i) => dot.classList.toggle('on', i + 1 === index));
     if (index === lines.length - 1) {

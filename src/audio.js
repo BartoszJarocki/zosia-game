@@ -164,7 +164,7 @@ let voiceGain = null;
 let current = null; // the clip playing: { src, end }
 let speakToken = 0;
 
-function playBuffer(buf, token) {
+function playBuffer(buf, token, onStart) {
   return new Promise((resolve) => {
     if (token !== speakToken) return resolve();
     if (!voiceGain) { voiceGain = ctx.createGain(); voiceGain.gain.value = 1.3; voiceGain.connect(ctx.destination); }
@@ -178,6 +178,7 @@ function playBuffer(buf, token) {
     src.onended = end;
     current = { src, end };
     src.start();
+    onStart?.();
   });
 }
 
@@ -213,8 +214,9 @@ function speakTTS(text) {
 /**
  * Say one line or a list of segments in order. Interrupts whatever is being said.
  * Resolves when finished (or cut off by a newer line).
+ * onStart runs once, when the first word sounds (or would, on a device with no voice).
  */
-export async function say(segments) {
+export async function say(segments, onStart) {
   const parts = [segments].flat().filter(Boolean);
   globalThis.__sayLog?.push(parts.join(' ')); // tests: what was said (set window.__sayLog = [])
   const token = ++speakToken;
@@ -230,12 +232,14 @@ export async function say(segments) {
     if (ctx && clips.has(key)) {
       try {
         const buf = await loadClip(key);
-        await playBuffer(buf, token);
+        await playBuffer(buf, token, i ? null : onStart);
         continue;
       } catch {}
     }
     if (token !== speakToken) return;
-    await speakTTS(text);
+    const said = speakTTS(text);
+    if (!i) onStart?.();
+    await said;
   }
 }
 
