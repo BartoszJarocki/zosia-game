@@ -212,7 +212,7 @@ function speakTTS(text) {
 
 /**
  * Say one line or a list of segments in order. Interrupts whatever is being said.
- * Resolves when finished (or cut off by a newer line).
+ * Resolves when finished (true) or cut off (false).
  */
 export async function say(segments) {
   const parts = [segments].flat().filter(Boolean);
@@ -221,11 +221,11 @@ export async function say(segments) {
   line = new Set(parts.map(keyFor));
   stopVoice();
   await manifestReady;
-  if (document.hidden) { await shown(); if (token !== speakToken) return; } // (a line asked for while she's away waits for her)
+  if (document.hidden) { await shown(); if (token !== speakToken) return false; } // (a line asked for while she's away waits for her)
   for (let i = 0; i < parts.length; i++) {
     const text = parts[i];
-    if (token !== speakToken) return;
-    if (i > 0) { await new Promise((r) => setTimeout(r, CONFIG.voicePause)); if (token !== speakToken) return; }
+    if (token !== speakToken) return false;
+    if (i > 0) { await new Promise((r) => setTimeout(r, CONFIG.voicePause)); if (token !== speakToken) return false; }
     const key = keyFor(text);
     if (ctx && clips.has(key)) {
       try {
@@ -234,9 +234,10 @@ export async function say(segments) {
         continue;
       } catch {}
     }
-    if (token !== speakToken) return;
+    if (token !== speakToken) return false;
     await speakTTS(text);
   }
+  return token === speakToken;
 }
 
 function stopVoice() {

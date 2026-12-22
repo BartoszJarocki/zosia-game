@@ -31,8 +31,8 @@ export const voice = globalThis.__voice = {
     this.now = line;
     return ended;
   },
-  stop() { const line = this.now; if (!line) return; this.now = null; line.cut = true; line.end(); },
-  finish() { const line = this.now; this.now = null; line.end(); },
+  stop() { const line = this.now; if (!line) return; this.now = null; line.cut = true; line.end(false); },
+  finish() { const line = this.now; this.now = null; line.end(true); },
 };
 
 const engine = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8');

@@ -75,6 +75,22 @@ test('an opening she left in the middle of is told again', async (t) => {
   assert.deepEqual(started(), [hello]);
 });
 
+test('an opening cut off under her (the iPad locked, the app put away) is told again', async (t) => {
+  startSession();
+  const first = await visit(t, MercuryMission, 1);
+  first.land();
+  await flush();
+  assert.deepEqual(started(), [hello]);
+  voice.stop(); // (what audio.js does when the page is hidden)
+  await playUntil(first.s, 'the tiles', () => tiles(first.s));
+  first.s.leaveTo(() => {});
+
+  const again = await visit(t, MercuryMission, 1);
+  again.land();
+  await flush();
+  assert.deepEqual(started(), [hello]);
+});
+
 test('an opening that is part of the first question counts once heard, and a new kind of question is still explained', async (t) => {
   startSession();
   const asked = async (level) => {

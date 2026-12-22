@@ -304,7 +304,7 @@ export class Mission extends Stage {
     this.speaking = true;
     const speak = () => {
       const heard = say(segments);
-      if (this.unheard) heard.then(() => { if (token === this.sayToken) this.noteHeard(segments); });
+      if (this.unheard) heard.then((whole) => { if (whole) this.noteHeard(segments); });
       return heard;
     };
     const line = aid?.after
@@ -333,10 +333,10 @@ export class Mission extends Stage {
     await ready;
     if (this.alive && !this.leaving) await this.say(words);
   }
-  /** A line played to its end: an opening in it counts as heard, unless she left on it. */
+  /** A line was said to its end: an opening in it counts as heard. */
   noteHeard(segments) {
     const said = [segments].flat(), due = this.unheard;
-    if (!due || !this.alive || this.leaving || !due.words.every((w) => said.includes(w))) return;
+    if (!due || !due.words.every((w) => said.includes(w))) return;
     this.unheard = null;
     noteOpening(due.id);
   }
