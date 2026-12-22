@@ -6,8 +6,9 @@ const WINDOW_S = 3;  // judge every 3 s of full-rate frames
 const SLOW_FPS = 42; // under this: step down
 const FAST_FPS = 57; // over this two windows in a row: step up
 
-// What is stored → the tier it draws, and where a slow or a fast verdict moves it. A drop from medium or from sharp
-// can be undone once, and a stored low has had its drop already, so no device goes up and down for ever.
+// What is stored → the tier it draws, and where a slow or a fast verdict moves it. No path returns to a value it has
+// left, so no device goes up and down for ever. From low the only way up is one climb to sharp: a device that fell
+// that far does not get the effects back.
 // sharp: the full-resolution picture without effects, for a device too slow for them.
 export const QUALITY = {
   high: { tier: 'high', slow: 'medium-locked' },
