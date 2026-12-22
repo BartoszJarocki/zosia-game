@@ -26,12 +26,13 @@ Tests: `npm test` (Node's built-in runner, `tests/`).
 ## Scene lifecycle
 
 - `engine.setStage(stage)`: marks the old stage `alive = false`, calls `exit()`, disposes its geometry, textures
-  and lights, frees the GPU copy of every texture `textures.js` keeps (each uploads again on next use), clears all tweens, then `enter()` → `collect()` (finds `userData.tick` objects) → `optimizeScene()` → post-processing setup.
+  and lights, clears all tweens, then `enter()` → `collect()` (finds `userData.tick` objects) → `optimizeScene()` → post-processing setup.
+- **What stays on the GPU:** a texture marked with `keep()` (textures.js) survives scene changes; use it for what is made once and the island draws (its faces, fur, ground, water ripples). A dropped scene frees every other texture on its materials, and `releaseTextures()` forgets the cached faces nobody kept.
 - `main.js` wraps every switch in `pawWipe()` (`game.hub()`, `game.startMission(kind)`); the wipe ignores requests while running.
 - **Stage** (engine.js): `scene`, `view {pos, look, minWidth}` (camera framing, read every frame), `post` (tilt-shift settings and an optional `bloom()` predicate evaluated each frame),
   `tappable(obj, fn)` / `untap`, `onUpdate(fn)` (returns an unsubscribe), `update(dt, t)`.
 - Async flows check `this.alive` after every `await`; tweens of a dead stage never resolve, which ends those flows.
-- A texture made per instance whose mesh leaves the scene during play is out of reach of that disposal: its stage frees it.
+- That disposal reads only the materials of objects still in the scene. A stage frees what it holds elsewhere: `scene.background`, shader uniforms, render targets, and per-instance textures whose mesh left during play.
 
 ## Mission interface (`src/scenes/mission.js`)
 
