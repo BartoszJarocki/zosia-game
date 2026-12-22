@@ -22,8 +22,15 @@ const [width, height] = opt.size.split('x').map(Number);
 const dpr = Number(opt.dpr), runs = Number(opt.runs), tiers = opt.tiers.split(',');
 const sides = [['base', opt.base], ...(opt.head ? [['head', opt.head]] : [])];
 
-/** Both sides build the same scene: scenes lay themselves out with Math.random. */
-const seed = () => { let x = 7; Math.random = () => (x = (x * 1664525 + 1013904223) % 4294967296) / 4294967296; };
+/**
+ * Both sides build the same scene: scenes lay themselves out with Math.random. three.js makes its ids with it too, so
+ * they get a stream of their own, or a side that makes more objects would lay out everything after them elsewhere.
+ */
+const seed = () => {
+  const stream = (x) => () => (x = (x * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const layout = stream(7), ids = stream(8);
+  Math.random = () => (new Error().stack.includes('generateUUID') ? ids() : layout()); // (needs the dev server: its names are not minified)
+};
 
 const stopLoop = () => import('/src/engine.js').then(({ renderer }) => renderer.setAnimationLoop(null));
 const measure = (page, tier) => page.evaluate(async (tier) => {
