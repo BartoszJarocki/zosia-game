@@ -17,7 +17,7 @@ import { scoreRun } from '../progress/levelup.js';
 import { missionDone, replayed, checkAttention } from '../session/session.js';
 import { onMissionComplete } from '../adventure/rewards.js';
 
-/** She taps faster than a "no" is said: it is not started again this soon. */
+/** She taps faster than a "no" is said: while she hears one, the same is not started again this soon. */
 const NO_AGAIN_MS = 1500;
 
 /** Item mixes (see learning/scheduler.js): tired → nothing new; winding down → something she knows. */
@@ -207,20 +207,21 @@ export class Mission extends Stage {
       if (obj) shakeNo(obj);
       if (this.pup) shakeNo(this.pup, { amp: 0.6 });
     }
-    if (!this.aid) return;
-    const action = onWrong(this.aid.state);
-    onActivity(this.aid.state);
-    const now = performance.now();
-    this.aid.quietFrom = now;
+    const aid = this.aid;
+    if (!aid) return;
+    const action = onWrong(aid.state);
+    onActivity(aid.state);
+    const now = performance.now(), says = said ? said.join(' ') : ''; // (every general "no" says the same)
+    aid.quietFrom = now;
     if (!feedback) return;
-    if (now - this.aid.noAt < NO_AGAIN_MS) { // too soon for another "no": the help shows now, its words wait for that one
+    if (aid.no?.says === says && now - aid.no.at < NO_AGAIN_MS) { // she is hearing it: the help shows now, its words wait
       this.holdWords();
       this.runAssist(action, [], { repeat: false });
       return;
     }
-    this.aid.noAt = now;
-    this.aid.after = null; // (a "no" interrupts)
-    this.runAssist(action, said || T.no());
+    aid.after = null; // (a "no" interrupts)
+    const no = aid.no = { says, at: now };
+    this.runAssist(action, said || T.no()).then(() => { if (aid.no === no) aid.no = null; });
   }
   /** Lines about this question wait for the one being said to end. */
   holdWords() {
@@ -270,7 +271,7 @@ export class Mission extends Stage {
   /**
    * Do one help action: visuals via the scene's hooks, plus a short spoken line (said first).
    * A hook may return segments to say instead of the short prompt, or a promise when it speaks itself.
-   * repeat false: what she is hearing plays on, unless the help has words of its own.
+   * repeat false: what she is hearing plays on, unless the help has words of its own. Returns the line it says.
    */
   runAssist(action, said = [], { repeat = true } = {}) {
     const aid = this.aid;
@@ -281,10 +282,10 @@ export class Mission extends Stage {
     if (action !== 'retry') this.helped(aid.state.level);
     const step = action === 'simplify' && (this.learn.current?.options ?? 3) <= 2 ? 'hint' : action;
     const out = { hint: h.hint, simplify: h.simplify, reveal: h.reveal }[step]?.(said);
-    if (out && typeof out.then === 'function') return;
+    if (out && typeof out.then === 'function') return this.lastLine;
     const plain = action === 'reveal' && h.reveal ? T.here() : short; // the answer pulses: point, don't ask again
-    if (Array.isArray(out)) this.say([...said, ...out]);
-    else if (repeat) this.say([...said, ...plain]);
+    if (Array.isArray(out)) return this.say([...said, ...out]);
+    if (repeat) return this.say([...said, ...plain]);
   }
   /**
    * Say something (no help fires while speaking). A newer line cuts this one short. A line that waits its turn

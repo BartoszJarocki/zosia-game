@@ -39,7 +39,7 @@ registerHooks({ load(url, context, next) {
     export const addSkyAndLights = () => {};
     ${stage}`;
   if (url.endsWith('/src/world/portrait.js')) source = `export const portrait = () => ({ texture: null, dispose: () => {} });`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { globalThis.__lines.push(...[s].flat()); };
+  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { globalThis.__lines.push(...[s].flat()); await globalThis.__saying; };
     export const hush = () => {}; export const sfx = new Proxy({}, { get: (_, k) => () => { globalThis.__sfx.push(k); } });`;
   if (url.endsWith('/src/ui.js')) source = `
     const earned = {};
@@ -301,10 +301,12 @@ for (const place of PLACES) {
   });
 }
 
-test('wrong taps in a hurry each get the sound and the shake, and the "no" is not started again within 1.5 s', async (t) => {
+test('wrong taps in a hurry each get the sound and the shake, and the "no" she is hearing is not started again within 1.5 s', async (t) => {
   let now = 100_000;
   t.mock.method(performance, 'now', () => now);
   const s = await PLACES.find((p) => p.name === "Venus's Clouds (part)").open();
+  globalThis.__saying = new Promise(() => {}); // (every line from here goes on being said)
+  t.after(() => { globalThis.__saying = null; });
   const tile = () => choices(s).find((o) => o.userData.choice !== s.last && !o.userData.gone);
   const wrongAt = async (ms) => {
     now = 100_000 + ms;

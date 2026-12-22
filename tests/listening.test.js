@@ -421,3 +421,45 @@ for (const seen of [false, true]) {
     assert.equal(spoken(lines).length, 1, spoken(lines).join(' | '));
   });
 }
+
+test('a "no" that something cut off is said again at her next wrong tap, however soon', async (t) => {
+  const { wrong, count } = await howMany(t);
+  await wrong();
+  const no = voice.now;
+  assert.match(no.text, NO);
+  await count();
+  assert.equal(no.cut, true, 'her own count cut it');
+  await wrong();
+  assert.match(voice.now.text, NO);
+});
+
+test('another mistake is answered at once: "Za dużo!" does not wait because "Za mało!" is still being said', async (t) => {
+  const s = await mission(t, LighthouseMission, 3);
+  s.pick = () => 2;
+  s.round(0);
+  await until(() => { if (voice.now) voice.finish(); return s.phase === 'making' && !voice.now && !s.speaking; }, 'the lamp');
+  const flashes = async (n) => { for (let i = 0; i < n; i++) await s.tapLamp(); };
+  await flashes(1);
+  await s.tapBoat();
+  const few = voice.now;
+  assert.ok(few.text.startsWith(said(T.lighthouseTooFew())), few.text);
+  await s.tapBoat();
+  await flush();
+  assert.deepEqual([voice.now === few, few.cut], [true, false], 'the same mistake: the same line plays on');
+  await flashes(3);
+  await s.tapBoat();
+  await flush();
+  assert.ok(voice.now.text.startsWith(said(T.lighthouseTooMany())), voice.now.text);
+});
+
+/** Treat House, "how many": the bones lie still, the question has been heard. */
+async function howMany(t) {
+  const s = await mission(t, CountingMission, 3);
+  s.howManyRound();
+  const blocks = () => s.tappables.filter((o) => o.userData.num !== undefined && o.parent);
+  const bones = () => s.tappables.filter((o) => o.userData.num === undefined && o.userData.tapHeight === 0 && o.userData.still);
+  await until(() => blocks().length && bones().length === s.last, 'the bones and the numerals');
+  await hearAll();
+  const tap = async (o) => { o.userData.onTap(o); await flush(); };
+  return { s, wrong: () => tap(blocks().find((o) => o.userData.num !== s.last)), count: () => tap(bones().find((o) => !o.userData.counted)) };
+}
