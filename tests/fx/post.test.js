@@ -8,15 +8,28 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) },
 });
-test.beforeEach(() => saved.clear());
+test.beforeEach(() => {
+  saved.clear();
+  Object.assign(window, { innerWidth: 800, innerHeight: 600, devicePixelRatio: 2 });
+});
 
+/** A renderer that draws nothing and remembers what was drawn where. */
 function createPost(preferred) {
+  let target = null;
   const renderer = {
+    draws: [],
     setSize() {},
     setPixelRatio(dpr) { this.dpr = dpr; },
     getPixelRatio() { return this.dpr; },
-    getRenderTarget() {},
-    setRenderTarget() {},
+    getRenderTarget() { return target; },
+    setRenderTarget(t) { target = t; },
+    render(scene) { this.draws.push({ scene, target }); },
+    clear() {},
+    getClearColor() {},
+    getClearAlpha() { return 1; },
+    setClearColor() {},
+    outputColorSpace: 'srgb',
+    toneMapping: 0,
   };
   return new Post(renderer, {}, preferred);
 }
@@ -28,6 +41,12 @@ function play(post, seconds, fps) {
 function observeBloom(post, onBloom) {
   for (const pass of post.composer.passes) pass.render = () => {};
   post.bloom.render = onBloom;
+}
+
+function frameOf(post) {
+  post.renderer.draws.length = 0;
+  post.render(0.016, true);
+  return { draws: post.renderer.draws, smoothed: post.renderer.draws.filter((d) => d.target?.samples > 0) };
 }
 
 test('bloom follows the active scene every frame and defaults back to on at the next scene', () => {
@@ -75,6 +94,30 @@ test('a saved medium ceiling allows a downgrade and preserves scene options thro
   assert.equal(post.tier, 'medium');
   observeBloom(post, () => assert.fail('bloom ran on a quiet map'));
   post.render(0.016, true);
+});
+
+test('only the scene is drawn with samples, at the size of the screen, also after a rotation', () => {
+  for (const [tier, ratio] of [['high', 2], ['medium', 1.5]]) {
+    const post = createPost(tier), scene = {};
+    post.setScene(scene);
+    for (const [width, height] of [[800, 600], [600, 800]]) {
+      Object.assign(window, { innerWidth: width, innerHeight: height });
+      post.resize();
+      const { smoothed } = frameOf(post);
+      assert.deepEqual(smoothed.map((d) => d.scene), [scene]);
+      assert.deepEqual([smoothed[0].target.width, smoothed[0].target.height], [width * ratio, height * ratio]);
+    }
+  }
+});
+
+test('a tier change frees the samples of the scene', () => {
+  const post = createPost();
+  post.setScene({});
+  const [{ target }] = frameOf(post).smoothed;
+  let freed = false;
+  target.addEventListener('dispose', () => { freed = true; });
+  play(post, 4, 25);
+  assert.ok(freed);
 });
 
 test('forced quality ignores the saved tier and leaves it alone', () => {

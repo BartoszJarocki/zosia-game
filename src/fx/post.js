@@ -7,6 +7,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { QUALITY, createWatch, judgeFrame, createRate, measureRate } from './quality.js';
 
 const TiltShader = {
@@ -45,6 +46,27 @@ const GradeShader = {
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a);
     }`,
 };
+
+// Only the scene has edges to smooth. The passes after it fill the screen, where samples cost time and change nothing.
+class SmoothedRenderPass extends RenderPass {
+  constructor(camera) {
+    super(null, camera);
+    this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false });
+    this.copy = new ShaderPass(CopyShader);
+  }
+
+  setSize(width, height) { this.target.setSize(width, height); }
+
+  render(renderer, writeBuffer, readBuffer) {
+    super.render(renderer, writeBuffer, this.target); // (three resolves the samples as this draw ends)
+    this.copy.render(renderer, readBuffer, this.target);
+  }
+
+  dispose() {
+    this.target.dispose();
+    this.copy.dispose();
+  }
+}
 
 // (-v2: the first watcher took the calm 30 fps for a slow device, so what it stored, its lock included, is dropped)
 const QKEY = 'pup-patrol-quality-v2';
@@ -104,9 +126,9 @@ export class Post {
     r.setSize(w, h);
     if (this.tier === 'low') return;
 
-    const rt = new THREE.WebGLRenderTarget(w * r.getPixelRatio(), h * r.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 });
+    const rt = new THREE.WebGLRenderTarget(w * r.getPixelRatio(), h * r.getPixelRatio(), { type: THREE.HalfFloatType, depthBuffer: false });
     const c = (this.composer = new EffectComposer(r, rt));
-    this.renderPass = new RenderPass(null, this.camera);
+    this.renderPass = new SmoothedRenderPass(this.camera);
     c.addPass(this.renderPass);
     // high threshold: only truly bright things (stars, sparkles, lamps) glow
     this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.45, 0.35, 2.4);
