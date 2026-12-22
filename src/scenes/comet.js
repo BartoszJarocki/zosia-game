@@ -5,7 +5,7 @@ import { makeRocket } from '../world/rocket.js';
 import { sparkle } from '../fx/particles.js';
 import { labelTexture, texture } from '../textures.js';
 import { showLetter, letterWord } from '../config.js';
-import { say, sfx } from '../audio.js';
+import { sfx } from '../audio.js';
 import { T } from '../lang/pl.js';
 import { cometLetters, cometPlan, skyEdge } from '../levels/comet.js';
 import { ALL_LETTERS, LEVELS } from '../levels/data.js';
@@ -171,10 +171,8 @@ export class CometMission extends Mission {
   }
 
   async round(r) {
-    if (r === 0) {
-      await this.say(T.cometStart());
-      if (!this.alive) return;
-    }
+    if (r === 0) await this.greet(T.cometStart());
+    if (!this.alive) return;
     return new Promise((resolve) => {
       const pool = [...this.L.pool];
       const named = this.L.ask === 'name'; // the letter is only said: she has to know it
@@ -218,22 +216,23 @@ export class CometMission extends Mission {
         this.comets = this.comets.filter((x) => x !== c);
         this.catchComet(c);
         popped++;
+        const unasked = this.aid?.queued;
         this.correct(target);
         if (popped < this.L.targets) {
           this.question(skill, target, hooks, { options: choices() });
           if (help) this.helped(help);
           if (named && help > 1) showAsked(); // (the next comet is a new question: the clue's picture or the shown letter goes)
-          return say([...this.yes(), ...T.number(popped)]);
+          const counted = this.say([...this.yes(), ...T.number(popped)]);
+          if (unasked) this.askAfter(counted, T.cometAsk(target)); // (she was quicker than the question: she still hears the letter)
+          return counted;
         }
         done = true;
         this.phase = 'solved';
         this.stopIdle();
         sfx.good();
         this.success(this.net.getWorldPosition(new THREE.Vector3()), { big: true });
-        await say([...this.yes(), ...T.number(popped), ...T.cometRoundDone()]);
-        if (!this.alive) return;
-        this.comets = [];
-        rest.forEach((x) => { this.untap(x); x.removeFromParent(); });
+        this.talk = this.say([...this.yes(), ...T.number(popped), ...T.cometRoundDone()]); // (the next comets come up meanwhile)
+        rest.forEach(floatAway);
         this.tapComet = null;
         resolve();
       };
@@ -277,9 +276,7 @@ export class CometMission extends Mission {
 
       this.question(skill, target, hooks, { options: choices() });
       showAsked();
-      wait(500).then(() => {
-        if (this.alive && this.phase === 'catch') this.ask(T.cometAsk(target));
-      });
+      this.askAfter(Promise.all([wait(500), this.talk]), T.cometAsk(target));
     });
   }
 

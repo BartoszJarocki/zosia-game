@@ -236,12 +236,7 @@ export class SaturnMission extends Mission {
 
   async round(r) {
     this.plan ||= saturnPieces(this.L);
-    if (r === 0) {
-      await this.landed;
-      if (!this.alive) return;
-      this.setNeeds();
-      await this.say(T.saturnStart());
-    }
+    if (r === 0) await this.greet(T.saturnStart(), this.landed);
     if (!this.alive) return;
     const piece = this.plan[r];
     if (!piece) return;
@@ -257,12 +252,15 @@ export class SaturnMission extends Mission {
     this.untap(obj);
     this.pieceOff?.();
     this.pieceOff = null;
+    this.pieceObj = null;
+  }
+
+  discard(obj) {
     obj.removeFromParent();
     obj.traverse((o) => {
       o.geometry?.dispose();
       if (o.material) [o.material].flat().forEach((m) => { m.map?.dispose(); m.dispose(); });
     });
-    this.pieceObj = null;
   }
 
   pieceRound(obj, piece, index) {
@@ -290,18 +288,20 @@ export class SaturnMission extends Mission {
         const to = this.saturn.localToWorld(slot.tap.position.clone().setY(0.35));
         const scale = obj.scale.x;
         sfx.whoosh();
-        await animate(520, (t) => {
+        // the next piece comes while this one flies home and is praised
+        this.talk = animate(520, (t) => {
           obj.position.lerpVectors(from, to, t);
           obj.position.y += Math.sin(t * Math.PI) * 0.9;
           obj.scale.setScalar(scale * (1 - t * 0.82));
-        }, ease.inOut);
-        if (!this.alive) return;
-        obj.visible = false;
-        this.fillGap(slot);
-        sparkle(this, to, { count: 14 });
-        this.success(to);
-        sfx.good();
-        await this.say(T.saturnRight(piece.kind));
+        }, ease.inOut).then(() => {
+          if (!this.alive) return;
+          this.discard(obj);
+          this.fillGap(slot);
+          sparkle(this, to, { count: 14 });
+          this.success(to);
+          sfx.good();
+          return this.say(T.saturnRight(piece.kind));
+        });
         resolve();
       };
       this.choose = choose;
@@ -332,7 +332,7 @@ export class SaturnMission extends Mission {
           simplify: clue, // (four holes: the clue again, nothing taken away)
           reveal: () => this.glowHole(slot, () => solved),
         }, { options: this.slots.length });
-        this.ask(prompt);
+        this.askAfter(this.talk, prompt);
         ui.bubble({ big: this.L.named ? PIC[piece.kind] : '?', pic: '🪐', onTap: () => this.replay() });
       });
 

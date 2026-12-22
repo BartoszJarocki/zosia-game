@@ -108,6 +108,8 @@ export class Mission extends Stage {
     this.windingDown = true;
     this.rounds = r + 2;
     ui.setRounds(this.rounds);
+    await this.talk; // (not over the praise for her last answer)
+    if (!this.alive) return;
     await this.say(T.oneMore());
   }
   /** Can this mission be cut short? (Name Train: the word has to be finished.) */
