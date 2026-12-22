@@ -83,6 +83,17 @@ test('parts merged into one leave nothing behind, though they were drawn before 
   assert.deepEqual(counts(), [1, 1]);
 });
 
+test('parts baked inside a moving group leave nothing behind either', () => {
+  const paint = new MeshBasicMaterial();
+  const parts = [new Mesh(new BoxGeometry(), paint), new Mesh(new BoxGeometry(), paint)];
+  const street = new Group().add(...parts);
+  street.userData.bakeInside = true;
+  const counts = released(...parts.map((p) => p.geometry));
+  optimizeScene(sceneOf(street));
+  assert.ok(parts.every((p) => !p.parent), 'they were merged');
+  assert.deepEqual(counts(), [1, 1]);
+});
+
 test('however many dust puffs and fireworks play, they leave nothing new on the GPU', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const ticks = new Set();
