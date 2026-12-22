@@ -7,7 +7,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { QUALITY, createWatch, judgeFrame } from './quality.js';
+import { QUALITY, createWatch, judgeFrame, createRate, measureRate } from './quality.js';
 
 const TiltShader = {
   uniforms: { tDiffuse: { value: null }, delta: { value: new THREE.Vector2() }, focus: { value: 0.5 }, band: { value: 0.18 }, amount: { value: 0 } },
@@ -50,7 +50,7 @@ const GradeShader = {
 const QKEY = 'pup-patrol-quality-v2';
 const FPSKEY = 'pup-patrol-frame-rate';
 
-/** For the grown-ups' page, which can be open with no game loop: the tier in use and the last judged window. */
+/** For the grown-ups' page, which can be open with no game loop: the tier in use and the last measured frame rate. */
 export function graphicsReport() {
   let saved, last = null;
   try {
@@ -72,6 +72,7 @@ export class Post {
     }
     this.quality = Object.hasOwn(QUALITY, quality) ? quality : 'medium';
     this.watcher = createWatch();
+    this.rate = createRate();
     this.build();
   }
 
@@ -131,26 +132,28 @@ export class Post {
     this.tiltV.uniforms.delta.value.set(0, px / h);
   }
 
-  /** full: this frame and the one before were rendered at full rate (not the calm 30 fps). */
-  render(dt, full) {
+  /** full: this frame and the one before were rendered at full rate (not the calm 30 fps). elapsed: dt before the engine's cap. */
+  render(dt, full, elapsed) {
     if (!this.scene) return;
     if (this.composer) {
       this.bloom.enabled = this.opts.bloom?.() ?? true;
       this.composer.render(dt);
     } else this.renderer.render(this.scene, this.camera);
-    this.watch(dt, full);
+    this.watch(dt, full, elapsed);
   }
 
   // adapt quality to the device (only in 'auto')
-  watch(dt, full) {
+  watch(dt, full, elapsed = dt) {
     if (!this.auto) return;
-    const verdict = judgeFrame(this.watcher, dt, full);
-    if (this.watcher.fps) {
-      try { localStorage.setItem(FPSKEY, JSON.stringify({ fps: Math.round(this.watcher.fps), tier: this.tier })); } catch {}
+    const fps = measureRate(this.rate, elapsed, full);
+    if (fps) {
+      try { localStorage.setItem(FPSKEY, JSON.stringify({ fps: Math.round(fps), tier: this.tier })); } catch {}
     }
+    const verdict = judgeFrame(this.watcher, dt, full);
     const next = verdict && QUALITY[this.quality][verdict];
     if (!next) return;
     this.quality = next;
+    this.rate = createRate(); // (a rate belongs to one tier)
     try { localStorage.setItem(QKEY, next); } catch {}
     this.build();
   }

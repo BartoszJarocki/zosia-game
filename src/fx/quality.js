@@ -14,24 +14,41 @@ export const QUALITY = {
   'low-locked': { tier: 'low', fast: 'medium-locked' },
 };
 
-export const createWatch = () => ({ frames: 0, seconds: 0, fastWindows: 0, fps: null });
+export const createWatch = () => ({ frames: 0, seconds: 0, fastWindows: 0 });
 
 /**
  * One rendered frame, dt seconds after the one before. full: this frame and the one before were both
  * rendered at full rate. Returns 'slow' or 'fast' when a verdict is due, else null.
- * w.fps is the frame rate of the window this frame completed, else null.
  */
 export function judgeFrame(w, dt, full) {
-  w.fps = null;
   if (!full) return null;
   w.frames++;
   w.seconds += dt;
   if (w.seconds < WINDOW_S) return null;
-  const fps = (w.fps = w.frames / w.seconds);
+  const fps = w.frames / w.seconds;
   w.frames = 0;
   w.seconds = 0;
   if (fps < SLOW_FPS) { w.fastWindows = 0; return 'slow'; }
   if (fps > FAST_FPS) { if (++w.fastWindows < 2) return null; w.fastWindows = 0; return 'fast'; }
   w.fastWindows = 0;
   return null;
+}
+
+const HITCH_S = 0.5; // a longer frame is a scene being built or the page being away, not a frame rate
+
+export const createRate = () => ({ frames: 0, seconds: 0 });
+
+/**
+ * The frame rate the grown-ups' page shows. seconds: the real time since the frame before (the verdicts' dt is capped
+ * by the engine, so it cannot say how slow a device is). Returns the rate of each full-rate window, else null.
+ */
+export function measureRate(r, seconds, full) {
+  if (!full || seconds > HITCH_S) return null;
+  r.frames++;
+  r.seconds += seconds;
+  if (r.seconds < WINDOW_S) return null;
+  const fps = r.frames / r.seconds;
+  r.frames = 0;
+  r.seconds = 0;
+  return fps;
 }
