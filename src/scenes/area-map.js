@@ -128,7 +128,7 @@ export class AreaMap extends Stage {
     this.map = new THREE.Group();
     this.map.userData.dynamic = true;
     this.scene.add(this.map);
-    this.curve = new THREE.CatmullRomCurve3(this.order.map((k) => new THREE.Vector3(...this.layout[k].at)), false, 'catmullrom', 0.35);
+    this.curve = this.makeCurve();
     this.road = this.makeRoad(this.curve);
     this.map.add(this.road);
     for (const kind of this.order) this.addStop(kind);
@@ -146,6 +146,7 @@ export class AreaMap extends Stage {
     };
     window.addEventListener('pointerdown', this.activity, true);
     this.resize = () => {
+      this.reshape();
       this.mapView = this.viewFor(innerWidth, innerHeight, this.at, this.suggested);
       if (['waiting', 'flying'].includes(this.state) && !this.cameraMove) {
         this.view = copyView(this.mapView);
@@ -164,6 +165,10 @@ export class AreaMap extends Stage {
     this.dullShadows();
     this.startLog();
     this.onUpdate((dt, t) => this.tick(dt, t));
+  }
+
+  makeCurve() {
+    return new THREE.CatmullRomCurve3(this.order.map((k) => new THREE.Vector3(...this.layout[k].at)), false, 'catmullrom', 0.35);
   }
 
   addStop(kind) {
@@ -454,6 +459,8 @@ export class AreaMap extends Stage {
   resetVehicleLook() {}
 
   showHud() {}
+
+  reshape() {}
 
   showFact() {}
 
