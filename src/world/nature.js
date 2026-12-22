@@ -3,6 +3,7 @@
 // Anything with userData.tick(dt, t) or userData.sway is animated automatically by the Stage.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { keep } from '../textures.js';
 
 // ---------- helpers ----------
 export const windTime = { value: 0 };
@@ -400,7 +401,7 @@ export function contactShadow(radius = 1, opacity = 0.35) {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.5, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = g; c.fillRect(0, 0, 128, 128);
-    blobTex = new THREE.CanvasTexture(cv);
+    blobTex = keep(new THREE.CanvasTexture(cv));
   }
   const s = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2),
     new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity, depthWrite: false, color: '#1b3a1b' }));

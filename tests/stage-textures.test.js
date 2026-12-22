@@ -46,8 +46,17 @@ registerHooks({ resolve(specifier, context, next) {
 } });
 
 const THREE = await import('three');
-const { Stage, setStage } = await import('../src/engine.js');
+const { Stage, setStage, getStage } = await import('../src/engine.js');
 const { glyphTexture } = await import('../src/textures.js');
+const { Hub } = await import('../src/scenes/hub.js');
+
+const texturesOf = (stage) => {
+  const found = new Set();
+  stage.scene.traverse((o) => {
+    for (const m of [o.material].flat()) for (const v of Object.values(m ?? {})) if (v?.isTexture) found.add(v);
+  });
+  return [...found];
+};
 
 test('a face that left its place during play is freed when she moves on', () => {
   const place = new Stage();
@@ -60,4 +69,19 @@ test('a face that left its place during play is freed when she moves on', () => 
   face.addEventListener('dispose', () => freed++);
   setStage(new Stage());
   assert.equal(freed, 1);
+});
+
+test('coming back to the island paints only its two water colours and its picnic blanket anew', () => {
+  const game = { hub() {}, startMission() {}, map() {} };
+  setStage(new Hub(game));
+  const freed = new Set(), before = new Set();
+  for (const t of texturesOf(getStage())) {
+    before.add(t.source);
+    t.addEventListener('dispose', () => freed.add(t.source));
+  }
+  setStage(new Stage()); // (somewhere else)
+  setStage(new Hub(game));
+  const anew = texturesOf(getStage()).filter((t) => !before.has(t.source) || freed.has(t.source));
+  assert.deepEqual(anew.map((t) => t.image.width).sort((a, b) => a - b), [64, 256, 256]);
+  setStage(new Stage());
 });

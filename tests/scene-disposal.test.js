@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Scene, BoxGeometry, Mesh, InstancedMesh, Group, MeshBasicMaterial, DirectionalLight, WebGLRenderTarget, Vector3 } from 'three';
 import { disposeScene, optimizeScene } from '../src/fx/optimize.js';
 import { makeWater } from '../src/world/water.js';
-import { labelTexture } from '../src/textures.js';
+import { labelTexture, keep } from '../src/textures.js';
 import { dust, fireworks } from '../src/fx/particles.js';
 
 const noop = () => {};
@@ -41,22 +41,20 @@ test('leaving a meadow releases each batch and preserves the shared blade geomet
   assert.ok(released.includes(first) && released.includes(second) && released.includes(box.geometry));
 });
 
-test('leaving a pond releases its colours and both ripple layers', () => {
+test('leaving a pond releases its colours; the ripples, one picture for every pond, stay', () => {
   const { material } = makeWater();
   const counts = released(material.map, material.normalMap, material.clearcoatNormalMap);
   disposeScene(sceneOf(new Mesh(new BoxGeometry(), material)));
-  assert.deepEqual(counts(), [1, 1, 1]);
+  assert.deepEqual(counts(), [1, 0, 0]);
 });
 
-test('a texture two places share is released with each and stays ready to draw again', () => {
-  const tile = labelTexture('A');
-  const counts = released(tile);
-  const place = () => sceneOf(new Mesh(new BoxGeometry(), [new MeshBasicMaterial(), new MeshBasicMaterial({ map: tile })]));
+test('a texture kept for later places stays on the GPU, any other goes with its place', () => {
+  const kept = keep(labelTexture('A')), own = labelTexture('B');
+  const counts = released(kept, own);
+  const place = () => sceneOf(new Mesh(new BoxGeometry(), [new MeshBasicMaterial({ map: kept }), new MeshBasicMaterial({ map: own })]));
   disposeScene(place());
-  assert.equal(labelTexture('A'), tile);
-  assert.ok(tile.image.width > 0 && tile.version > 0, 'its canvas is still there to upload');
   disposeScene(place());
-  assert.deepEqual(counts(), [2]);
+  assert.deepEqual(counts(), [0, 2]);
 });
 
 test('a picture rendered once keeps its render target texture', () => {

@@ -171,15 +171,15 @@ export function flatten(group) {
 }
 
 /**
- * Free what a dropped scene holds on the GPU. Cached textures are freed too: three uploads one again from its
- * canvas when another scene draws it. A render target's texture has nothing to upload from, so it stays.
+ * Free what a dropped scene holds on the GPU. What is made once for later scenes (userData.shared: keep() in
+ * textures.js) stays, so coming back uploads little. A render target's texture has nothing to upload from, so it stays.
  */
 export function disposeScene(scene) {
   scene.traverse((o) => {
     if (o.isInstancedMesh || o.isLight) o.dispose(); // (a light holds its shadow map)
     if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
     for (const m of [o.material].flat()) {
-      for (const v of Object.values(m ?? {})) if (v?.isTexture && !v.isRenderTargetTexture) v.dispose();
+      for (const v of Object.values(m ?? {})) if (v?.isTexture && !v.isRenderTargetTexture && !v.userData.shared) v.dispose();
     }
   });
 }

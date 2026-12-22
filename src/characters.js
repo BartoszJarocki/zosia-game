@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mat, mesh, sphere, cyl, rbox, star } from './models.js';
-import { pupHeadTexture, furTexture, hairTexture, texture } from './textures.js';
+import { pupHeadTexture, furTexture, hairTexture, texture, keep } from './textures.js';
 import { CONFIG } from './config.js';
 import { flatten } from './fx/optimize.js';
 
@@ -491,7 +491,7 @@ function printedShirt(color) {
   return pmat('print' + color, () => {
     const shirt = cloth(color).clone();
     shirt.color.set('#ffffff');
-    shirt.map = texture(256, (c, size) => {
+    shirt.map = keep(texture(256, (c, size) => {
       c.fillStyle = color;
       c.fillRect(0, 0, size, size);
       c.scale(size / (2 * Math.PI * 0.33), size / 0.7);
@@ -510,7 +510,7 @@ function printedShirt(color) {
         dot(x, 0.7 - y, 0.014, '#f59e0b');
         for (const side of [-1, 1]) dot(x + side * 0.04, 0.7 - y + 0.046, 0.017, '#c0392b');
       }
-    });
+    }));
     shirt.map.anisotropy = 4;
     return shirt;
   });

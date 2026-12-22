@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { animate, ease, hop } from '../engine.js';
 import { makeKitten, makeTrain, makeBalloon, makeBone, makeCone, mat, mesh, rbox } from '../models.js';
 import { makeTree } from '../world/nature.js';
-import { glyphTexture, labelTexture } from '../textures.js';
+import { glyphTexture, labelTexture, keep } from '../textures.js';
 import { sparkle } from '../fx/particles.js';
 import { flatten } from '../fx/optimize.js';
 import { sfx } from '../audio.js';
@@ -341,7 +341,7 @@ function alertTexture() {
   g.beginPath(); g.moveTo(104, 206); g.lineTo(128, 246); g.lineTo(152, 206); g.closePath(); g.fillStyle = '#ef4444'; g.fill(); // the bubble's tail
   g.fillStyle = '#ef4444'; g.font = '700 150px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('!', 128, 124);
-  alertTex = new THREE.CanvasTexture(c);
+  alertTex = keep(new THREE.CanvasTexture(c));
   alertTex.colorSpace = THREE.SRGBColorSpace;
   return alertTex;
 }

@@ -6,7 +6,7 @@ import { makeTree, makeBush, makeRock, makeCloud, makeHills, makeMeadowDetail, m
 import { makeLookout, makeHouse, makePupHouse, makeLighthouse, makeBoat, makeWindmill, makeFence } from '../world/props.js';
 import { makeWater, makeShoreFoam } from '../world/water.js';
 import { dust } from '../fx/particles.js';
-import { glyphTexture, labelTexture, discTexture } from '../textures.js';
+import { glyphTexture, labelTexture, discTexture, keep } from '../textures.js';
 import { groundMat } from '../scenery.js';
 import { CONFIG } from '../config.js';
 import { getWorld, getVisited } from '../progress.js';
@@ -664,7 +664,7 @@ function pawTexture() {
   g.lineWidth = 9; g.strokeStyle = '#ffffff'; g.fillStyle = '#1e4fbf';
   for (const part of PAW_PARTS) { trace(part); g.stroke(); } // (every edge first, so the toes and the pad share one white rim)
   for (const part of PAW_PARTS) { trace(part); g.fill(); }
-  pawTex = new THREE.CanvasTexture(c);
+  pawTex = keep(new THREE.CanvasTexture(c));
   pawTex.colorSpace = THREE.SRGBColorSpace;
   return pawTex;
 }
@@ -679,7 +679,7 @@ function zTexture() {
   g.font = '700 110px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineWidth = 14; g.strokeStyle = '#1e3a8a'; g.strokeText('z', 64, 60);
   g.fillStyle = '#ffffff'; g.fillText('z', 64, 60);
-  zTex = new THREE.CanvasTexture(c);
+  zTex = keep(new THREE.CanvasTexture(c));
   zTex.colorSpace = THREE.SRGBColorSpace;
   return zTex;
 }
@@ -741,7 +741,7 @@ function makeRoad(curve, width = 2.2) {
 /** Strip animation data so a decorative model can be merged into the static scenery. */
 function plain(root) { root.traverse((o) => { o.userData = {}; }); }
 function glyphBlock(text, bg, size = 1.3) {
-  const m = new THREE.MeshStandardMaterial({ map: glyphTexture(text, { solid: true, bg }), roughness: 0.45 });
+  const m = new THREE.MeshStandardMaterial({ map: keep(glyphTexture(text, { solid: true, bg })), roughness: 0.45 });
   const b = new THREE.Mesh(rbox(size, size, size, 0.12), m);
   b.castShadow = b.receiveShadow = true;
   return b;
@@ -789,7 +789,7 @@ function makeBalloonHill() {
   g.add(mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.2, 10), mat('#92400e'), { y: 0.6 }));
   const cols = ['#ef4444', '#f59e0b', '#3b82f6', '#a855f7', '#ec4899'];
   ['A', 'B', 'C', 'D', 'E'].forEach((l, i) => {
-    const bl = makeBalloon(cols[i], labelTexture(l));
+    const bl = makeBalloon(cols[i], keep(labelTexture(l)));
     const a = (i - 2) * 0.45;
     bl.position.set(Math.sin(a) * 1.3, 3.2 + Math.cos(a) * 0.6 - Math.abs(i - 2) * 0.2, (i % 2) * 0.3);
     bl.rotation.z = -a * 0.5;
@@ -890,7 +890,7 @@ function makeRiver() {
   pond.userData.tick = water.update;
   g.add(pond);
   [[-1.4, 0.6], [0, -0.3], [1.4, 0.5]].forEach(([x, z], i) => {
-    const s = makeStone(discTexture(String(i + 1), ['#ef4444', '#16a34a', '#2563eb'][i]));
+    const s = makeStone(keep(discTexture(String(i + 1), ['#ef4444', '#16a34a', '#2563eb'][i])));
     s.position.set(x, 0.22, z);
     s.rotation.y = Math.PI / 2;
     s.scale.setScalar(0.8);

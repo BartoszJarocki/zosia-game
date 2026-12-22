@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 
 const cache = new Map();
-const glyphs = new Map();
 const FONT = '"Fredoka", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif';
 
 function roundRect(c, x, y, w, h, r) {
@@ -23,7 +22,7 @@ export const DICE = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2
  */
 export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, border = '#ffffff', layout = 'line', solid = false } = {}) {
   const key = [text, bg, fg, dots, border, layout, solid].join('|');
-  if (glyphs.has(key)) return glyphs.get(key);
+  if (cache.has(key)) return cache.get(key);
   const S = 512;
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
@@ -89,17 +88,26 @@ export function glyphTexture(text, { bg = '#2563eb', fg = '#ffffff', dots = 0, b
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  glyphs.set(key, tex);
+  cache.set(key, tex);
   return tex;
 }
 
 /**
- * Free the GPU copy of every texture kept here, on a mesh or not, when a scene is dropped. three uploads one again
- * on its next use. Glyph faces go altogether, canvas and all: each is 512 px.
+ * Marks a texture that is made once and drawn again by later scenes: it stays on the GPU. A dropped scene frees every
+ * other texture it holds (disposeScene), so faces, of which a session can make hundreds, are kept only for the island.
+ */
+export const keep = (tex) => { tex.userData.shared = true; return tex; };
+
+/**
+ * When a scene is dropped, frees the cached faces that nobody kept, canvas and all, also those that left their scene
+ * during play. Asked for again, a face is painted anew.
  */
 export function releaseTextures() {
-  for (const tex of [...cache.values(), ...glyphs.values()]) tex.dispose();
-  glyphs.clear();
+  for (const [key, tex] of cache) {
+    if (tex.userData.shared) continue;
+    tex.dispose();
+    cache.delete(key);
+  }
 }
 
 function paintBlock(c, bg) {
@@ -225,7 +233,7 @@ export function pupHeadTexture({ tan, brown, light }) {
     c.fill();
   }
   furStrokes(c, W, H, 2600);
-  const t = toTex(cv);
+  const t = keep(toTex(cv));
   cache.set(key, t);
   return t;
 }
@@ -249,7 +257,7 @@ export function furTexture(color) {
   const [cv, c] = canvas(256);
   c.fillStyle = color; c.fillRect(0, 0, 256, 256);
   furStrokes(c, 256, 256, 900);
-  const t = toTex(cv);
+  const t = keep(toTex(cv));
   cache.set(key, t);
   return t;
 }
@@ -272,7 +280,7 @@ export function hairTexture(base) {
     c.stroke();
   }
   c.globalAlpha = 1;
-  const t = toTex(cv);
+  const t = keep(toTex(cv));
   cache.set(key, t);
   return t;
 }
@@ -296,7 +304,7 @@ export function grassTexture(base = '#6fcf5c', repeat = 24) {
     c.stroke();
   }
   c.globalAlpha = 1;
-  const t = toTex(cv, { repeat });
+  const t = keep(toTex(cv, { repeat }));
   cache.set(key, t);
   return t;
 }
@@ -317,7 +325,7 @@ export function waterTexture(base = '#38bdf8', repeat = 8) {
     c.quadraticCurveTo(x + w / 2, y - 5, x + w, y);
     c.stroke();
   }
-  const t = toTex(cv, { repeat });
+  const t = keep(toTex(cv, { repeat }));
   cache.set(key, t);
   return t;
 }
