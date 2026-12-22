@@ -378,7 +378,7 @@ for (const [place, Scene, level, wrong, question, no] of [
 }
 
 /** The River's third row: the clue counts two stones aloud. */
-async function thirdRow(t) {
+async function thirdRow(t, { asked = true } = {}) {
   const s = await mission(t, StonesMission, 5);
   s.round(0);
   const stone = (n) => s.tappables.find((o) => o.userData.num === n && o.parent && !o.userData.gone);
@@ -388,10 +388,18 @@ async function thirdRow(t) {
   }
   await until(() => s.last === 3 && s.learn.current?.item === '3', 'the third row');
   await flush();
-  await hearAll();
+  if (asked) await hearAll();
   const wrong = () => s.tappables.find((o) => o.userData.num !== undefined && o.userData.num !== s.last && o.parent && !o.userData.gone);
   return { s, tapWrong: async () => { const w = wrong(); await w.userData.onTap(w); await flush(); } };
 }
+
+test('in the River, a "no" that cuts off "Tak! Dwa!" ends with "Dwa… i co dalej?" and not with "A teraz?" alone', async (t) => {
+  const { tapWrong } = await thirdRow(t, { asked: false });
+  const lines = voice.lines.length;
+  await tapWrong();
+  await hearAll();
+  assert.match(spoken(lines).join(' '), wholeThenOnce(T.riverAfter(2)));
+});
 
 for (const during of ['its first number', 'the "no" before it']) {
   test(`in the River, the count that is a clue stops at a newer "no" during ${during}, and never talks over it`, async (t) => {

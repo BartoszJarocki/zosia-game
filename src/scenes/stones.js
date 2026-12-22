@@ -137,6 +137,7 @@ export class StonesMission extends Mission {
         } else {
           ui.bubble({ seq: [next - 1], onTap: () => this.replay() });
           this.askAfter(this.talk, next === 2 ? T.riverWhatNext() : T.riverOn(next)); // the whole question once a river, then just "A dalej?"
+          if (next > 2) this.prompt = T.riverAfter(next - 1); // (after a "no" she needs the number too: the "no" cut it off)
         }
       };
 
