@@ -130,11 +130,10 @@ export class StonesMission extends Mission {
       const showNumber = () => ui.bubble({ big: String(next), dots: next, pic: next === 1 ? '🪨' : '', onTap: () => this.replay() });
       const askNext = () => {
         // "what comes next?" (after the first stone) tests order; otherwise the numeral
-        this.question(nextMode && next > 1 ? 'sequence' : 'numeral', next, hooks, { options: this.L.choices });
+        this.question(nextMode ? 'sequence' : 'numeral', next, hooks, { options: this.L.choices });
         if (!seqBubble()) {
-          if (next > 1) showNumber(); // (a river's first number is on show from the start)
-          if (next === 1) this.askAfter(this.talk, r === 0 ? (nextMode ? T.riverFirstNext() : T.riverFirst()) : T.riverAgain());
-          else this.askAfter(this.talk, T.riverNext(next));
+          showNumber();
+          this.askAfter(this.talk, T.riverNext(next));
         } else {
           ui.bubble({ seq: [next - 1], onTap: () => this.replay() });
           this.askAfter(this.talk, next === 2 ? T.riverWhatNext() : T.riverOn(next)); // the whole question once a river, then just "A dalej?"
@@ -180,7 +179,7 @@ export class StonesMission extends Mission {
       raise(0);
       showNumber(); // (not the last river's number until the question is asked)
       this.question('numeral', 1, hooks, { options: this.L.choices }); // open now: the first stones can be tapped before the question is spoken
-      wait(900).then(() => { if (this.alive && next === 1 && !busy) askNext(); }); // (unless she already tapped the 1)
+      this.askAfter(Promise.all([wait(900), this.talk]), r === 0 ? (nextMode ? T.riverFirstNext() : T.riverFirst()) : T.riverAgain());
     });
   }
 

@@ -273,19 +273,23 @@ export class Mission extends Stage {
    * Do one help action: visuals via the scene's hooks, plus a short spoken line (said first).
    * A hook may return segments to say instead of the short prompt, or a promise when it speaks itself.
    * repeat false: what she is hearing plays on, unless the help has words of its own. Returns the line it says.
+   * A question that still waits to be said (askAfter) is said here in full instead: the short prompt means little before it.
    */
   runAssist(action, said = [], { repeat = true } = {}) {
     const aid = this.aid;
     if (!aid) return;
     if (action === 'nudge') { ui.nudgeBubble(); if (this.pup && !this.pupRides) hop(this.pup, 0.3); return; }
-    const h = aid.hooks;
-    const short = (typeof h.short === 'function' ? h.short() : h.short) || this.prompt || [];
+    const h = aid.hooks, first = aid.queued;
+    const short = first ? this.prompt : (typeof h.short === 'function' ? h.short() : h.short) || this.prompt || [];
     if (action !== 'retry') this.helped(aid.state.level);
     const step = action === 'simplify' && (this.learn.current?.options ?? 3) <= 2 ? 'hint' : action;
     const out = { hint: h.hint, simplify: h.simplify, reveal: h.reveal }[step]?.(said);
     if (out && typeof out.then === 'function') return this.lastLine;
     const own = Array.isArray(out) ? out : action === 'reveal' && h.reveal ? T.here() : null; // the answer pulses: point, don't ask again
-    if (own || repeat) return this.say([...said, ...(own || short)]);
+    if (!own && !repeat) return;
+    const line = this.say([...said, ...(own || short)]);
+    if (first && !own) this.questionIn(line);
+    return line;
   }
   /**
    * Say something (no help fires while speaking). A newer line cuts this one short. A line that waits its turn
@@ -356,15 +360,20 @@ export class Mission extends Stage {
   /** Say the question now, and again whenever she goes quiet. (A scene that queues its lines drops it once she has moved on.) */
   ask(segments) {
     this.prompt = segments;
+    const q = this.learn.current;
+    this.questionIn(this.say(segments, () => this.learn.current === q));
+  }
+  /** The question is said in this line, alone or after a "no". */
+  questionIn(line) {
     if (this.aid) this.aid.queued = false;
     const q = this.learn.current;
-    this.say(segments, () => this.learn.current === q).then(() => {
+    line.then(() => {
       if (this.learn.current !== q) return;
       this.learn.promptEnded();                         // latency counts from here…
       if (this.aid) this.aid.quietFrom = performance.now(); // …and so does the quiet-time help
     });
   }
-  /** The question is open now, so she can answer at once; it is said when talk (the line for her last answer) ends and nothing newer is being said. */
+  /** The question is open now, so she can answer at once; it is said when talk (the line for her last answer) ends and nothing newer is being said. A "no" that comes first says it (runAssist). */
   askAfter(talk, segments) {
     if (!talk) return this.ask(segments);
     this.prompt = segments;
@@ -372,7 +381,7 @@ export class Mission extends Stage {
     const q = this.learn.current, open = () => this.alive && this.learn.current === q;
     Promise.resolve(talk).then(async () => {
       while (open() && this.speaking) await this.lastLine; // (a "no" or her own count came over the talk: heard first)
-      if (open()) this.ask(segments);
+      if (open() && this.aid?.queued !== false) this.ask(segments);
     });
   }
   /** She did something (a tap): the quiet-time help restarts from now, and what is said to her next does not wait. */
