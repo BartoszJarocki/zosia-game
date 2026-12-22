@@ -73,11 +73,13 @@ const seen = (o, width, height, s) => { // where a point shows on her screen, 0 
 
 for (const kind of ['mercury', 'venus', 'moon', 'jupiter', 'saturn', 'pluto', 'blackhole', 'comet', 'stars']) {
   test(`${kind} has the stars of the Kosmos map behind it, filling the screen without stretching`, () => {
-    const s = build(kind), sky = s.scene.background;
-    assert.ok(sky?.isTexture, 'a flat colour is not a sky');
+    const s = build(kind), mesh = s.scene.getObjectByName('sky');
+    assert.ok(mesh, 'a flat colour is not a sky');
+    assert.ok(mesh.material.toneMapped, 'paler than on the map');
+    const sky = mesh.material.uniforms.t2D.value;
     assert.equal(drawing(sky), drawing(starField()));
     for (const aspect of [4 / 3, 3 / 4, 1180 / 820, 2.4]) {
-      s.scene.onBeforeRender(null, s.scene, { aspect });
+      mesh.onBeforeRender(null, s.scene, { aspect });
       assert.ok(Math.abs((sky.repeat.x * 2) / sky.repeat.y - aspect) < 1e-9, `stretched at ${aspect}`);
       assert.ok(sky.repeat.x <= 1 && sky.repeat.y <= 1);
     }
@@ -138,7 +140,7 @@ test('the sky is painted once for every game and leaves the GPU with the game', 
   for (const kind of ['venus', 'saturn', 'stars']) {
     const s = build(kind);
     let freed = 0;
-    s.scene.background.addEventListener('dispose', () => freed++);
+    s.scene.getObjectByName('sky').material.uniforms.t2D.value.addEventListener('dispose', () => freed++);
     leave(s);
     assert.equal(freed, 1, kind);
   }

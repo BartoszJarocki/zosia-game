@@ -260,20 +260,38 @@ export function starField() {
   }));
 }
 
+let sky = null;
+
 /**
  * The map's stars behind a game, filling the screen without stretching. dim: a share of their light, for a sky over
- * sunlit ground. Returns what the game frees on leaving (one picture on the GPU, however many scenes show it).
+ * sunlit ground. Returns the picture, which the game frees on leaving (one on the GPU, whatever shows it).
  */
 export function spaceSky(scene, dim = 1) {
-  const sky = starField().clone();
-  sky.generateMipmaps = false; // (it fills the screen: smaller copies would only cost a third more memory)
-  sky.minFilter = THREE.LinearFilter;
-  scene.background = sky;
-  scene.backgroundIntensity = dim;
-  scene.onBeforeRender = (renderer, _, camera) => {
-    const { width, height } = sky.image, shape = camera.aspect * height / width;
-    sky.repeat.set(Math.min(1, shape), Math.min(1, 1 / shape));
-    sky.offset.set((1 - sky.repeat.x) / 2, (1 - sky.repeat.y) / 2);
+  sky ||= makeSky();
+  sky.material.uniforms.backgroundIntensity.value = dim;
+  scene.add(sky);
+  return sky.material.uniforms.t2D.value;
+}
+
+/** One for all games, so its shader compiles once. Not scene.background: three.js draws that without tone mapping, paler than the map's sky on a device with no effects. */
+function makeSky() {
+  const map = starField().clone();
+  map.generateMipmaps = false; // (it fills the screen: smaller copies would only cost a third more memory)
+  map.minFilter = THREE.LinearFilter;
+  const { vertexShader, fragmentShader } = THREE.ShaderLib.background;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    vertexShader, fragmentShader, depthTest: false, depthWrite: false,
+    uniforms: { t2D: { value: map }, uvTransform: { value: map.matrix }, backgroundIntensity: { value: 1 } },
+  }));
+  mesh.name = 'sky';
+  mesh.geometry.userData.shared = mesh.userData.dynamic = true;
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const { width, height } = map.image, shape = camera.aspect * height / width;
+    map.repeat.set(Math.min(1, shape), Math.min(1, 1 / shape));
+    map.offset.set((1 - map.repeat.x) / 2, (1 - map.repeat.y) / 2);
+    map.updateMatrix();
   };
-  return sky;
+  return mesh;
 }
