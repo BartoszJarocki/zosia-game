@@ -568,3 +568,31 @@ test('a planet caught in the air by a turn lands where the upright road puts it'
   assertUpright(s);
   s.exit();
 });
+
+test('held upright, in every shape of window, no stop and no badge is under the heading', () => {
+  for (const [width, height] of [[1024, 1366], [820, 1180], [1024, 1024], [981, 1024], [678, 1024], [507, 1024]]) {
+    const s = wideMap();
+    s.enter(); s.collect(); turn(s, width, height); frame(s);
+    // the heading as style.css draws it held upright: "Kosmos" with a sparkle each side
+    const font = Math.min(0.068 * Math.min(width, height), 0.056 * height, 72), top = 0.016 * height;
+    const heading = { left: width / 2 - 2.55 * font, right: width / 2 + 2.55 * font, bottom: top + 1.1 * font };
+    const under = (x, y, r = 0) => Math.hypot(Math.max(heading.left - x, 0, x - heading.right), Math.max(top - y, 0, y - heading.bottom)) <= r;
+    const onto = (v) => { v.project(camera); return { x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height }; };
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    for (const [kind, body] of Object.entries(s.bodies)) {
+      body.traverseVisible((o) => {
+        if (o.userData.badge) {
+          const centre = o.getWorldPosition(new THREE.Vector3()), c = onto(centre.clone()), edge = onto(centre.addScaledVector(right, o.scale.x / 2));
+          assert.ok(!under(c.x, c.y, edge.x - c.x), `${width}x${height}: the badge of ${kind} is under the heading`);
+        }
+        if (!o.isMesh || o === body.userData.hit) return;
+        const at = o.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i++) {
+          const { x, y } = onto(new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld));
+          assert.ok(!under(x, y), `${width}x${height}: ${kind} is under the heading at ${x.toFixed(0)},${y.toFixed(0)}; heading ${heading.left.toFixed(0)}..${heading.right.toFixed(0)} to ${heading.bottom.toFixed(0)}`);
+        }
+      });
+    }
+    s.exit();
+  }
+});
