@@ -3,21 +3,37 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import * as THREE from 'three';
+import { CONFIG } from '../src/config.js';
+import { clipKey } from '../src/voice-key.js';
+import { SPACE_FACTS } from '../src/lang/pl.js';
+import { PLANETS } from '../src/levels/telescope.js';
 
+// The real map, the real pictures and the real voice code on one clock that only play() moves, without a WebGL context,
+// a page or an audio device.
 const noop = () => {};
+let clock = 0, jobs = [];
+performance.now = () => clock * 1000;
+globalThis.setTimeout = (fn, ms = 0) => { const job = { fn, at: clock + ms / 1000 }; jobs.push(job); return job; };
+globalThis.clearTimeout = (job) => { jobs = jobs.filter((x) => x !== job); };
+const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
+
 globalThis.window = { addEventListener: noop, removeEventListener: noop };
 globalThis.location = { search: '' };
 globalThis.innerWidth = 1366;
 globalThis.innerHeight = 1024;
 globalThis.localStorage = { getItem: () => null, setItem: noop };
-globalThis.document = { createElement() {
+const looks = new Set(); // who hears that the page is hidden or shown
+globalThis.document = { hidden: false, addEventListener: (event, fn) => looks.add(fn), removeEventListener: (event, fn) => looks.delete(fn), createElement() {
   const canvas = { width: 0, height: 0 };
   const gradient = () => ({ addColorStop: noop });
   const ctx = new Proxy({ canvas, createRadialGradient: gradient, createLinearGradient: gradient, measureText: () => ({ width: 30 }) }, { get: (o, k) => k in o ? o[k] : noop });
   canvas.getContext = () => ctx;
   return canvas;
 } };
-// The real map and the real pictures, without a WebGL context, a page or an audio device.
+const recorded = new Map(Object.values(SPACE_FACTS).flat().map((line) => [`/voice/${clipKey(line, CONFIG)}.mp3`, line]));
+globalThis.fetch = async (url) => (url.endsWith('manifest.json')
+  ? { ok: true, json: async () => ({ clips: [...recorded.keys()].map((file) => file.slice(7, -4)) }) }
+  : { ok: true, arrayBuffer: async () => recorded.get(url) });
 const engine = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8');
 const stage = engine.slice(engine.indexOf('export class Stage'), engine.indexOf('\nlet current'));
 registerHooks({ load(url, context, next) {
@@ -25,12 +41,11 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('?raw')) source = `export default ${JSON.stringify(readFileSync(new URL(url), 'utf8'))};`;
   if (url.endsWith('/src/engine.js')) source = `import * as THREE from 'three';
     export const camera = new THREE.PerspectiveCamera(42, 1366 / 1024, 0.1, 500);
-    export const renderer = { domElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1366, height: 1024 }) }, info: { autoReset: true, render: { calls: 0 }, reset() {} }, getRenderTarget() { return null; }, setRenderTarget() {}, render() {} };
+    export const renderer = { domElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: innerWidth, height: innerHeight }) }, info: { autoReset: true, render: { calls: 0 }, reset() {} }, getRenderTarget() { return null; }, setRenderTarget() {}, render() {} };
     export const ease = { inOut: (x) => x, linear: (x) => x };
-    export const animate = async (ms, fn) => { fn(1); };
+    export const animate = (ms, fn) => new Promise((done) => setTimeout(() => { fn(1); done(); }, ms));
     export const hop = async () => {}; export const wait = async () => {};
     ${stage}`;
-  if (url.endsWith('/src/audio.js')) source = 'export const say = async () => {}; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = { pop() {}, whoosh() {} };';
   if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; }; export const launchHud = () => ({ number() {}, start() {}, remove() {} });';
   if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const checkAttention = () => "ok";';
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
@@ -38,12 +53,8 @@ registerHooks({ load(url, context, next) {
 } });
 const { Space, ROAD_ORDER } = await import('../src/scenes/space.js');
 const { FACT_SHOWS } = await import('../src/world/space-facts.js');
-const { SPACE_FACTS } = await import('../src/lang/pl.js');
-const { PLANETS } = await import('../src/levels/telescope.js');
+const { unlockAudio } = await import('../src/audio.js');
 const { camera } = await import('../src/engine.js');
-
-let clock = 0;
-performance.now = () => clock * 1000;
 
 function open() {
   const s = new Space({ hub() {}, startMission() {} });
@@ -51,12 +62,40 @@ function open() {
   s.collect();
   return s;
 }
-function play(s, seconds, step = 0.1) {
-  for (let left = seconds; left > 0.0001; left -= step) { clock += step; s.tick(step, clock); }
-  camera.position.copy(s.view.pos);
+/** The camera as the engine sets it (frameCamera). */
+function look(s) {
+  const { pos, look: at, minWidth } = s.view, back = pos.clone().sub(at);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  back.setLength(Math.max(back.length(), minWidth / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect)));
+  camera.position.copy(at).add(back);
+  camera.lookAt(at);
+  camera.updateMatrixWorld(true);
   s.scene.updateMatrixWorld(true);
 }
+async function play(s, seconds, step = 0.1) {
+  for (let left = seconds; left > 0.0001; left -= step) {
+    clock += step;
+    for (const job of jobs.filter((x) => x.at <= clock + 1e-6)) { clearTimeout(job); job.fn(); }
+    await settle();
+    s.tick(step, clock);
+    look(s);
+  }
+}
+/** Flies to a stop and lands: the moment its card opens. */
+async function land(s, kind) {
+  s.tapStop(kind);
+  for (let i = 0; i < 900 && !(s.visiting === kind && !s.cameraMove); i++) await play(s, 0.05, 0.05);
+  assert.equal(s.visiting, kind);
+}
+const next = async () => { __hud.onNext(); await settle(); };
+/** Lands at a stop and taps on to one of its facts. */
+async function hear(s, kind, fact) {
+  await land(s, kind);
+  for (let i = 1; i < fact; i++) await next();
+}
 const seen = (root) => { const all = []; root.traverseVisible((o) => { if (o.isMesh || o.isSprite) all.push(o); }); return new Set(all); };
+const pictures = (s) => s.frame.children.length;
 const same = (a, b) => a.size === b.size && [...a].every((o) => b.has(o));
 const across = (o) => new THREE.Box3().setFromObject(o, true).getSize(new THREE.Vector3()).x;
 
@@ -77,17 +116,85 @@ test('every picture belongs to a fact that Chase says', () => {
   }
 });
 
-test('a picture comes with its fact and leaves with it, and on landing it waits until the name is said', async () => {
+/** Every line she hears from now on, with the moment it begins. lasts and loads: seconds a line takes to say, and to fetch. */
+let heard = [];
+const lasts = (line) => (line === 'To jest kometa.' ? 1.92 : 3), loads = new Map();
+const part = () => new Proxy(() => {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => 0 : part()), set: () => true, apply: part }); // (the pop of a tap: any node, any setting)
+const VOICES = {
+  'no voice at all'() {},
+  'the voice of the device'() {
+    let speaking = null;
+    globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    globalThis.speechSynthesis = window.speechSynthesis = {
+      speak(u) { heard.push({ line: u.text, at: clock }); speaking = setTimeout(() => u.onend(), lasts(u.text) * 1000); }, cancel() { clearTimeout(speaking); },
+    };
+  },
+  'the recordings'() {
+    delete globalThis.speechSynthesis; delete window.speechSynthesis;
+    window.AudioContext = class {
+      state = 'running';
+      currentTime = 0;
+      decodeAudioData(line, done) { setTimeout(() => done({ duration: lasts(line), line }), (loads.get(line) ?? 0) * 1000); }
+      createGain() { return part(); }
+      createOscillator() { return part(); }
+      createBufferSource() {
+        const src = { connect() {}, start() { heard.push({ line: src.buffer.line, at: clock }); src.done = setTimeout(() => src.onended(), src.buffer.duration * 1000); }, stop() { clearTimeout(src.done); } };
+        return src;
+      }
+    };
+    unlockAudio();
+  },
+  'a recording that loads late'() { loads.set(SPACE_FACTS.comet[1], 4); },
+};
+/** Seconds from now until a picture comes, or null. */
+async function pictureIn(s, seconds) {
+  for (const from = clock; clock < from + seconds;) { await play(s, 0.05, 0.05); if (pictures(s)) return clock - from; }
+  return null;
+}
+
+for (const [voice, use] of Object.entries(VOICES)) {
+  test(`on landing the picture comes with the words of its fact, not with the name: ${voice}`, async () => {
+    use();
+    const s = open();
+    heard = [];
+    await land(s, 'comet');
+    const landed = clock, after = await pictureIn(s, 10), fact = heard.find((h) => h.line === SPACE_FACTS.comet[1]);
+    assert.ok(after !== null, 'it never comes');
+    if (voice === 'no voice at all') assert.ok(after < 1, `she reads the fact and waits ${after} s`);
+    else {
+      assert.ok(fact, `the picture comes ${after} s after landing, before a word of the fact`);
+      assert.ok(Math.abs(landed + after - fact.at) < 0.06, `the fact begins ${fact.at - landed} s after landing, the picture ${after} s`);
+    }
+    s.exit();
+  });
+}
+
+test('on landing, once she has tapped on or left, the picture of that fact never comes', async () => {
+  loads.clear();
+  for (const [what, act] of [['tapped on', () => __hud.onNext()], ['left', () => __hud.onBack()]]) {
+    for (const at of [0.5, 1.8]) { // (at 1.8 s the fact would begin while the camera still moves back to the map)
+      const s = open();
+      await land(s, 'comet');
+      await play(s, at);
+      act();
+      assert.equal(await pictureIn(s, 6), null, `${what} after ${at} s`);
+      s.exit();
+    }
+  }
+});
+
+test('a picture comes with its fact and leaves with it', async () => {
   const s = open();
   for (const kind of ROAD_ORDER) {
     const stop = s.bodies[kind], map = seen(stop);
     let alone;
-    await s.tapStop(kind);
-    play(s, 1);
+    await land(s, kind);
+    await play(s, 1);
     assert.ok([...seen(stop)].every((o) => map.has(o)), `${kind}: a picture before Chase has said the name`);
+    await play(s, 4);
     for (let fact = 1; fact < SPACE_FACTS[kind].length; fact++) {
-      if (fact > 1) globalThis.__hud.onNext();
-      play(s, 1);
+      if (fact > 1) await next();
+      await play(s, 1);
       const now = seen(stop);
       if (FACT_SHOWS[kind]?.[fact]) assert.ok([...now].some((o) => !map.has(o)), `${kind} ${fact}: she hears it and sees nothing new`);
       else {
@@ -96,8 +203,8 @@ test('a picture comes with its fact and leaves with it, and on landing it waits 
         assert.ok(same(now, alone), `${kind} ${fact}: the planet did not come back whole`);
       }
     }
-    await globalThis.__hud.onBack();
-    play(s, 0.1);
+    __hud.onBack();
+    await play(s, 1.5);
     assert.ok(same(seen(stop), map), `${kind}: the stop on the map is not as it was`);
   }
   s.exit();
@@ -105,13 +212,14 @@ test('a picture comes with its fact and leaves with it, and on landing it waits 
 
 test('tapping fast from the Sun to Neptune and hearing facts again never leaves two pictures', async () => {
   const s = open();
-  await s.tapStop('sun');
+  await land(s, 'sun');
   for (let tap = 0; tap < 8 * 3 + 2; tap++) {
-    const shown = FACT_SHOWS[s.visiting]?.[s.factIndex] ? 1 : 0;
-    globalThis.__hud.onReplay();
-    globalThis.__hud.onReplay();
-    assert.equal(s.frame.children.length, shown, `${s.visiting} ${s.factIndex}`);
-    await globalThis.__hud.onNext();
+    const kind = s.visiting, last = s.factIndex === SPACE_FACTS[kind].length - 1;
+    __hud.onReplay();
+    __hud.onReplay();
+    assert.equal(pictures(s), FACT_SHOWS[kind]?.[s.factIndex] ? 1 : 0, `${kind} ${s.factIndex}`);
+    await next();
+    if (last) for (let i = 0; i < 200 && (s.visiting === kind || !s.visiting || s.cameraMove); i++) await play(s, 0.05, 0.05);
   }
   assert.equal(s.visiting, 'neptune');
   s.exit();
@@ -142,10 +250,10 @@ test('eight planets circle the Sun in their order, all the same way, the inner o
 
 test('the Earth turns all the way round, to the east, and its Moon goes the same way', async () => {
   const s = open(), ball = s.bodies.earth.userData.spinner;
-  await s.tapStop('earth');
+  await land(s, 'earth');
   let last = ball.rotation.y, turned = 0;
   for (let i = 0; i < 600; i++) {
-    play(s, 0.1);
+    await play(s, 0.1);
     assert.ok(ball.rotation.y > last, 'the Earth stops or turns back');
     turned += ball.rotation.y - last;
     last = ball.rotation.y;
@@ -160,10 +268,8 @@ test('the Earth turns all the way round, to the east, and its Moon goes the same
 
 test('Jupiter is 11 times as wide as the Earth beside it', async () => {
   const s = open();
-  await s.tapStop('jupiter');
-  globalThis.__hud.onNext();
-  globalThis.__hud.onNext();
-  play(s, 4);
+  await hear(s, 'jupiter', 3);
+  await play(s, 4);
   const ratio = across(s.bodies.jupiter.userData.spinner) / across(s.frame);
   assert.ok(Math.abs(ratio - 11) < 0.3, `${ratio}`);
   s.exit();
@@ -189,12 +295,12 @@ test('the tail of the comet grows all the way to the Sun, and always points away
 
 test('one rock leaves one crater on Mercury', async () => {
   const s = open();
-  await s.tapStop('mercury');
+  await land(s, 'mercury');
   const before = seen(s.scene);
-  globalThis.__hud.onNext();
-  play(s, 1);
+  await next();
+  await play(s, 1);
   assert.equal([...seen(s.scene)].filter((o) => !before.has(o)).length, 1, 'the rock flies');
-  play(s, 5);
+  await play(s, 5);
   assert.equal([...seen(s.scene)].filter((o) => !before.has(o)).length, 1, 'the crater stays');
   s.exit();
 });

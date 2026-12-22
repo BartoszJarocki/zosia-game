@@ -18,7 +18,6 @@ export { MOVES, nextState, flightMs } from './area-map.js';
 
 const TAU = Math.PI * 2;
 const ORBIT = ['sun', ...PLANETS];
-const NAME_MS = 1600; // how long "To jest kometa." takes
 
 // RingGeometry uses planar UVs.
 const ringTexture = (stops) => paint(512, 512, (c) => {
@@ -361,7 +360,6 @@ export class Space extends AreaMap {
     super(game, SPACE, opts);
     this.shows = new Map(); // the pictures of facts heard on this trip, kept so hearing one again is instant
     this.show = null;
-    this.showAt = Infinity;
     this.frame = new THREE.Group(); // where a picture is shown: in the middle of the stop, facing her
   }
 
@@ -495,10 +493,9 @@ export class Space extends AreaMap {
     };
   }
 
-  /** The picture of the fact she hears now takes the place of the last one. landed: Chase says the stop's name first, so it waits for that. */
-  showFact(landed = false) {
+  /** The picture of the fact she hears now takes the place of the last one. */
+  showFact() {
     this.clearShow();
-    if (landed) { this.showAt = performance.now() + NAME_MS; return; }
     const kind = this.visiting, build = FACT_SHOWS[kind]?.[this.factIndex], key = `${kind} ${this.factIndex}`;
     if (!build) return;
     if (!this.shows.has(key)) this.shows.set(key, build(this.artOf(kind)));
@@ -512,7 +509,6 @@ export class Space extends AreaMap {
   }
 
   clearShow() {
-    this.showAt = Infinity;
     if (!this.show) return;
     if (this.show.userData.alone) this.standAside(false);
     this.show.removeFromParent();
@@ -588,7 +584,6 @@ export class Space extends AreaMap {
       else spin.rotation[g.userData.spinAxis || 'y'] += dt * (kind === 'venus' ? -0.07 : 0.12);
     }
     this.rocket.userData.flame.scale.y = 1 + Math.sin(t * 24) * 0.15;
-    if (now >= this.showAt) this.showFact();
     if (this.show) {
       this.fitShow();
       this.show.userData.move((now - this.showStart) / 1000);

@@ -178,7 +178,7 @@ function playBuffer(buf, token, onStart) {
     src.onended = end;
     current = { src, end };
     src.start();
-    onStart?.();
+    onStart();
   });
 }
 
@@ -214,7 +214,7 @@ function speakTTS(text) {
 /**
  * Say one line or a list of segments in order. Interrupts whatever is being said.
  * Resolves when finished (or cut off by a newer line).
- * onStart runs once, when the first word sounds (or would, on a device with no voice).
+ * onStart(i) runs when the first word of segment i sounds (or would, on a device with no voice), and never once the line is cut off.
  */
 export async function say(segments, onStart) {
   const parts = [segments].flat().filter(Boolean);
@@ -232,13 +232,13 @@ export async function say(segments, onStart) {
     if (ctx && clips.has(key)) {
       try {
         const buf = await loadClip(key);
-        await playBuffer(buf, token, i ? null : onStart);
+        await playBuffer(buf, token, () => onStart?.(i));
         continue;
       } catch {}
     }
     if (token !== speakToken) return;
     const said = speakTTS(text);
-    if (!i) onStart?.();
+    onStart?.(i);
     await said;
   }
 }

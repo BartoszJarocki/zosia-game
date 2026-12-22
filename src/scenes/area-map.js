@@ -288,10 +288,11 @@ export class AreaMap extends Stage {
     const lines = this.facts[kind];
     this.factIndex = lines.length > 1 ? 1 : 0;
     this.showHud();
-    this.showFact(true);
     this.activity();
     const intro = lines.slice(0, 2);
-    say(first ? [...intro, ...this.lines.more] : intro);
+    say(first ? [...intro, ...this.lines.more] : intro, (i) => {
+      if (i === this.factIndex && !this.cameraMove) this.showFact(); // (not on the way back to the map)
+    });
   }
 
   fact() {
