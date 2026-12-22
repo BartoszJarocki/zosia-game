@@ -457,8 +457,8 @@ The treats she gives land on Chase's blue tray in rows of five (a ten-frame), so
 ### 🌑 Mercury's Craters · `mercury`
 
 The rocket lands on Mercury's brown-grey ground, full of round craters, under a black sky with stars and a big Sun.
-A plain patch shows a few dark craters laid out like the dots on a die, so she sees how many at once. Below it are
-the number tiles to choose from.
+A chipped slab of the same rock shows a few dark craters laid out like the dots on a die, so she sees how many at
+once. Nothing else on the slab is round. Below it are the number tiles to choose from.
 
 | Level | craters | show | labels | choices | rounds |
 |---|---|---|---|---|---|
@@ -474,7 +474,7 @@ the number tiles to choose from.
   memory.
 - **labels** — `both` puts the numeral and its dots on each tile. `numeral` shows only the numeral.
 - **choices** — how many tiles (2 to 4). From level 2 the wrong tiles are the neighbours (±1), as on Cone Road.
-- **rounds** — crater patches per mission (1 to 6). Each is one question, skill `quantity`, item the number,
+- **rounds** — crater slabs per mission (1 to 6). Each is one question, skill `quantity`, item the number,
   and every question is scored. Right: the dust blows away, the craters light up and her number is said once
   ("Tak! Trzy kratery!"). Wrong: the tile bounces, "Popatrz jeszcze raz." and the question again. Help: the
   dust blows away and the craters light one by one without a number said, then a wrong tile goes away, then
