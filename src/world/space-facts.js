@@ -153,11 +153,11 @@ function moonlight({ copy, ball }) {
   const g = new THREE.Group(), sun = copy('sun'), moon = sunlit(ball.material.map, [-0.95, 0.3, 0.12]);
   const FROM = V(-2.3, 0.72, 0), AT = V(0.8, -0.12, 0), R = 0.92, SUN = 0.46;
   const beam = untouchable(new THREE.Mesh(new THREE.PlaneGeometry(1, 2, 1, 12).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({
-    color: '#ffd76a', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending })));
+    color: '#ffc648', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })));
   const at = beam.geometry.attributes.position, colors = [];
   for (let i = 0; i < at.count; i++) {
     const far = at.getX(i), across = at.getY(i);
-    colors.push(1, 1, 1, (1 - across * across) * mix(0.75, 0.3, far));
+    colors.push(1, 1, 1, (1 - across * across) * mix(0.8, 0.4, far));
     at.setY(i, across * mix(SUN, R, far));
   }
   beam.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
