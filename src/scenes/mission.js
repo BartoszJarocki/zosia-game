@@ -283,9 +283,8 @@ export class Mission extends Stage {
     const step = action === 'simplify' && (this.learn.current?.options ?? 3) <= 2 ? 'hint' : action;
     const out = { hint: h.hint, simplify: h.simplify, reveal: h.reveal }[step]?.(said);
     if (out && typeof out.then === 'function') return this.lastLine;
-    const plain = action === 'reveal' && h.reveal ? T.here() : short; // the answer pulses: point, don't ask again
-    if (Array.isArray(out)) return this.say([...said, ...out]);
-    if (repeat) return this.say([...said, ...plain]);
+    const own = Array.isArray(out) ? out : action === 'reveal' && h.reveal ? T.here() : null; // the answer pulses: point, don't ask again
+    if (own || repeat) return this.say([...said, ...(own || short)]);
   }
   /**
    * Say something (no help fires while speaking). A newer line cuts this one short. A line that waits its turn

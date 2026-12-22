@@ -452,6 +452,15 @@ test('another mistake is answered at once: "Za dużo!" does not wait because "Za
   assert.ok(voice.now.text.startsWith(said(T.lighthouseTooMany())), voice.now.text);
 });
 
+test('a third quick wrong tap shows the answer, and "Tutaj!" follows the "no"', async (t) => {
+  const s = await firstRide(t);
+  const { no, lines } = await twoQuickWrongs(s);
+  await wrongFloor(s);
+  assert.deepEqual([started(lines), no.cut], [[], false]);
+  await hearAll();
+  assert.deepEqual(started(lines), [said(T.here())]);
+});
+
 /** Treat House, "how many": the bones lie still, the question has been heard. */
 async function howMany(t) {
   const s = await mission(t, CountingMission, 3);
