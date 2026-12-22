@@ -363,13 +363,16 @@ export class Mission extends Stage {
       if (this.aid) this.aid.quietFrom = performance.now(); // …and so does the quiet-time help
     });
   }
-  /** The question is open now, so she can answer at once; it is said when talk (the line for her last answer) ends. */
+  /** The question is open now, so she can answer at once; it is said when talk (the line for her last answer) ends and nothing newer is being said. */
   askAfter(talk, segments) {
     if (!talk) return this.ask(segments);
     this.prompt = segments;
     if (this.aid) this.aid.queued = true;
-    const q = this.learn.current;
-    Promise.resolve(talk).then(() => { if (this.alive && this.learn.current === q) this.ask(segments); });
+    const q = this.learn.current, open = () => this.alive && this.learn.current === q;
+    Promise.resolve(talk).then(async () => {
+      while (open() && this.speaking) await this.lastLine; // (a "no" or her own count came over the talk: heard first)
+      if (open()) this.ask(segments);
+    });
   }
   /** She did something (a tap): the quiet-time help restarts from now, and what is said to her next does not wait. */
   poke() { if (this.aid) { this.aid.quietFrom = performance.now(); this.aid.after = null; } }

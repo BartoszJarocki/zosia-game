@@ -321,6 +321,24 @@ const spoken = (from) => voice.lines.slice(from).map((l) => (l.cut ? `${l.text} 
 const hearAll = async () => { for (let i = 0; i < 40 && voice.now; i++) await heard(); };
 const NO = /^Nie, (to )?nie ten\./;
 
+test('a wrong tap while she is praised: her "no" is heard whole, and the question that waited comes after it', async (t) => {
+  const s = await firstRide(t);
+  s.talk = null;
+  const riding = s.onPress(s.last);
+  await until(() => { if (voice.now && !s.talk) voice.finish(); return s.talk; }, 'the praise');
+  s.round(1);
+  await flush();
+  const lines = voice.lines.length;
+  await wrongFloor(s);
+  assert.match(voice.now.text, NO);
+  await flush();
+  assert.equal(voice.now, voice.lines[lines], 'nothing talks over it');
+  await hearAll();
+  await riding;
+  assert.deepEqual(spoken(lines).slice(1), [said(T.kittenWhere())]);
+  assert.match(spoken(lines)[0], NO);
+});
+
 /** The River's third row: the clue counts two stones aloud. */
 async function thirdRow(t) {
   const s = await mission(t, StonesMission, 5);

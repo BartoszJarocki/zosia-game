@@ -413,7 +413,7 @@ export class LookoutMission extends Mission {
         this.along = null;
         this.success(this.car.position.clone().add(new THREE.Vector3(0, 1.7, 0.6)));
         const k = ride.kitten === 'waits' ? this.waiting : this.kittenOn(target); // (dice: a kitten was waiting here all along!)
-        this.talk = this.say([this.praise(), ...T.liftArrived(target)]).then(() => this.alive && this.say([pick(T.kittenIn())])); // (as it hops in)
+        this.talk = this.say([this.praise(), ...T.liftArrived(target)]).then((newest) => newest && this.alive && this.say([pick(T.kittenIn())])); // (as it hops in)
         if (ride.kitten !== 'waits') await wait(600); // (the surprise kitten lands first)
         await this.kittenHopsIn(k);
         if (!this.alive) return;
