@@ -46,9 +46,11 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      and they never hold back or talk over what she counts herself.
    - **after a right tap:** a bright rising chime and "Tak!" / "Brawo!" / "Super!" before what it was ("Super! Dwa!").
      The praise plays while the next question comes: the next thing can be tapped at once, and the question is said
-     when the praise ends. Where she counted, her number is said once ("Tak! Trzy!"), not counted through again.
-     A fact (what a shape is like, how big Jupiter is) is said once a visit, not every round. A question that starts
-     with something to watch (flashes, a quick look, pebbles falling, Chase's jumps) starts after the praise.
+     when the praise ends. A wrong tap before that gets its "no" and then the whole question, once: she has not heard
+     it yet, so the short prompt would not tell her what to do. Where she counted, her number is said once
+     ("Tak! Trzy!"), not counted through again. A fact (what a shape is like, how big Jupiter is) is said once a
+     visit, not every round. A question that starts with something to watch (flashes, a quick look, pebbles
+     falling, Chase's jumps) starts after the praise.
    - **a ride or a feast she taps along with is hers:** the Lookout's rides and Chase's eating in the Treat House
      keep their length, and she can tap along to count (a floor sign, a treat)
    - **every tap answers:** a finger that lands again within 0.12 s and 40 px is one tap, right or wrong. A tap
@@ -58,10 +60,10 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      star, the next letter, the right tile after a wrong one) can be tapped as soon as her answer lands, while
      the praise is still being said.
    - **two hands:** one finger drags at a time. While one holds something without moving it (often a resting
-     thumb), another finger on a second thing taps it: the treat hops over, the piece is tried. A thumb that rested
-     for more than 0.3 s while that happened gives nothing when it lifts. Two quick taps that overlap both count.
-     Once the first finger is dragging, a second thing that can be dragged only ticks and bounces, so a palm on
-     it answers nothing. A palm on a thing that is only tapped (a Garage basket, a mailbox) still answers.
+     thumb), another finger on a second thing taps it: the treat hops over, the piece is tried. A first finger held
+     for more than 0.3 s gives nothing when it lifts if another finger tapped meanwhile, however short the overlap.
+     Two quick taps that overlap both count. Once the first finger is dragging, a second thing that can be dragged
+     only ticks and bounces, so a palm on it answers nothing. A palm on a thing that is only tapped (a Garage basket, a mailbox) still answers.
    - **leaving:** the house button takes her home only when held for a moment (a ring fills round it), in a
      mission and on the space and sea maps, so a stray tap does not end a trip.
    - **the grown-ups' buttons** (the badge shelf on the island, the paw on the space and sea maps) open the

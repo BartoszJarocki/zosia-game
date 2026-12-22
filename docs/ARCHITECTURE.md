@@ -108,7 +108,8 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
   `Mission.replay`; see-through, only the speaker's 88 px square).
 - Drag and drop since Phase 13 (`stage.draggable`). One drag at a time: while a finger holds one, a pointerdown on
   another draggable runs its `onTap`, unless the first finger has moved past `TAP_PX` (then the second is a palm).
-  A finger that lay still for more than `REST_MS` while another tapped (`tappedBeside`) gets no `onTap` when it lifts.
+  A still finger held for more than `REST_MS` gets no `onTap` when it lifts if another tapped meanwhile, however
+  short the overlap (`tappedBeside`).
 
 ## Reusable helpers worth keeping
 
@@ -148,6 +149,10 @@ Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap, wh
   Her next tap (`poke()`) ends the wait. A scene says what she counts through `this.say`, so her count drops a
   waiting clue instead of being talked over by it. Comet Catch does not yet: it says her counts with the plain
   `say()`, so a clue or a bubble tap can still cut them.
+- **A question that waits:** `askAfter(talk, question)` opens it for her taps and says it when `talk` is over
+  (`aid.queued` until then). A wrong answer before that says the "no" and this question in one line, and it then
+  counts as asked. So call `askAfter` in the same step as `question()`, with any delay inside `talk`
+  (`Promise.all([wait(500), this.talk])`): before `askAfter` a "no" can only end with the short prompt.
 - **What follows a line:** `this.say` resolves to true only if nothing newer was asked for. A clue in several lines,
   or a question after one, checks that (or `this.speaking`), so it does not talk over a newer "no". Mercury's clue
   does not check yet: it speaks once the dust is off the craters.
