@@ -77,6 +77,7 @@ const { MercuryMission } = await import('../src/scenes/mercury.js');
 const { CountingMission } = await import('../src/scenes/counting.js');
 const { PortMission } = await import('../src/scenes/port.js');
 const { LighthouseMission } = await import('../src/scenes/lighthouse.js');
+const { BalloonsMission } = await import('../src/scenes/balloons.js');
 const { ReefMission } = await import('../src/scenes/reef.js');
 const { markDemoSeen } = await import('../src/progress.js');
 
@@ -490,4 +491,19 @@ test('at the Treat House, "Za mało!" is not started over by a second tap on Cha
   await give();
   await done();
   assert.equal(voice.now.text, said(T.tooFew()));
+});
+
+test('on Balloon Hill, a tap on the bubble lets "Tak! Jeden!" finish', async (t) => {
+  globalThis.document.querySelector = () => null;
+  const s = await mission(t, BalloonsMission, 1);
+  s.round(0);
+  await until(() => voice.now, 'the question');
+  await hearAll();
+  const balloon = s.balloons.find((b) => b.userData.letter === s.last);
+  balloon.userData.onTap(balloon);
+  await flush();
+  const count = voice.now, lines = voice.lines.length;
+  assert.ok(count.text.endsWith(said(T.number(1))));
+  await tapBubble();
+  assert.deepEqual([started(lines), count.cut], [[], false]);
 });
