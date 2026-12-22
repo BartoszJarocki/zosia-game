@@ -1,10 +1,13 @@
 // textures.mjs <place>... : textures still on the GPU after the 2nd and the 8th visit to a place, and where the
-// canvases of the extra ones were made. A leak shows as a higher count after the 8th.
+// canvases of the extra ones were made. Fails (exit 1) when a place grows by more than 2 between the two.
 //   places: space, sea or a mission's name. env: BASE, a dev server (npx vite), default http://localhost:5173
+//   --visits 2,8   the two visits to compare
+import { parseArgs } from 'node:util';
 import { browserFor, openGame, goTo } from './dev-game.mjs';
 
-const places = process.argv.slice(2);
-if (!places.length) { console.error('usage: node tools/playtest/textures.mjs <place>...'); process.exit(2); }
+const { values: opt, positionals: places } = parseArgs({ allowPositionals: true, options: { visits: { type: 'string', default: '2,8' } } });
+const [first, last] = opt.visits.split(',').map(Number);
+if (!places.length || !(first >= 1 && last > first)) { console.error('usage: node tools/playtest/textures.mjs <place>... [--visits 2,8]'); process.exit(2); }
 const BASE = process.env.BASE || 'http://localhost:5173';
 
 const watchTextures = () => {
@@ -49,13 +52,14 @@ for (const place of places) {
     await page.waitForFunction(() => window.__pup.getStage().markers);
     await page.waitForTimeout(900);
   };
-  await visit();
-  await visit();
-  const second = await count();
-  for (let i = 0; i < 6; i++) await visit();
-  const eighth = await count();
-  console.log(`${place}: ${second.textures} textures after the 2nd visit, ${eighth.textures} after the 8th`);
-  for (const [site, n] of Object.entries(eighth.sites)) if (n - (second.sites[site] || 0) > 1) console.log(`  +${n - (second.sites[site] || 0)} ${site}`);
+  for (let i = 0; i < first; i++) await visit();
+  const before = await count();
+  for (let i = first; i < last; i++) await visit();
+  const after = await count();
+  const growth = after.textures - before.textures;
+  if (growth > 2) failed = true;
+  console.log(`${place}: ${before.textures} textures after visit ${first}, ${after.textures} after visit ${last}, growth ${growth}${growth > 2 ? ' FAIL' : ''}`);
+  for (const [site, n] of Object.entries(after.sites)) if (n - (before.sites[site] || 0) > 1) console.log(`  +${n - (before.sites[site] || 0)} ${site}`);
   if (errors.length) { failed = true; console.log(`  page errors: ${errors.slice(0, 5).join(' | ')}`); }
   await context.close();
 }
