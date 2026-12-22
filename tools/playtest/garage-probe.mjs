@@ -2,7 +2,7 @@
 // Screenshots each job mid-question and after the right answer, and measures what a parent would check by eye:
 // how big each option is on screen, and whether the speech bubble covers the door, the flags or a basket.
 // usage: BASE=http://127.0.0.1:4199 node garage-probe.mjs <level> [landscape|portrait] [outdir]
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -14,7 +14,7 @@ const OUT = new URL(`./${outName}/garage-L${level}-${orient}/`, import.meta.url)
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://127.0.0.1:4199';
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 const page = await browser.newPage({ viewport: { width: w, height: h } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));

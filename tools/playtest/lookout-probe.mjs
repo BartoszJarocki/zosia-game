@@ -1,7 +1,7 @@
 // The Lookout's floor layout, measured on screen: is each kitten nearest its own floor's sign, do the signs overlap,
 // how big are they? Puts a kitten on every floor of a level and projects kittens and signs to screen pixels.
 // usage: BASE=http://127.0.0.1:4193 node lookout-probe.mjs <level> [width height]   (writes <OUTDIR>/layout-L<level>-<w>x<h>.png)
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -11,7 +11,7 @@ const OUT = new URL(`./${process.env.OUTDIR || 'out'}/`, import.meta.url).pathna
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://127.0.0.1:4193';
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ gl: 'software' });
 const page = await browser.newPage({ viewport: { width: w, height: h } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));

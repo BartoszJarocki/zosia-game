@@ -2,10 +2,10 @@
 // env: BASE (default http://localhost:4190), OUTDIR (default island-shots), QS (low,medium,high), SIZES (1180x820,820x1180), DSF (2),
 //      SUGGEST (a game place, e.g. name: Chase suggests that one in every picture; default: whichever the session picks)
 // Run it once against main and once against a branch with two labels ("before", "after"); it ends by laying each label's
-// pictures side by side per shape (<label>-tiers-<W>x<H>.jpg, needs ImageMagick's montage).
-import { chromium } from 'playwright-core';
+// pictures side by side per shape (<label>-tiers-<W>x<H>.jpg).
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { sheet } from './sheet.mjs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
 
@@ -18,10 +18,7 @@ const DSF = Number(process.env.DSF || 2);
 const SUGGEST = process.env.SUGGEST || null;
 mkdirSync(OUT, { recursive: true });
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME || '/usr/bin/chromium',
-  args: process.env.CHROME ? ['--enable-unsafe-swiftshader'] : ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
-});
+const browser = await launch(process.env.CHROME ? { args: ['--enable-unsafe-swiftshader'] } : { gl: 'gpu', autoplay: true });
 const report = [];
 for (const [w, h] of SIZES) {
   for (const q of QS) {
@@ -67,11 +64,12 @@ for (const [w, h] of SIZES) {
     await context.close();
   }
 }
-await browser.close();
+const sheetPage = await browser.newPage();
 for (const [w, h] of SIZES) {
-  const files = QS.map((q) => `${OUT}/${label}-${q}-${w}x${h}.jpg`);
-  spawnSync('montage', ['-label', '%t', '-pointsize', '14', ...files, '-tile', `${QS.length}x`, '-geometry', w > h ? '700x486+4+4' : '420x604+4+4', '-quality', '82', `${OUT}/${label}-tiers-${w}x${h}.jpg`]);
+  const [width, height] = w > h ? [700, 486] : [420, 604];
+  await sheet(sheetPage, QS.map((q) => `${OUT}/${label}-${q}-${w}x${h}.jpg`), `${OUT}/${label}-tiers-${w}x${h}.jpg`, { columns: QS.length, width, height, quality: 82 });
 }
+await browser.close();
 writeFileSync(`${OUT}/${label}-report.json`, JSON.stringify(report, null, 1));
 console.log(report.map((r) => `${r.file} suggested=${r.suggested} outside=[${r.starsOutsideTheScreen}] cut=[${r.placesCut}] errors=${r.errors.length}`).join('\n'));
 if (report.some(r => r.errors.length)) process.exitCode = 1;

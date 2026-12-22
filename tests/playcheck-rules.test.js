@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { judge, everyTapAnswers, questionIsHers, playsMoreThanWatches, answerNamed } from '../tools/playtest/playcheck-rules.mjs';
+import { judge, everyTapAnswers, questionIsHers, playsMoreThanWatches, repeatVisitAnswers, watchedAtEnding, answerNamed } from '../tools/playtest/playcheck-rules.mjs';
+import { T } from '../src/lang/pl.js';
 
 const run = (kind, plan, { rounds = [], taps = [] } = {}) => ({ kind, level: 1, plan, rounds, taps });
 const tap = (label, soundMs, { aim = 'thing', hit = true } = {}) => ({ t: 1000, label, aim, hit, soundMs });
@@ -86,6 +87,36 @@ test('the answer counts as named aloud only when the question had not named it',
   assert.equal(answerNamed('3', ['To nie ten kamień. Szukamy numeru trzy.'], ['Policz kropki!']), true);
 });
 
+test('a wrong tap before the Garage question is heard: asking it again does not give the answer away', () => {
+  const heard = ['Hura! Koło!'], after = ['Nie, to trójkąt. Gdzie jest kwadrat?', 'Gdzie jest kwadrat?'];
+  assert.equal(answerNamed('square', after, heard, T.whereShape('square')), false);
+  assert.equal(answerNamed('square', [...after, 'To jest kwadrat.'], heard, T.whereShape('triangle')), true, 'a name the question did not say');
+});
+
+test('rule 4 reports how long on a repeat visit until she can answer, and never fails a run', () => {
+  const v = repeatVisitAnswers([{ ...run('mercury', 'fast'), repeatAnswerMs: 12000 }]);
+  assert.equal(v.pass, null);
+  assert.equal(v.ms, 12000);
+  assert.match(v.why, /she can answer after 12\.0 s/);
+  assert.equal(repeatVisitAnswers([run('mercury', 'mash')]).ms, undefined);
+});
+
+test('rule 4 says when she could not answer at all on a repeat visit', () => {
+  const v = repeatVisitAnswers([{ ...run('mercury', 'fast'), repeatAnswerMs: null, repeatNoAnswer: true }]);
+  assert.equal(v.pass, null);
+  assert.equal(v.ms, 20000);
+  assert.equal(v.why, 'she could not answer within 20 s');
+});
+
+test('rule 5 reports what she watched from the last answer to the celebration, without what she tapped along with', () => {
+  const rounds = [round({ waitNextMs: 3000 }), round({ waitNextMs: 12000, alongMs: 9000 })];
+  const v = watchedAtEnding([{ ...run('lookout', 'fast', { rounds }), celebrated: true }]);
+  assert.equal(v.pass, null);
+  assert.equal(v.ms, 3000);
+  assert.match(v.why, /3\.0 s watched, not counting 9\.0 s she tapped along/);
+  assert.equal(watchedAtEnding([{ ...run('lookout', 'fast', { rounds }), celebrated: false }]).ms, undefined, 'no ending was reached');
+});
+
 test('rule 3 passes when the middle wait is at most 4 s and the longest at most 8 s (the last answer waits for the badge)', () => {
   const v = playsMoreThanWatches([run('cones', 'fast', { rounds: waits(3000, 3500, 4000, 12000) })]);
   assert.equal(v.pass, true);
@@ -113,7 +144,7 @@ test('rule 3 reads the fast run only', () => {
   assert.equal(playsMoreThanWatches([run('moon', 'mash', { rounds: waits(2000, 2000, 1000) })]).pass, null);
 });
 
-test('judge gives one verdict per rule', () => {
-  const v = judge([run('cones', 'fast', { rounds: waits(3000, 3000, 1000), taps: [tap('2', 10)] })], { bubble: 'dots' });
-  assert.deepEqual(v.map((x) => [x.id, x.pass]), [[1, true], [2, true], [3, true]]);
+test('judge gives one verdict per rule; the report rules never fail', () => {
+  const v = judge([{ ...run('cones', 'fast', { rounds: waits(3000, 3000, 60000), taps: [tap('2', 10)] }), celebrated: true, repeatAnswerMs: 60000 }], { bubble: 'dots' });
+  assert.deepEqual(v.map((x) => [x.id, x.pass]), [[1, true], [2, true], [3, true], [4, null], [5, null]]);
 });

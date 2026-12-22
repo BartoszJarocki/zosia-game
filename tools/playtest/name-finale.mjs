@@ -1,6 +1,6 @@
 // Name Train finale: load a word quickly (right taps only), then screenshot the syllables as they are clapped
 // and log what is said. usage: BASE=http://127.0.0.1:4173 node name-finale.mjs [level] [WORD] [landscape|portrait]
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -8,7 +8,7 @@ mkdirSync(process.env.TMPDIR, { recursive: true });
 const [levelArg = '1', word = 'ZOSIA', screen = 'landscape'] = process.argv.slice(2);
 const OUT = new URL(`./${process.env.OUTDIR || 'out'}/name-finale-${word}-${screen}/`, import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 const page = await browser.newPage({ viewport: screen === 'portrait' ? { width: 820, height: 1180 } : { width: 1180, height: 820 } });
 await page.addInitScript((level) => {
   localStorage.setItem('pup-patrol-progress', JSON.stringify({ v: 4, missions: { name: { level, good: 0, lastAcc: 1 } }, items: {}, skills: {}, sessions: { count: 0, recent: [] } }));

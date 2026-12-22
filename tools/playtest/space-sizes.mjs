@@ -1,9 +1,9 @@
 // How big each stop's planet looks on the space map (its sphere's width in CSS px), for a given screen size.
 // usage: node space-sizes.mjs <port> <width> <height>
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 const [port, w, h] = process.argv.slice(2);
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ gl: 'software' });
 const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 await page.goto(`http://localhost:${port}/?q=low#space`);
 await page.waitForFunction(() => window.__pup?.getStage()?.kind === 'space-map' && window.__pup.getStage().state === 'waiting', null, { timeout: 60000 });

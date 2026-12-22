@@ -1,9 +1,9 @@
 // Where does the speech bubble sit over the river? Project its rect onto the water plane (y = 0.18).
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ gl: 'software' });
 for (const [w, h] of [[1180, 820], [1024, 768], [1366, 1024]]) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   await page.goto('http://127.0.0.1:4173/?q=low#stones');

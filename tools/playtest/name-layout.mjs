@@ -1,7 +1,7 @@
 // Name Train layout check: for each word and screen, is everything on screen, are the letter blocks big enough,
 // does anything hide behind the bubble? Screenshots plus a JSON report.
 // usage: BASE=http://127.0.0.1:4173 node name-layout.mjs [level] [WORD,WORD… or - for the level's own] [landscape,portrait]
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -12,10 +12,7 @@ const level = Number(levelArg);
 const OUT = resolve(import.meta.dirname, process.env.OUTDIR || 'out', `name-layout-L${level}`) + '/';
 mkdirSync(OUT, { recursive: true });
 const SCREENS = { landscape: { width: 1180, height: 820 }, portrait: { width: 820, height: 1180 } };
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
-  args: ['--enable-unsafe-swiftshader'],
-});
+const browser = await launch({ args: ['--enable-unsafe-swiftshader'] });
 const report = [];
 const base = process.env.BASE || 'http://127.0.0.1:4173';
 

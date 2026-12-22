@@ -33,3 +33,22 @@ export function judgeFrame(w, dt, full) {
   w.fastWindows = 0;
   return null;
 }
+
+const HITCH_S = 0.5; // a longer frame is a scene being built or the page being away, not a frame rate
+
+export const createRate = () => ({ frames: 0, seconds: 0 });
+
+/**
+ * The frame rate the grown-ups' page shows. seconds: the real time since the frame before (the verdicts' dt is capped
+ * by the engine, so it cannot say how slow a device is). Returns the rate of each full-rate window, else null.
+ */
+export function measureRate(r, seconds, full) {
+  if (!full || seconds > HITCH_S) return null;
+  r.frames++;
+  r.seconds += seconds;
+  if (r.seconds < WINDOW_S) return null;
+  const fps = r.frames / r.seconds;
+  r.frames = 0;
+  r.seconds = 0;
+  return fps;
+}

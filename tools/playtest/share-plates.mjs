@@ -1,9 +1,9 @@
 // Treat House share round with 4 friends: every plate must take a real click (none hidden behind the treat box).
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ gl: 'software' });
 let failed = 0;
 for (const [w, h] of [[1180, 820], [820, 1180]]) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });

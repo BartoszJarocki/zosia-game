@@ -3,7 +3,7 @@
 // the game says whether it posted (a learning event was logged: right or wrong) or floated back. A drag that barely moves
 // must post nothing. Also drags the parcel onto each mailbox's middle: those must post.
 // env: BASE (default http://localhost:4245), Q (graphics tier, default high), SNAP (a path: a screenshot of the first round)
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -12,7 +12,7 @@ mkdirSync(process.env.TMPDIR, { recursive: true });
 const level = Number(process.argv[2] || 3);
 const portrait = process.argv[3] === 'portrait';
 const W = portrait ? 820 : 1180, H = portrait ? 1180 : 820;
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const page = await (await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true })).newPage();
 await page.addInitScript(([level, v]) => {
   localStorage.setItem('pup-patrol-progress', JSON.stringify({ v, missions: { delivery: { level, good: 0, lastAcc: 1 } }, items: {}, skills: {}, sessions: { count: 0, recent: [] } }));

@@ -1,6 +1,6 @@
 // probes.mjs <name> : one short scenario each, reproducing a defect the way she would meet it (verification tooling).
 // names: lamp, guess, asleep, maphome, farflight, windmill
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -8,7 +8,7 @@ const [name] = process.argv.slice(2);
 const OUT = `${process.env.OUTDIR || 'probes'}/${name}/`;
 mkdirSync(OUT, { recursive: true });
 const W = 1180, H = 820;
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true });
 const page = await context.newPage();
 const errors = [], out = [];

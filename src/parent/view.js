@@ -10,6 +10,7 @@ import { TARGET_SPEED } from '../levels/easier.js';
 import { COMPARE_ITEMS, POSITION_ITEMS, SYLLABLE_ITEMS, FEW, sectionReports, overview, maxNumber, sessionStats, recentChanges, itemLabel, confusionLabel, neverAsked, missionStatus, solvedText, solvesHow } from './report.js';
 import { HOME_TASKS } from '../lang/pl.js';
 import { weekTaskKinds } from '../session/home-task.js';
+import { graphicsReport } from '../fx/post.js';
 
 import { setDevNext } from './next.js';
 
@@ -126,9 +127,17 @@ function devTools() {
   </div>`;
 }
 
+/** How this device draws the game, so a parent can read it off the real iPad. */
+const device = () => ({ ...graphicsReport(), screen: { width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio || 1 } });
+
+function deviceLine({ tier, rate: r, screen }) {
+  const rate = r ? `<b>${r.median} frames a second</b> in the last minute of busy play (lowest ${r.lowest})` : 'frame rate not measured yet';
+  return `This device: <b>${tier} graphics</b> · ${rate} · screen ${screen.width} × ${screen.height} at pixel ratio ${screen.pixelRatio}`;
+}
+
 /** The whole save (progress + badges) as JSON on the clipboard, so a parent can share it. */
 async function copyProgress(btn) {
-  const text = JSON.stringify({ progress: readSave(), badges: badges.get(), build: ui.buildLabel(), copiedAt: new Date().toISOString() });
+  const text = JSON.stringify({ progress: readSave(), badges: badges.get(), build: ui.buildLabel(), device: device(), copiedAt: new Date().toISOString() });
   const done = (msg) => { btn.textContent = msg; setTimeout(() => { btn.textContent = 'Copy progress'; }, 2500); };
   try {
     await navigator.clipboard.writeText(text);
@@ -208,6 +217,7 @@ export function showParentView({ onClose }) {
       <h1>${name}'s progress <small class="pv-build">${esc(ui.buildLabel())}</small></h1>
       <span class="pv-head-btns"><button class="pv-copy">Copy progress</button><button class="pv-close">Back to the game</button></span>
     </header>
+    <p class="pv-note pv-device">${deviceLine(device())}</p>
     <p class="pv-note">Estimates from play, not a test. Every question she solves is counted: right first time (nothing wrong
       before, no clue and no answer shown; hearing the question again is fine), after an error, or after help (a clue or
       the answer shown). Mastery moves a little with every answer a guess could miss: right first time counts most,

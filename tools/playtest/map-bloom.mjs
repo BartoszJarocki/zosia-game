@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME || '/usr/bin/chromium',
-  args: ['--enable-gpu', '--mute-audio'],
-});
+const browser = await launch({ args: ['--enable-gpu', '--mute-audio'] });
 
 try {
   const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, hasTouch: true, serviceWorkers: 'block' });

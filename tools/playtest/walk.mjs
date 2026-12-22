@@ -1,7 +1,7 @@
 // Plays one mission on the production build the way a parent would and writes a timeline:
 // every spoken line, every synth sound, every speech clip (and whether it was cut off), taps, learning events.
 // usage: [VIDEO=1] node walk.mjs <mission> <level> [quality]
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync as mkdirTmp } from 'node:fs';
 // Chromium's GPU process needs writable temp space; /tmp can be a full per-user tmpfs, which crashes WebGL
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -15,7 +15,7 @@ mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'https://pup-patrol-theta.vercel.app';
 const URL_ = `${BASE}/?q=${quality}`;
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 // VIDEO=1 also films the run (a .webm in the run's folder), for a grown-up to watch
 const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, ...(process.env.VIDEO ? { recordVideo: { dir: OUT, size: { width: 1180, height: 820 } } } : {}) });
 const errors = [];

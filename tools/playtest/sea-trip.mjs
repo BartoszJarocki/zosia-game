@@ -2,7 +2,7 @@
 // every stop (visit, reaction, back), then home through the island. Saves a screenshot of each beat and prints
 // what it measured (the harbour's and every stop's tap size, the map's draw calls, page errors).
 // usage: BASE=http://localhost:4181 OUTDIR=sea-trip node sea-trip.mjs [width] [height] [quality]
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -12,7 +12,7 @@ const OUT = new URL(`./${process.env.OUTDIR || 'sea-trip'}/${w}x${h}/`, import.m
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://localhost:4181';
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 const errors = [], logs = [];
 page.on('pageerror', (e) => errors.push(e.message));

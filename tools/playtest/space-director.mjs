@@ -1,7 +1,7 @@
 // The session director on the space map, in a real browser: a due finale invites her home (Earth gets the star,
 // nothing moves by itself), and a wound-down session flies her home, where the island says goodnight.
 // usage: BASE=http://localhost:4181 node space-director.mjs
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -9,7 +9,7 @@ mkdirSync(process.env.TMPDIR, { recursive: true });
 const BASE = process.env.BASE || 'http://localhost:4181';
 const OUT = new URL(`./${process.env.OUTDIR || 'space-director'}/`, import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 

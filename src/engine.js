@@ -203,7 +203,7 @@ renderer.setAnimationLoop((now) => {
   if (!active && now - last < 30) return;
   const full = active && wasActive; // this frame and the one before at full rate: only these show how fast the device is
   wasActive = active;
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const elapsed = (now - last) / 1000, dt = Math.min(0.05, elapsed);
   last = now;
   clock = now;
   for (const tw of tweens) {
@@ -219,7 +219,7 @@ renderer.setAnimationLoop((now) => {
     frameCamera(t);
     const b = performance.now();
     if (PERF) renderer.info.reset();
-    post.render(dt, full);
+    post.render(dt, full, elapsed);
     if (PERF) {
       const c = performance.now(), k = 0.05;
       PERF.update += ((b - a) - PERF.update) * k;

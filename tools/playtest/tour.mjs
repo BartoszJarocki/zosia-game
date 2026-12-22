@@ -1,6 +1,6 @@
 // tour.mjs <island|space|sea> : walks the island and the maps by touch on the real GPU and films every transition
 // (verification tooling, written for the November review). env: BASE, OUTDIR, W, H, Q, SUGGEST (a game place Chase suggests, e.g. counting)
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -11,7 +11,7 @@ const OUT = `${process.env.OUTDIR || 'tour'}/${what}-${W}x${H}/`;
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://localhost:4190';
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: true });
 const page = await context.newPage();
 const errors = [], notes = [];
@@ -126,6 +126,7 @@ const visitMap = async (area, entry, startSel) => {
     }
     const home = await waitFor((s) => s.state === 'waiting', 60000);
     if (!home) { await note(`${kind}: never came back to the map`); await snap(`${kind}-lost`); break; }
+    await page.locator('.iris.on').waitFor({ state: 'hidden' }); // (the map is there before the paw wipe lets her taps through)
     await page.waitForTimeout(700);
   }
   await snap(`${area}-map-after`);

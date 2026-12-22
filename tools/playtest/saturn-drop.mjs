@@ -11,7 +11,7 @@
 //   ONLY=<regex> (only the points whose name matches, e.g. 'centre$'), SKIP_TAPS=1 (no tap trials),
 //   PLAY=1 (instead of the points: play the level by dragging each piece into its own hole),
 //   SHOTS=1 (a screenshot just before and after the drop at each band centre, the planet, the gap and the empty sky)
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -27,7 +27,7 @@ const SHOTS = process.env.SHOTS === '1', SHOTS_DIR = `${OUT}/shots`;
 mkdirSync(OUT, { recursive: true });
 if (SHOTS) mkdirSync(SHOTS_DIR, { recursive: true });
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const results = [], perf = [];
 
 for (const orientation of which === 'both' ? ['landscape', 'portrait'] : [which]) {

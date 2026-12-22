@@ -14,13 +14,16 @@
 //   FINALE=1 makes the session's finale due first (play it with `lookout`), LEAVE=n holds the house after n rounds,
 //   GENTLE=1 seeds a rough last run in the mission (lastAcc 0.2), so the run is a gentler one,
 //   TARGET_SPEED=slow|auto seeds the grown-ups' target speed for Balloon Hill and Comet Catch (default: none saved, which reads auto)
+// summary.json repeatAnswerMs (the fast plan): she goes into the mission and goes in again at its first question; this
+//   is how long after the second visit is uncovered she has something to answer with. The run is then played on that
+//   second visit: missionSeconds counts from its start, not from the first visit.
 // summary.json pace: the setting, the speed range the level flies at, and a gentler run; each round's speed: the comets' pace or the balloon lanes'
 // The save it leaves (progress and badges, as the grown-ups' page copies them) goes to save.json: parent.mjs SAVE= opens it.
 // SAVE=file starts from such a save instead of a fresh one (a second visit), with the mission set to the level asked for.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { answerNamed, bubbleShowsAnswer } from './playcheck-rules.mjs';
+import { ANSWER_WAIT_MS, answerNamed, bubbleShowsAnswer } from './playcheck-rules.mjs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
 
@@ -37,7 +40,7 @@ const GENTLE = Boolean(process.env.GENTLE);
 const TARGET_SPEED = process.env.TARGET_SPEED || null;
 if (TARGET_SPEED && !['auto', 'slow'].includes(TARGET_SPEED)) { console.error(`TARGET_SPEED is auto or slow, not "${TARGET_SPEED}"`); process.exit(2); }
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.DSF || 1), hasTouch: true, isMobile: false });
 const page = await context.newPage();
 const errors = [], consoleErrors = [];
@@ -171,13 +174,20 @@ const alongThing = () => st(() => {
   const p = o.getWorldPosition(new o.position.constructor()); p.y += o.userData.tapHeight ?? 0.3; p.project(window.__pup.camera);
   return { label: 'along', x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight };
 });
-/** A question can start with something to watch (a quick look, pebbles falling): wait for something to answer with. */
+/** Answered by tapping one thing many times. Elsewhere that thing (Chase on the Moon) can be there before the answers. */
+const byCounting = (q) => kind === 'counting' || ((kind === 'moon' || kind === 'blackhole') && q.skill === 'counting') || (kind === 'lighthouse' && ['counting', 'sequence'].includes(q.skill)) || (kind === 'port' && q.item && !/^\d+$/.test(q.item));
+/**
+ * A question can start with something to watch (a quick look, pebbles falling): wait for something to answer with.
+ * Resolves to when it was there, or to null when the question closed first or nothing came.
+ */
 const answerable = async (q) => {
-  for (const end = Date.now() + 20000; Date.now() < end; await page.waitForTimeout(200)) {
+  for (const end = Date.now() + ANSWER_WAIT_MS; Date.now() < end; await page.waitForTimeout(100)) {
     const s = await qState();
-    if (s.celebrated || s.id !== q.id) return;
-    if ((await options()).some((o) => o.right || ['plate', 'left', COUNT_THING[kind]].includes(o.label))) return;
+    if (s.celebrated || s.id !== q.id) break;
+    const counting = byCounting(q), onScreen = (o) => o.x >= 0 && o.x <= W && o.y >= 0 && o.y <= H; // (a block can wait above the screen to drop in)
+    if ((await options()).some((o) => onScreen(o) && (o.right || ['plate', 'left'].includes(o.label) || (counting && o.label === COUNT_THING[kind])))) return now();
   }
+  return null;
 };
 /** Between questions: wait for the next one, tapping along on a ride or a feast. */
 const nextQuestion = async () => {
@@ -322,6 +332,7 @@ const watchWrong = async (q, rec, wrong, rights, others, right) => {
   const ids = [...rights, ...others].map((o) => o.id);
   const before = [];
   for (let i = 0; i < 3; i++) { before.push(await watch(ids, 0)); await page.waitForTimeout(150); }
+  const question = await st(() => window.__pup.getStage().prompt);
   const since = await st(() => Date.now()), tWrong = await now();
   await tap(wrong, 'wrong first');
   rec.taps++;
@@ -345,12 +356,12 @@ const watchWrong = async (q, rec, wrong, rights, others, right) => {
   const shown = [];
   if (mine.some((x) => x.hinting || (x.scale > 0.06 && x.scale > most('scale') + 0.03))) shown.push('pulsed');
   if (mine.some((x) => (x.glow > 0.15 && x.glow > most('glow') + 0.1) || (x.colour > 0.15 && x.colour > most('colour') + 0.05) || (x.cls && !theirs.some((y) => y.cls)))) shown.push('glowed');
-  if (!bubbleShowsAnswer(kind, rec.bubble, right) && answerNamed(right, said, prompt)) shown.push('named aloud'); // (a name the bubble already shows tells her nothing new)
+  if (!bubbleShowsAnswer(kind, rec.bubble, right) && answerNamed(right, said, prompt, question)) shown.push('named aloud'); // (a name the bubble already shows tells her nothing new)
   const p0 = before[0].probe;
   if (p0 && after.some((v) => v.probe?.some((x, i) => Math.abs(x - p0[i]) > 0.15))) shown.push('revealed');
   const help = Math.max(0, ...after.map((v) => v.help));
   const r2 = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
-  const out = { tapped: wrong.label, help, shown, closed, said, prompt, change: { right: mine.map(r2), others: theirs.map(r2), samples: after.length } };
+  const out = { tapped: wrong.label, help, shown, closed, said, prompt, question, change: { right: mine.map(r2), others: theirs.map(r2), samples: after.length } };
   await mark(`WRONG-FIRST ${wrong.label}: help ${help}${shown.length ? `, shown: ${shown.join(', ')}` : ''}${closed ? ', the game moved on' : ''}`);
   return out;
 };
@@ -365,6 +376,18 @@ await page.waitForFunction(() => { const s = window.__pup.getStage(); return s?.
 await page.waitForTimeout(2500);
 if (process.env.FINALE) await st(() => { const s = window.__pup.session(); s.missionsCompleted = s.targetMissions; });
 for (let i = 0; i < 20 && (await st(() => window.__pup.getStage()?.kind)) !== kind; i++) { await st((k) => window.__pup.game.startMission(k), kind); await page.waitForTimeout(700); }
+let repeatAnswerMs = null, repeatNoAnswer = false;
+if (plan === 'fast' && !process.env.FINALE) {
+  const asked = () => page.waitForFunction(() => window.__pup.getStage().learn?.current, null, { timeout: 30000 });
+  await asked();
+  for (let i = 0; i < 20 && !(await st((k) => window.__pup.game.startMission(k), kind)); i++) await page.waitForTimeout(300); // (false: a wipe was still running)
+  const uncovered = await now();
+  await asked();
+  const at = await answerable(await qState());
+  if (at == null) repeatNoAnswer = true;
+  else repeatAnswerMs = at - uncovered;
+  await mark(at == null ? `REPEAT VISIT: she could not answer within ${ANSWER_WAIT_MS / 1000} s` : `REPEAT VISIT: she can answer after ${(repeatAnswerMs / 1000).toFixed(1)} s`);
+}
 const played = await st(() => window.__pup.getStage()?.level);
 if (played !== level) { console.error(`${kind}: asked for level ${level} but the game plays level ${played}`); process.exit(2); }
 const pace = await st(() => { const s = window.__pup.getStage(); return { targetSpeed: JSON.parse(localStorage.getItem('pup-patrol-progress') || 'null')?.targetSpeed ?? 'auto', range: s.L?.speed ?? null, gentler: Boolean(s.L?.assist) }; });
@@ -390,7 +413,7 @@ for (let r = 0; r < 24; r++) {
   let opts = await options();
   rec.right = opts.find((o) => o.right)?.label ?? null;
   await mark(`OPTIONS ${opts.map((o) => `${o.label}${o.right ? '*' : ''}@${Math.round(o.x)},${Math.round(o.y)}`).join(' ')}`);
-  const multi = (kind === 'counting' && opts.some((o) => o.label === 'bone')) || ((kind === 'moon' || kind === 'blackhole') && q.skill === 'counting') || (kind === 'lighthouse' && ['counting', 'sequence'].includes(q.skill)) || (kind === 'port' && q.item && !/^\d+$/.test(q.item));
+  const multi = byCounting(q) && (kind !== 'counting' || opts.some((o) => o.label === 'bone'));
   const target = multi ? (kind === 'port' ? await st(() => window.__pup.getStage().target) : Number(q.item)) : null;
 
   if (plan === 'mash') {
@@ -544,7 +567,7 @@ const taps = (await st(() => window.__taps)).map((t) => {
 });
 const sorted = [...fps].sort((x, y) => x - y);
 const summary = {
-  kind, level, savedLevel, plan, pace, viewport: `${W}x${H}`, celebrated: Boolean(done), missionSeconds: celebratedAt ? Math.round((celebratedAt - tStart) / 100) / 10 : null,
+  kind, level, savedLevel, plan, pace, repeatAnswerMs, repeatNoAnswer, viewport: `${W}x${H}`, celebrated: Boolean(done), missionSeconds: celebratedAt ? Math.round((celebratedAt - tStart) / 100) / 10 : null,
   rounds, taps, errors, consoleErrors: consoleErrors.slice(0, 10), fps: { min: sorted[0], median: sorted[sorted.length >> 1], n: fps.length }, tier,
   cutClips: timeline.filter((e) => e.type === 'clip' && e.cut).length, clips: timeline.filter((e) => e.type === 'clip').length,
   wrongEvents: events.filter((e) => !e.correct).map((e) => e.errorType).reduce((m, k) => ({ ...m, [k]: (m[k] || 0) + 1 }), {}),

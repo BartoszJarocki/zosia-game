@@ -1,11 +1,11 @@
 // Screenshot each Name Train word picture (kitten, house, heart, cheer) on a live train, for a visual check.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
 const OUT = new URL('./out/word-pictures/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ gl: 'software' });
 for (const show of (process.argv[2] || 'kittenRides,houseAppears,heartFloats,girlCheers').split(',')) {
   const page = await browser.newPage({ viewport: { width: 1180, height: 820 } });
   await page.goto(`${process.env.BASE || 'http://127.0.0.1:4173'}/?q=low#name`);

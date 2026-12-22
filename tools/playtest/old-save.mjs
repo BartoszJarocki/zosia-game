@@ -1,7 +1,7 @@
 // Last week's save on this build: a v5 save written by the live game, with keepsakes and levels, opens on the
 // island with everything kept, comes out as the current version, and the space trip does not disturb it.
 // usage: BASE=http://localhost:4181 OUTDIR=old-save node old-save.mjs <save.json from a live build's walker run>
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -17,7 +17,7 @@ const badges = { letters: 6, balloons: 1, name: 2, stones: 1, counting: 5, garag
 
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await launch({ gl: 'software', autoplay: true });
 const page = await browser.newPage({ viewport: { width: 1180, height: 820 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
