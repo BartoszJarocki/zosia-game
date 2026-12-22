@@ -184,8 +184,8 @@ const answerable = async (q) => {
   for (const end = Date.now() + 20000; Date.now() < end; await page.waitForTimeout(100)) {
     const s = await qState();
     if (s.celebrated || s.id !== q.id) break;
-    const counting = byCounting(q);
-    if ((await options()).some((o) => o.right || ['plate', 'left'].includes(o.label) || (counting && o.label === COUNT_THING[kind]))) return now();
+    const counting = byCounting(q), onScreen = (o) => o.x >= 0 && o.x <= W && o.y >= 0 && o.y <= H; // (a block can wait above the screen to drop in)
+    if ((await options()).some((o) => onScreen(o) && (o.right || ['plate', 'left'].includes(o.label) || (counting && o.label === COUNT_THING[kind])))) return now();
   }
   return null;
 };
