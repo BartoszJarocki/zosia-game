@@ -134,9 +134,10 @@ function loadClip(key) {
   let p = buffers.get(key);
   if (!p) {
     const url = `/voice/${key}.mp3`;
-    // The offline cache first: until the app's next start after an install no service worker serves this page, and a
-    // stalled or failing network must not keep from her a clip that is already on the device.
-    p = Promise.resolve(globalThis.caches?.match(url, { ignoreSearch: true }))
+    // Until the app's next start after an install no service worker serves this page, and then the offline cache comes
+    // first: a stalled or failing network must not keep from her a clip that is already on the device. A worker that
+    // does serve the page answers from that cache itself, far sooner than a look-up by url from here.
+    p = Promise.resolve(navigator.serviceWorker?.controller ? undefined : globalThis.caches?.match(url, { ignoreSearch: true }))
       .catch(() => {})
       .then((hit) => hit ?? fetch(url))
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })

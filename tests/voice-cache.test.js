@@ -85,11 +85,23 @@ test('a clip the offline cache holds plays whatever the network does, also while
   globalThis.caches = { match: async (url, { ignoreSearch }) => (ignoreSearch ? { ok: true, arrayBuffer: async () => new ArrayBuffer(1) } : undefined) };
   online = false;
   await hear(gone);
+  navigator.serviceWorker = { controller: null }; // (installed, and this page not served by it yet)
   held = new Promise(() => {});
   await hear(stalled);
+  delete navigator.serviceWorker;
   assert.deepEqual([loads(gone), loads(stalled)], [0, 0], 'the network was not asked');
   held = null;
   online = true;
+});
+
+test('with a service worker serving the page no clip is looked up here: the worker answers from its cache', async () => {
+  const [, , , , served] = lines('c');
+  let lookUps = 0;
+  globalThis.caches = { match: async () => { lookUps++; return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }; } };
+  navigator.serviceWorker = { controller: {} };
+  await hear(served);
+  delete navigator.serviceWorker;
+  assert.deepEqual([lookUps, loads(served)], [0, 1]);
 });
 
 test('a clip the offline cache does not hold, or cannot be asked for, comes from the network', async () => {
