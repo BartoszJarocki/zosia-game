@@ -38,15 +38,27 @@ function play(post, seconds, fps) {
   for (let frame = 0; frame < seconds * fps; frame++) post.watch(1 / fps, true);
 }
 
-function observeBloom(post, onBloom) {
-  for (const pass of post.composer.passes) pass.render = () => {};
-  post.bloom.render = onBloom;
+const SLOW = 25, FAST = 60;
+
+/** Frames at this rate until the tier changes, or for half a minute if it holds. */
+function until(post, fps) {
+  const from = post.tier;
+  for (let frame = 0; frame < 30 * fps && post.tier === from; frame++) post.watch(1 / fps, true);
+  return post.tier;
 }
+
+/** What the device draws after each spell, each in a new visit: the tier is what was stored. */
+const visits = (...rates) => rates.map((fps) => until(createPost(), fps));
 
 function frameOf(post) {
   post.renderer.draws.length = 0;
   post.render(0.016, true);
   return { draws: post.renderer.draws, smoothed: post.renderer.draws.filter((d) => d.target?.samples > 0) };
+}
+
+function observeBloom(post, onBloom) {
+  for (const pass of post.composer.passes) pass.render = () => {};
+  post.bloom.render = onBloom;
 }
 
 test('bloom follows the active scene every frame and defaults back to on at the next scene', () => {
@@ -65,35 +77,6 @@ test('bloom follows the active scene every frame and defaults back to on at the 
   post.setScene({});
   post.render(0.016, true);
   assert.equal(glows, 2);
-});
-
-test('after high struggles, auto can still drop to low and recover up to medium across reloads', () => {
-  let post = createPost();
-  play(post, 7, 60);
-  assert.equal(post.tier, 'high');
-  play(post, 4, 25);
-  assert.equal(post.tier, 'medium');
-  post = createPost();
-  play(post, 4, 25);
-  assert.equal(post.tier, 'low');
-  post = createPost();
-  assert.equal(post.tier, 'low');
-  play(post, 14, 60);
-  assert.equal(post.tier, 'medium');
-});
-
-test('a saved medium ceiling allows a downgrade and preserves scene options through recovery', () => {
-  saved.set('pup-patrol-quality-v2', 'medium-locked');
-  const post = createPost();
-  post.setScene({}, { bloom: () => false });
-  play(post, 7, 60);
-  assert.equal(post.tier, 'medium');
-  play(post, 4, 25);
-  assert.equal(post.tier, 'low');
-  play(post, 10, 60);
-  assert.equal(post.tier, 'medium');
-  observeBloom(post, () => assert.fail('bloom ran on a quiet map'));
-  post.render(0.016, true);
 });
 
 test('only the scene is drawn with samples, at the size of the screen, also after a rotation', () => {
@@ -116,20 +99,59 @@ test('a tier change frees the samples of the scene', () => {
   const [{ target }] = frameOf(post).smoothed;
   let freed = false;
   target.addEventListener('dispose', () => { freed = true; });
-  play(post, 4, 25);
+  until(post, SLOW);
   assert.ok(freed);
+});
+
+test('sharp draws the scene straight to the screen, at up to pixel ratio 2', () => {
+  for (const [device, ratio] of [[1, 1], [2, 2], [3, 2]]) {
+    window.devicePixelRatio = device;
+    const post = createPost('sharp'), scene = {};
+    post.setScene(scene);
+    assert.deepEqual(frameOf(post).draws, [{ scene, target: null }]);
+    assert.equal(post.renderer.getPixelRatio(), ratio);
+  }
+});
+
+test('slow frames take a device from medium to sharp to low; fast frames bring it back to sharp, once', () => {
+  assert.deepEqual(visits(SLOW, SLOW, FAST, FAST, SLOW, FAST), ['sharp', 'low', 'sharp', 'sharp', 'low', 'low']);
+});
+
+test('a drop from medium can be undone once', () => {
+  assert.deepEqual(visits(SLOW, FAST, SLOW, FAST), ['sharp', 'medium', 'sharp', 'sharp']);
+});
+
+test('a device that struggled at high never climbs back to it', () => {
+  assert.deepEqual(visits(FAST, SLOW, FAST, SLOW, FAST, SLOW, FAST), ['high', 'medium', 'medium', 'sharp', 'sharp', 'low', 'low']);
+});
+
+for (const stored of ['low', 'low-locked']) {
+  test(`a device stored as ${stored} by an earlier version climbs to sharp once, and never to medium`, () => {
+    saved.set('pup-patrol-quality-v2', stored);
+    assert.equal(createPost().tier, 'low');
+    assert.deepEqual(visits(FAST, FAST, SLOW, FAST), ['sharp', 'sharp', 'low', 'low']);
+  });
+}
+
+test('scene options survive a drop to sharp and the climb back', () => {
+  const post = createPost();
+  post.setScene({}, { bloom: () => false });
+  assert.equal(until(post, SLOW), 'sharp');
+  assert.equal(until(post, FAST), 'medium');
+  observeBloom(post, () => assert.fail('bloom ran on a quiet map'));
+  post.render(0.016, true);
 });
 
 test('forced quality ignores the saved tier and leaves it alone', () => {
   play(createPost(), 4, 25);
-  for (const tier of ['high', 'medium', 'low']) {
+  for (const tier of ['high', 'medium', 'sharp', 'low']) {
     const post = createPost(tier);
     play(post, 8, 25);
     assert.equal(post.tier, tier);
     play(post, 14, 60);
     assert.equal(post.tier, tier);
   }
-  assert.equal(createPost().tier, 'low');
+  assert.equal(createPost().tier, 'sharp');
 });
 
 test('a tier change releases the old bloom targets and materials', () => {

@@ -6,12 +6,18 @@ const WINDOW_S = 3;  // judge every 3 s of full-rate frames
 const SLOW_FPS = 42; // under this: step down
 const FAST_FPS = 57; // over this two windows in a row: step up
 
+// What is stored → the tier it draws, and where a slow or a fast verdict moves it. A drop can be undone once:
+// the state a device climbs back to has no way up, so no device goes up and down for ever.
+// sharp: the full-resolution picture without effects, for a device too slow for them.
 export const QUALITY = {
   high: { tier: 'high', slow: 'medium-locked' },
-  medium: { tier: 'medium', slow: 'low', fast: 'high' },
-  low: { tier: 'low', fast: 'medium' },
-  'medium-locked': { tier: 'medium', slow: 'low-locked' },
-  'low-locked': { tier: 'low', fast: 'medium-locked' },
+  medium: { tier: 'medium', slow: 'sharp', fast: 'high' },
+  sharp: { tier: 'sharp', slow: 'low', fast: 'medium-locked' },
+  low: { tier: 'low', fast: 'sharp-locked' },
+  'medium-locked': { tier: 'medium', slow: 'sharp-locked' },
+  'sharp-locked': { tier: 'sharp', slow: 'low-final' },
+  'low-final': { tier: 'low' },
+  'low-locked': { tier: 'low', fast: 'sharp-locked' }, // (only stored by versions without sharp)
 };
 
 export const createWatch = () => ({ frames: 0, seconds: 0, fastWindows: 0 });

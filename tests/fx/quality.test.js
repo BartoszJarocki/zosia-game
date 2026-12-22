@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWatch, judgeFrame } from '../../src/fx/quality.js';
+import { QUALITY, createWatch, judgeFrame } from '../../src/fx/quality.js';
 
 /** Feed `seconds` of frames `ms` apart (full rate or calm); returns the verdicts given. */
 function play(w, seconds, ms, full) {
@@ -32,4 +32,13 @@ test('one fast window, then a middling one: the count of fast windows starts aga
   const w = createWatch();
   assert.deepEqual([...play(w, 3.1, 16.7, true), ...play(w, 3.1, 20, true), ...play(w, 3.1, 16.7, true)], []);
   assert.deepEqual(play(w, 3.1, 16.7, true), ['fast']);
+});
+
+test('from any stored value, the tier changes at most four times, whatever the frame rates do', () => {
+  const changes = (stored, passed = []) => {
+    assert.ok(!passed.includes(stored), `goes round: ${[...passed, stored].join(' → ')}`);
+    const next = [QUALITY[stored].slow, QUALITY[stored].fast].filter(Boolean);
+    return Math.max(0, ...next.map((name) => 1 + changes(name, [...passed, stored])));
+  };
+  for (const stored of Object.keys(QUALITY)) assert.ok(changes(stored) <= 4, stored);
 });

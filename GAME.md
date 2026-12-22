@@ -1065,8 +1065,9 @@ move: the letters, how many are asked and every other column stay as the level h
 slower speed is replaced by half speed, never taken on top of it, so a gentler run at half speed flies at half
 the level's speed, not at 0.35 of it. Nothing about it is shown or said on her screen.
 The page's title shows which version is running (the same small label as at the bottom right of the start screen).
-Under the title it says how this device draws the game: the graphics tier (`low`, `medium` or `high`, which the game
-picks by itself), the frame rate in the last minute of busy play at that tier (the middle one of up to 20 stretches of
+Under the title it says how this device draws the game: the graphics tier (`low`, `sharp`, `medium` or `high`, which
+the game picks by itself; `sharp` is the full-resolution picture without the glow and the blur, for a device too slow
+for them), the frame rate in the last minute of busy play at that tier (the middle one of up to 20 stretches of
 3 seconds, and the lowest of them), and the screen size with its pixel ratio. "Copy progress" copies these too, with
 how many stretches there were.
 It counts every question she solves, apart: right first time, after an error, or after help (a clue or the answer

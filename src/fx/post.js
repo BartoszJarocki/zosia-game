@@ -115,7 +115,7 @@ export class Post {
   build() {
     const r = this.renderer;
     const dpr = window.devicePixelRatio || 1;
-    r.setPixelRatio({ low: 1, medium: Math.min(dpr, 1.5), high: Math.min(dpr, 2) }[this.tier]);
+    r.setPixelRatio({ low: 1, sharp: Math.min(dpr, 2), medium: Math.min(dpr, 1.5), high: Math.min(dpr, 2) }[this.tier]);
     if (this.composer) {
       for (const pass of this.composer.passes) pass.dispose();
       this.bloom.materialHighPassFilter.dispose(); // Three r186 omits it from UnrealBloomPass.dispose().
@@ -124,7 +124,7 @@ export class Post {
     }
     const w = window.innerWidth, h = window.innerHeight;
     r.setSize(w, h);
-    if (this.tier === 'low') return;
+    if (this.tier === 'low' || this.tier === 'sharp') return;
 
     const rt = new THREE.WebGLRenderTarget(w * r.getPixelRatio(), h * r.getPixelRatio(), { type: THREE.HalfFloatType, depthBuffer: false });
     const c = (this.composer = new EffectComposer(r, rt));

@@ -66,7 +66,7 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 |---|---|---|
 | `pup-patrol-progress` | `{ v: 3, missions: { [kind]: { level, good, lastAcc } }, items: { [prefix+item]: { n, ok } }, skills, sessions }` (see `progress/migrations.js`) | `progress.js` |
 | `pup-patrol-badges` | `{ [kind]: count }` | `ui.js` (`badges`) |
-| `pup-patrol-quality-v2` | `'low' / 'medium' / 'high' / 'medium-locked' / 'low-locked'` | `fx/post.js` and `fx/quality.js`. Both locked values cap automatic recovery at medium after a drop from high. |
+| `pup-patrol-quality-v2` | `'low' / 'sharp' / 'medium' / 'high' / 'medium-locked' / 'sharp-locked' / 'low-final' / 'low-locked'` | `fx/post.js` and `fx/quality.js`. The table in `quality.js` says where each value goes. A drop can be undone once. `low-locked` is only read, from versions without `sharp`. |
 
 - Migration exists once: a missing/old `progress` is rebuilt from badge counts (`level = 1 + badges / 2`), so stars are never lost.
 - Writes are synchronous on every change, wrapped in try/catch (private mode etc.).
@@ -111,7 +111,7 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 ## Debug routes
 
 `#letters #balloons #name #cones #stones #counting #lookout` (jump straight into a mission), `#avatar` (character close-up),
-`#reset`, `#parent` (read-only progress page for grown-ups: `src/parent/`), `?q=low|medium|high` (force graphics tier), `?perf` (draw calls/frame stats in `window.__perf`),
+`#reset`, `#parent` (read-only progress page for grown-ups: `src/parent/`), `?q=low|sharp|medium|high` (force graphics tier), `?perf` (draw calls/frame stats in `window.__perf`),
 `window.__pup` (`game`, `getStage()`, `camera`, `allSegments()`).
 
 ## Learning events (Phase 1)
