@@ -22,13 +22,13 @@ export const YEARS = { mercury: 0.24, venus: 0.62, earth: 1, mars: 1.88, jupiter
 function planetsRoundSun(who) {
   return ({ copy }) => {
     const g = new THREE.Group(), sun = copy('sun');
-    const FLAT = 0.48, DEPTH = 0.12, AT = [0.63, 0.82, 1, 1.19, 1.48, 1.93, 2.34, 2.68], FROM = [2, 5.4, 0.9, 2.5, 3.9, 2.9, 4.5, 5.8];
+    const SUN = 0.33, FLAT = 0.48, DEPTH = 0.12, AT = [0.95, 1.12, 1.28, 1.46, 1.72, 2.07, 2.4, 2.68], FROM = [2, 5.4, 0.9, 2.5, 3.9, 2.9, 4.5, 5.8];
     const lines = AT.map((r) => new THREE.RingGeometry(r - 0.007, r + 0.007, 128));
     const lanes = untouchable(new THREE.Mesh(mergeGeometries(lines), new THREE.MeshBasicMaterial({ color: '#7f93dd', side: THREE.DoubleSide })));
     lines.forEach((line) => line.dispose());
     lanes.geometry.applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, FLAT, 0, 0, 0, -DEPTH, 1, 0, 0, 0, 0, 1));
     const planets = PLANETS.map((kind, i) => {
-      const planet = copy(kind), size = 0.086 * (RADIUS_KM[kind] / RADIUS_KM.earth) ** 0.3;
+      const planet = copy(kind), size = 0.086 * (RADIUS_KM[kind] / RADIUS_KM.earth) ** 0.22;
       g.add(planet);
       return (t, open) => {
         const angle = FROM[i] + t * TAU / (12 * YEARS[kind] ** (1 / 3));
@@ -44,8 +44,8 @@ function planetsRoundSun(who) {
     g.userData.wide = who ? 3.2 : 0;
     g.userData.move = (t) => {
       const open = smooth(t, 0, 1.4);
-      g.position.set(who ? 0 : 0.65 * open, who ? 0.05 * open : 0, 0);
-      sun.scale.setScalar(mix(who ? 0.001 : 1, 0.24, open));
+      g.position.x = who ? 0 : 0.65 * open;
+      sun.scale.setScalar(mix(who ? 0.001 : 1, SUN, open));
       lanes.scale.setScalar(Math.max(0.001, open));
       planets.forEach((move) => move(t, open));
     };
@@ -150,15 +150,15 @@ function sunlit(map, from, clear = false) {
 
 /** The light of the Sun reaches the dark Moon, and the side it falls on shines. */
 function moonlight({ copy, ball }) {
-  const g = new THREE.Group(), sun = copy('sun'), moon = sunlit(ball.material.map, [-0.95, 0.3, 0.12]);
-  const FROM = V(-2.3, 0.72, 0), AT = V(0.8, -0.12, 0), R = 0.92, SUN = 0.46;
+  const g = new THREE.Group(), sun = copy('sun'), FROM = V(-3.1, 0.25, 0), AT = V(1.1, -0.08, 0), R = 0.86, SUN = 1.6;
+  const moon = sunlit(ball.material.map, [FROM.x - AT.x, FROM.y - AT.y, 0.5]);
   const beam = untouchable(new THREE.Mesh(new THREE.PlaneGeometry(1, 2, 1, 12).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({
     color: '#ffc648', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })));
   const at = beam.geometry.attributes.position, colors = [];
   for (let i = 0; i < at.count; i++) {
     const far = at.getX(i), across = at.getY(i);
     colors.push(1, 1, 1, (1 - across * across) * mix(0.8, 0.4, far));
-    at.setY(i, across * mix(SUN, R, far));
+    at.setY(i, across * R);
   }
   beam.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
   beam.position.copy(FROM).setZ(-0.3);
@@ -167,11 +167,11 @@ function moonlight({ copy, ball }) {
   g.userData.alone = true;
   g.userData.wide = 2.95;
   g.userData.move = (t) => {
-    const open = smooth(t, 0, 1), light = smooth(t, 1, 2.2);
+    const open = smooth(t, 0, 1), light = smooth(t, 0.6, 2);
     moon.position.copy(AT).multiplyScalar(open);
     moon.scale.setScalar(mix(1, R, open));
     moon.material.color.setScalar(mix(0.22, 1.08, smooth(t, 1.9, 3)));
-    sun.position.copy(FROM).setX(FROM.x - 1.4 * (1 - open));
+    sun.position.copy(FROM).setX(FROM.x - 1.6 * (1 - open));
     sun.scale.setScalar(SUN);
     beam.scale.x = Math.max(0.001, light * AT.distanceTo(FROM));
     beam.material.opacity = light * (0.85 + 0.15 * Math.sin(t * 1.6));

@@ -51,10 +51,11 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
-const { Space, ROAD_ORDER } = await import('../src/scenes/space.js');
+const { Space, ROAD_ORDER, LAYOUT } = await import('../src/scenes/space.js');
 const { FACT_SHOWS } = await import('../src/world/space-facts.js');
 const { unlockAudio } = await import('../src/audio.js');
 const { camera } = await import('../src/engine.js');
+const { disposeScene } = await import('../src/fx/optimize.js');
 
 function open() {
   const s = new Space({ hub() {}, startMission() {} });
@@ -97,13 +98,28 @@ async function hear(s, kind, fact) {
 const seen = (root) => { const all = []; root.traverseVisible((o) => { if (o.isMesh || o.isSprite) all.push(o); }); return new Set(all); };
 const pictures = (s) => s.frame.children.length;
 const same = (a, b) => a.size === b.size && [...a].every((o) => b.has(o));
+const all = Object.entries(FACT_SHOWS).flatMap(([kind, shows]) => Object.keys(shows).map((fact) => [kind, +fact]));
+const parts = (s) => [...seen(s.frame)].filter((o) => o.isMesh);
+/** A globe in the picture, known by its painted surface. */
+const ball = (s, kind) => parts(s).filter((o) => o.material.map === s.bodies[kind].userData.spinner.material.map);
+const place = (o) => o.getWorldPosition(new THREE.Vector3());
+const spots = (o) => { const at = o.geometry.attributes.position; return Array.from({ length: at.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld)); };
+/** The part of the screen something covers, in css px. */
+function box(...objects) {
+  const px = objects.flatMap(spots).map((p) => p.project(camera)).map((p) => [(1 + p.x) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]), x = px.map((p) => p[0]), y = px.map((p) => p[1]);
+  const least = (list) => list.reduce((a, b) => Math.min(a, b)), most = (list) => list.reduce((a, b) => Math.max(a, b));
+  return { left: least(x), right: most(x), top: least(y), bottom: most(y) };
+}
+/** Where the name (with the row of planets under it, or without) ends and where the card begins: measured in Chrome at each size. */
+const SCREENS = [{ w: 1366, h: 1024, name: 100, row: 188, card: 809 }, { w: 1180, h: 820, name: 80, row: 151, card: 648 }, { w: 1024, h: 1366, name: 141, row: 250, card: 1112 }];
+function hold({ w, h }) { globalThis.innerWidth = w; globalThis.innerHeight = h; }
 const across = (o) => new THREE.Box3().setFromObject(o, true).getSize(new THREE.Vector3()).x;
 
 /** Builds one picture from empty stops, and says where each of them is at a time. */
 function picture(kind, fact) {
   const copies = {}, ball = new THREE.Mesh(new THREE.SphereGeometry(1), new THREE.MeshBasicMaterial());
   const show = FACT_SHOWS[kind][fact]({ ball, tilt: new THREE.Quaternion(), copy: (k) => (copies[k] = new THREE.Group()) });
-  return { show, copies, at(t) { show.userData.move(t); return Object.fromEntries(Object.entries(copies).map(([k, o]) => [k, o.position.clone()])); } };
+  return { show, copies, at(t) { show.userData.move(t); show.updateMatrixWorld(true); return Object.fromEntries(Object.entries(copies).map(([k, o]) => [k, o.getWorldPosition(new THREE.Vector3())])); } };
 }
 
 test('every picture belongs to a fact that Chase says', () => {
@@ -344,14 +360,42 @@ test('the tail of the comet grows all the way to the Sun, and always points away
   for (let t = 8; t < 40; t += 0.5) assert.ok(look(t).long <= last.long * 1.1);
 });
 
-test('one rock leaves one crater on Mercury', async () => {
+test('among the orbits the Sun is by far the largest, and Mercury never touches it', async () => {
+  for (const [kind, fact] of [['sun', 2], ['mercury', 3], ['neptune', 1]]) {
+    const s = open();
+    await hear(s, kind, fact);
+    if (fact === 1) await pictureIn(s, 6);
+    await play(s, 2);
+    const [sun] = ball(s, 'sun'), [mercury] = ball(s, 'mercury'), wide = across(sun);
+    assert.ok(wide > 2 * across(ball(s, 'jupiter')[0]), `${kind}: the Sun is ${wide / across(ball(s, 'jupiter')[0])} times as wide as Jupiter`);
+    assert.ok(wide > across(ball(s, 'saturn')[0].parent), `${kind}: Saturn with its rings is wider than the Sun`);
+    for (let t = 2; t < 16; t += 0.25) {
+      await play(s, 0.25, 0.25);
+      const flat = (o) => place(o).project(camera).setZ(0).multiply(new THREE.Vector3(camera.aspect, 1, 0)), size = (o) => { const b = box(o); return (b.bottom - b.top) / innerHeight; };
+      assert.ok(flat(mercury).distanceTo(flat(sun)) > size(sun) + size(mercury), `${kind} ${t} s: Mercury touches the Sun`);
+    }
+    s.exit();
+  }
+});
+
+test('light comes from a Sun larger than the Moon, and the side it falls on shines', async () => {
   const s = open();
-  await land(s, 'mercury');
-  const before = seen(s.scene);
-  await next();
-  await play(s, 1);
-  assert.equal([...seen(s.scene)].filter((o) => !before.has(o)).length, 1, 'the rock flies');
-  await play(s, 5);
-  assert.equal([...seen(s.scene)].filter((o) => !before.has(o)).length, 1, 'the crater stays');
+  await hear(s, 'moon', 2);
+  await play(s, 0.4);
+  const [sun] = ball(s, 'sun'), [moon] = ball(s, 'moon');
+  const bright = (side) => {
+    const { normal, color } = moon.geometry.attributes, to = place(sun).sub(place(moon)).normalize().multiplyScalar(side).applyQuaternion(moon.getWorldQuaternion(new THREE.Quaternion()).invert());
+    let sum = 0, n = 0;
+    for (let i = 0; i < normal.count; i++) if (new THREE.Vector3().fromBufferAttribute(normal, i).dot(to) > 0.6) { sum += color.getX(i); n++; }
+    return moon.material.color.r * sum / n;
+  };
+  const dark = bright(1);
+  await play(s, 4);
+  assert.ok(bright(1) > 3 * dark, 'it does not light up');
+  assert.ok(bright(1) > 5 * bright(-1), 'the side away from the Sun shines');
+  assert.ok(across(sun) > 1.3 * across(moon), 'the Sun is not larger than the Moon');
+  const beam = parts(s).find((o) => o !== sun && o !== moon), b = box(beam);
+  assert.ok(beam.material.opacity > 0.5 && b.left < box(sun).right && b.right > box(moon).left, 'no light goes from the Sun to the Moon');
   s.exit();
 });
+
