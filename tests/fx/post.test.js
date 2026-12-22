@@ -24,7 +24,7 @@ function createPost(preferred) {
   let target = null;
   const renderer = {
     draws: [],
-    setSize() {},
+    setSize() { this.draws.push({ cleared: true }); }, // (a resized canvas is blank until it is drawn on again)
     setPixelRatio(dpr) { this.dpr = dpr; },
     getPixelRatio() { return this.dpr; },
     getRenderTarget() { return target; },
@@ -113,6 +113,23 @@ test('a tier change frees the samples of the scene', () => {
   target.addEventListener('dispose', () => { freed = true; });
   until(post, SLOW);
   assert.ok(freed);
+});
+
+test('the frame in which the tier changes still ends with the scene on the screen', () => {
+  const post = createPost(), scene = {};
+  post.setScene(scene);
+  for (const [fps, tier] of [[SLOW, 'sharp'], [FAST, 'medium']]) {
+    const from = post.tier;
+    for (let frame = 0; frame < 30 * fps && post.tier === from; frame++) {
+      post.renderer.draws.length = 0;
+      post.render(1 / fps, true);
+    }
+    assert.equal(post.tier, tier);
+    const { draws } = post.renderer, after = draws.slice(draws.findLastIndex((d) => d.cleared) + 1);
+    assert.notEqual(after.length, draws.length, 'the canvas was resized in this frame');
+    assert.ok(after.some((d) => d.scene === scene), `${tier}: the scene`);
+    assert.ok(after.some((d) => d.target === null), `${tier}: the screen`);
+  }
 });
 
 test('sharp draws the scene straight to the screen, at up to pixel ratio 2', () => {

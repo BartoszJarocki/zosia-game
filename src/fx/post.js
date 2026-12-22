@@ -181,11 +181,11 @@ export class Post {
   /** full: this frame and the one before were rendered at full rate (not the calm 30 fps). elapsed: dt before the engine's cap. */
   render(dt, full, elapsed) {
     if (!this.scene) return;
+    this.watch(dt, full, elapsed); // (first: a tier change blanks the canvas, and this frame must still fill it)
     if (this.composer) {
       this.bloom.enabled = this.opts.bloom?.() ?? true;
       this.composer.render(dt);
     } else this.renderer.render(this.scene, this.camera);
-    this.watch(dt, full, elapsed);
   }
 
   // adapt quality to the device (only in 'auto')
