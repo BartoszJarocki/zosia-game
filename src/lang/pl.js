@@ -288,6 +288,7 @@ export const SPACE_FACTS = {
 const ORDINALS = ['pierwsza', 'druga', 'trzecia', 'czwarta', 'piąta', 'szósta', 'siódma', 'ósma'];
 export const PLANET_ORDER_LINES = Object.fromEntries(PLANETS.map((kind, i) =>
   [kind, `${TELESCOPE_NAMES[kind]} to ${ORDINALS[i]} planeta od Słońca.`]));
+export const PLANET_CHANT = `${PLANETS.map((kind) => TELESCOPE_NAMES[kind]).join(', ')}!`;
 
 export const SEA_LINES = {
   jackets: ['Zakładamy kamizelki!'],
@@ -775,6 +776,7 @@ export function allSegments(levels, allLetters) {
   add(Object.values(SPACE_TO));
   add(Object.values(SPACE_FACTS).flat());
   add(Object.values(PLANET_ORDER_LINES));
+  add([PLANET_CHANT]);
   add(Object.values(SEA_LINES).flat());
   add(Object.values(SEA_INVITE).flat());
   add(Object.values(SEA_TO));
