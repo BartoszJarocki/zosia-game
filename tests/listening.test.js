@@ -72,6 +72,7 @@ const { getSession, startSession } = await import('../src/session/session.js');
 const { LookoutMission } = await import('../src/scenes/lookout.js');
 const { StonesMission } = await import('../src/scenes/stones.js');
 const { MoonMission } = await import('../src/scenes/moon.js');
+const { MercuryMission } = await import('../src/scenes/mercury.js');
 
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
 const until = async (predicate, what) => {
@@ -250,4 +251,30 @@ test('a number she counts herself is said at once, also while a "no" is being sa
   s.prints[0].userData.onTap(s.prints[0]);
   await flush();
   assert.deepEqual(started(lines), [said(T.number(1))]);
+});
+
+/** A tap on the bubble that finds nothing to say: no line, not even an empty one, and the bounce. */
+async function onlyBounces() {
+  const lines = voice.lines.length, bounces = globalThis.__bounces;
+  await tapBubble();
+  assert.deepEqual([started(lines), globalThis.__bounces - bounces], [[], 1]);
+}
+
+test('on Mercury, a tap on the speaker while she looks, before the question was ever said, only bounces', async (t) => {
+  const s = await mission(t, MercuryMission, 3);
+  s.craterRound();
+  await until(() => voice.now, '"Szybkie oko!"');
+  globalThis.__held = true; // the two-second look never ends
+  await heard();
+  assert.equal(s.learn.current?.skill, 'quantity');
+  await onlyBounces();
+});
+
+test('in the pause before a first question, a tap on the bubble does not ask it early', async (t) => {
+  const s = await lookout(t, 3);
+  globalThis.__held = true; // the pause after the story never ends
+  s.round(0);
+  await flush();
+  await heard();
+  await onlyBounces();
 });
