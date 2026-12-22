@@ -3,7 +3,7 @@
 //   places   island, space, sea or a mission's name (cones, jupiter, comet:5)
 //   --base   a dev server (npx vite), default http://localhost:5173
 //   --head   a second one to compare with: the two sides are measured in turn, and head/base printed
-//   --size   1366x1024   --dpr 2   --tiers high,medium,low   --runs 7 (per side)
+//   --size   1366x1024   --dpr 2   --tiers high,medium,low (also sharp; a side without a tier sits it out)   --runs 7 (per side)
 // The sides take turns to go first. The table is the median and range of the runs, in ms per frame.
 import { parseArgs } from 'node:util';
 import { browserFor, openGame, goTo } from './dev-game.mjs';
@@ -27,7 +27,9 @@ const seed = () => { let x = 7; Math.random = () => (x = (x * 1664525 + 10139042
 const stopLoop = () => import('/src/engine.js').then(({ renderer }) => renderer.setAnimationLoop(null));
 const measure = (page, tier) => page.evaluate(async (tier) => {
   const { renderer, post, getStage } = await import('/src/engine.js');
-  const FRAMES = tier === 'low' ? 600 : 60; // (a low frame is a fraction of a ms: too few would time mostly noise)
+  const { QUALITY } = await import('/src/fx/quality.js');
+  if (!QUALITY[tier]) return null;
+  const FRAMES = tier === 'low' || tier === 'sharp' ? 600 : 60; // (a frame without effects is a few ms at most: too few would time mostly noise)
   const gl = renderer.getContext(), pixel = new Uint8Array(4), stage = getStage();
   const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
   if (post.quality !== tier) { post.quality = tier; post.build(); }
@@ -69,16 +71,18 @@ for (const spec of places) {
   }
   for (const tier of tiers) {
     const got = open.map(() => []);
+    const has = (i) => got[i].every(Boolean);
     for (let r = 0; r < runs; r++) {
       const order = r % 2 ? [...open.keys()].reverse() : [...open.keys()];
       for (const i of order) got[i].push(await measure(open[i].page, tier));
     }
     open.forEach(({ name }, i) => {
+      if (!has(i)) return console.log([spec, tier, name, 'no such tier'].join('\t'));
       const ms = got[i].map((x) => x.ms), last = got[i].at(-1);
       gpu = last.gpu;
       console.log([spec, tier, name, median(ms).toFixed(2), `${Math.min(...ms).toFixed(2)}-${Math.max(...ms).toFixed(2)}`, median(got[i].map((x) => x.cpu)).toFixed(2), last.calls, last.buffer].join('\t'));
     });
-    if (open.length === 2) console.log([spec, tier, 'head/base', `${(100 * median(got[1].map((x) => x.ms)) / median(got[0].map((x) => x.ms))).toFixed(1)}%`].join('\t'));
+    if (open.length === 2 && has(0) && has(1)) console.log([spec, tier, 'head/base', `${(100 * median(got[1].map((x) => x.ms)) / median(got[0].map((x) => x.ms))).toFixed(1)}%`].join('\t'));
   }
   for (const game of open) { errors.push(...game.errors); await game.context.close(); }
 }
