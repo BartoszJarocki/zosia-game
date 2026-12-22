@@ -576,7 +576,7 @@ ring). Each piece mends a little of its hole; when the rings are whole, Saturn t
 
 ### 🤍 Pluto's Heart · `pluto`
 
-The rocket lands on Pluto, a brown dwarf planet with a big heart of pale ice on its front, dim at first. Chase
+The rocket lands on Pluto, a reddish-brown dwarf planet with a big heart of pale ice on its front, dim at first. Chase
 watches from his round window. On the icy ground lie a few shapes, all one colour, and Chase asks for one
 by name ("Gdzie jest owal?"), a different one each round. Each shape she finds floats up into Pluto's heart,
 which shines a little brighter, and Chase names it ("Super! To jest owal!").
