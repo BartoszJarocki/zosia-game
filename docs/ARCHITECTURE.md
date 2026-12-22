@@ -147,12 +147,16 @@ Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap, wh
   cut off, or other words, never hold one back. The step's words wait for the "no" (`holdWords`):
   `Mission.say` starts them when that line ends, unless a newer line, a right answer or leaving has dropped them.
   Her next tap (`poke()`) ends the wait. A scene says what she counts through `this.say`, so her count drops a
-  waiting clue instead of being talked over by it. Comet Catch does not yet: it says her counts with the plain
-  `say()`, so a clue or a bubble tap can still cut them.
+  waiting clue instead of being talked over by it.
 - **A question that waits:** `askAfter(talk, question)` opens it for her taps and says it when `talk` is over
   (`aid.queued` until then). A wrong answer before that says the "no" and this question in one line, and it then
   counts as asked. So call `askAfter` in the same step as `question()`, with any delay inside `talk`
   (`Promise.all([wait(500), this.talk])`): before `askAfter` a "no" can only end with the short prompt.
+- **Openings:** `this.opening(full, short, variant)` gives `full` until she has heard it to its end this sitting,
+  then `short`; `this.greet(full, ready)` says one on its own and, on a repeat, waits for neither the line nor
+  `ready` (a rocket landing). What she has heard is on the session (`heardOpening` / `noteOpening`), noted by
+  `Mission.say`, so a line cut by a newer one or by leaving does not count. Use `variant` where the same place asks a
+  new kind of question (`cones:dots`).
 - **What follows a line:** `this.say` resolves to true only if nothing newer was asked for. A clue in several lines,
   or a question after one, checks that (or `this.speaking`), so it does not talk over a newer "no". Mercury's clue
   does not check yet: it speaks once the dust is off the craters.
@@ -291,6 +295,9 @@ Hub.enter() ─▶ addWorld(hub, world, takeUnseen())                          s
 
 `LookoutMission` has two modes, chosen when it starts: the normal mission, or the **finale** when the session
 director says it is due (the hub's alarm called her there; playing the Lookout earlier is the normal mission).
+
+Both Lookout modes end the same way, and `playAlong()` makes that ending answer taps (floor signs, spots along the
+slide) with sounds and movement only, so no line is cut. The Name Train's ending does the same for its train.
 
 Finale: alarm on (red beacon on the tower, the car's light flashes red, siren, Chase barks) → "Alarm w Bazie! Szybko,
 wsiadamy do windy!" → **her rides at her Lookout level** (the usual mode and rounds, or the gentler run after a rough one)

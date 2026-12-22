@@ -52,7 +52,13 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      visit, not every round. A question that starts with something to watch (flashes, a quick look, pebbles
      falling, Chase's jumps) starts after the praise.
    - **a ride or a feast she taps along with is hers:** the Lookout's rides and Chase's eating in the Treat House
-     keep their length, and she can tap along to count (a floor sign, a treat)
+     keep their length, and she can tap along to count (a floor sign, a treat). The two long endings answer her too,
+     with a sound and a movement and nothing cut off: the Lookout's (a floor sign, the slide, Zosia, Chase) and the
+     Name Train's (the engine, a wagon)
+   - **a place opens once a sitting:** her first visit tells the whole opening (where we are, a fact, a story, the
+     long first question). A later visit goes to the question, and she plays while the rocket is still landing. A
+     new kind of question is still explained in full, and so is an opening she left before it ended. After a break
+     of 15 minutes everything is told again.
    - **every tap answers:** a finger that lands again within 0.12 s and 40 px is one tap, right or wrong. A tap
      on something she can tap while the game cannot act on it yet gets a short tick and a little bounce of that
      thing: it is not an answer and cuts no voice. Taps that count ("Mrugnij trzy razy!") are never lost: each
@@ -276,7 +282,8 @@ while Chase bounces and the voice says them, then the word ("Zo! Sia! Zosia!"), 
 or as faint letters on the wagons). A finished word turns into its thing before the train leaves: KOT a kitten
 hops onto the last wagon, DOM a little house pops up, MAMA, TATA and the family names a heart floats up
 ("Buziaczek dla Kasi!"), and her own name makes her cheer (the pictures live in `src/scenes/name.js`, the lines
-in `src/lang/pl.js`).
+in `src/lang/pl.js`). From the last letter until the train is gone she can tap the engine (it toots) and the wagons
+(they hop with their letters).
 
 The `whose` levels are about whole names: three trains roll in with name boards and she finds the one asked for
 ("Który pociąg jest Zosi?"): her own name first, then MAMA or TATA, then a family name. A wrong train says
@@ -562,7 +569,8 @@ while the rocks clear, so it never stands in front of the next round's rocks.
 
 The rocket stops at Saturn, where the rings have broken apart: there are holes in them. One piece floats in at a
 time, ice (a pale blue crystal) or rock (a brown stone), big or small. She drags it into its hole (or taps the
-ring). Each piece mends a little of its hole; when the rings are whole, Saturn turns slowly and Chase cheers.
+ring). Each piece mends a little of its hole, and the next one floats in while she is praised; its question
+follows the praise. When the rings are whole, Saturn turns slowly and Chase cheers.
 
 | Level | pieces | named | sizes | sort |
 |---|---|---|---|---|
@@ -766,7 +774,8 @@ and the Sun with Earth.
 
 ### ☄️ Comet Catch · `comet`
 
-Comets with letters glide slowly past. Catch every comet with the asked letter, counting them as you go.
+Comets with letters glide slowly past. Catch every comet with the asked letter, counting them as you go. The next
+comets come while she is praised, and their letter is asked when the praise ends. No clue talks over her count.
 
 | Level | pool | ask | targets | total | speed | similar | rounds |
 |---|---|---|---|---|---|---|---|
@@ -926,7 +935,8 @@ stops at each floor, its sign lights up and there is a short beat before the num
 parent) can count along first. She can tap along too: a tap on the signs while the car rides pulses the floor
 it is at, with a pop. The ride keeps its length (she loves it). Lost kittens wait on the floors, each right
 beside its floor's sign: each ride picks one up (it hops in as she is praised, and the next ride's question
-comes meanwhile), and at the end everyone goes to the very top and down the slide together!
+comes meanwhile), and at the end everyone goes to the very top and down the slide together! All through that
+ending a floor sign pulses and the slide sparkles under her finger.
 
 | Level | max | bubble | mode | rounds | dice |
 |---|---|---|---|---|---|
