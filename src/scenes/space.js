@@ -522,7 +522,7 @@ export class Space extends AreaMap {
   /** The planet makes room for a picture that shows it in another place or size, and comes back after it. */
   standAside(aside) {
     const body = this.frame.parent;
-    for (const o of body.children) if (o !== this.frame && o !== body.userData.hit && o !== this.marker) o.visible = !aside;
+    for (const o of body.children) if (o !== this.frame && o !== this.marker) o.visible = !aside;
     this.rocket.visible = !aside && body === this.bodies.sun;
   }
 

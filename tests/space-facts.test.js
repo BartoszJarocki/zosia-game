@@ -222,7 +222,7 @@ test('when she comes back to a locked iPad, Chase says the fact again and its pi
   await play(s, 0.6);
   assert.deepEqual(heard.map((h) => h.line), [SPACE_FACTS.mercury[2]]);
   assert.ok(same(seen(stop), start), 'the picture has run on without her');
-  await play(s, 15);
+  await play(s, 19);
   assert.equal(s.visiting, 'mercury', 'she is sent away before she has had time to look');
   s.exit();
 });
