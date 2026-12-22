@@ -7,6 +7,7 @@ import { T } from '../lang/pl.js';
 import { venusRounds, venusChoices, venusPiece } from '../levels/venus.js';
 import { makeShapePiece } from '../world/garage-props.js';
 import { bakeInside } from '../fx/optimize.js';
+import { spaceSky, surface } from '../world/space-art.js';
 import * as ui from '../ui.js';
 import { Mission } from './mission.js';
 
@@ -26,31 +27,6 @@ function paint(w, h, draw) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
-}
-
-function venusMap() {
-  return paint(512, 256, (c, w, h) => {
-    c.fillStyle = '#f4dc97';
-    c.fillRect(0, 0, w, h);
-    const colours = ['#f8e8b6', '#eccb79', '#fbeecb', '#e8c677'];
-    for (let i = 0; i < 70; i++) {
-      const x = (i * 137) % w, y = (i * 73) % h;
-      c.fillStyle = colours[i % 4];
-      c.beginPath();
-      c.ellipse(x, y, 34 + (i % 5) * 18, 12 + (i % 4) * 8, (i % 3 - 1) * 0.2, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.strokeStyle = 'rgba(255,250,230,0.55)';
-    c.lineWidth = 10;
-    c.lineCap = 'round';
-    for (let i = 0; i < 8; i++) {
-      const x = (i * 91) % w, y = 30 + (i * 53) % h;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.quadraticCurveTo(x + 40, y - 18, x + 80, y);
-      c.stroke();
-    }
-  });
 }
 
 function glowMap() {
@@ -123,15 +99,13 @@ export class VenusMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#9b77db');
     this.scene.add(new THREE.HemisphereLight('#fff8ea', '#bda7e8', 2.3));
     const sun = new THREE.DirectionalLight('#fff6eb', 2.1);
     sun.position.set(-7, 12, 14);
     this.scene.add(sun);
-    this.stars();
 
-    const map = venusMap();
-    this.maps.push(map);
+    const map = surface('venus');
+    this.maps.push(spaceSky(this.scene), map);
     const material = new THREE.MeshStandardMaterial({ map, roughness: 0.95 });
     this.ownedMaterials.push(material);
     this.planet = mesh(new THREE.SphereGeometry(PLANET_R, 64, 48), material, { y: PLANET_Y, z: PLANET_Z, shadow: false });
@@ -159,18 +133,6 @@ export class VenusMission extends Mission {
     this.builtGeometries.push(disk.geometry, rim.geometry);
     this.scene.add(group);
     return group;
-  }
-
-  stars() {
-    const positions = [];
-    for (let i = 0; i < 80; i++) {
-      const a = i * 2.399, r = 9 + (i % 7) * 2.4;
-      positions.push(Math.cos(a) * r, Math.sin(a) * r * 0.72, -8 - (i % 5) * 2);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    this.scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: '#fff0ff', size: 0.075, transparent: true, opacity: 0.8, depthWrite: false })));
-    this.builtGeometries.push(geo);
   }
 
   chaseWindow() {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { animate, ease, wait } from '../engine.js';
 import { mesh, rbox } from '../models.js';
 import { makeRocket } from '../world/rocket.js';
+import { spaceSky, surface } from '../world/space-art.js';
 import { sparkle } from '../fx/particles.js';
 import { sfx } from '../audio.js';
 import { T } from '../lang/pl.js';
@@ -15,49 +16,9 @@ const BALL_R = { jupiter: 2.9, sun: 2.9, earth: 0.56 };
 const BALL_GAP = 0.95;
 const SEEN_MS = 900; // the filled stripe in view before the next round
 const BIG_LEFT_X = -2.2, BIG_RIGHT_X = 0.4;
+const SPOT_FRONT = -0.19, SPOT_AWAY = SPOT_FRONT - 2.2; // (radians: Jupiter keeps its red spot behind it until the ending turns it to her)
 const BAR_W = 5.2, BAR_H = 0.44, STEP = 0.5, ROW_Z = -0.8;
 const across = (n, gap) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap);
-
-function texture(w, h, draw) {
-  const canvas = document.createElement('canvas');
-  canvas.width = w; canvas.height = h;
-  draw(canvas.getContext('2d'), w, h);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return map;
-}
-
-function bands(c, w, h, stops) {
-  stops.forEach(([at, colour], i) => {
-    c.fillStyle = colour;
-    c.fillRect(0, at * h, w, ((stops[i + 1]?.[0] ?? 1.02) - at) * h);
-  });
-}
-
-function ballMaps() {
-  return {
-    jupiter: texture(512, 256, (c, w, h) => bands(c, w, h, [
-      [0, '#e8d2aa'], [0.11, '#c19162'], [0.22, '#f2e2c2'], [0.33, '#a96a42'],
-      [0.43, '#f4e6ca'], [0.52, '#dfbd8d'], [0.62, '#b26d44'], [0.72, '#f2dfbd'],
-      [0.82, '#c29163'], [0.91, '#e8d2aa'],
-    ])),
-    earth: texture(256, 256, (c, w, h) => {
-      c.fillStyle = '#2f86e8'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#55c85b';
-      for (const [x, y, rx, ry] of [[40, 68, 32, 44], [80, 154, 22, 46], [142, 72, 42, 28], [176, 148, 24, 40], [218, 198, 18, 16]]) {
-        c.beginPath(); c.ellipse(x, y, rx, ry, -0.4, 0, Math.PI * 2); c.fill();
-      }
-      c.fillStyle = '#f4fbff'; c.fillRect(0, 0, w, 12); c.fillRect(0, h - 12, w, 12);
-    }),
-    sun: texture(256, 256, (c, w, h) => {
-      c.fillStyle = '#ffc93a'; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 36; i++) {
-        c.fillStyle = i % 2 ? 'rgba(255,244,160,0.6)' : 'rgba(255,136,36,0.4)';
-        c.beginPath(); c.ellipse((i * 71) % w, (i * 113) % h, 8 + (i % 5) * 5, 7 + (i % 4) * 5, 0, 0, Math.PI * 2); c.fill();
-      }
-    }),
-  };
-}
 
 export class JupiterMission extends Mission {
   constructor(game) {
@@ -73,31 +34,18 @@ export class JupiterMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#9b77db');
+    this.maps.push(spaceSky(this.scene));
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#d9d1ed', 2.4));
     const sun = new THREE.DirectionalLight('#fff6eb', 2);
     sun.position.set(-6, 14, 10);
     this.scene.add(sun);
 
-    this.ballMaps = ballMaps();
+    this.ballMaps = { jupiter: surface('jupiter'), earth: surface('earth'), sun: surface('sun') };
     this.maps.push(...Object.values(this.ballMaps));
 
-    this.planet = mesh(new THREE.SphereGeometry(3.3, 48, 32), new THREE.MeshStandardMaterial({ map: this.ballMaps.jupiter, roughness: 0.95 }), { x: -0.4, y: 4.8, z: -7.5, shadow: false });
+    this.planet = mesh(new THREE.SphereGeometry(3.3, 48, 32), new THREE.MeshStandardMaterial({ map: this.ballMaps.jupiter, roughness: 0.95 }), { x: -0.4, y: 4.8, z: -7.5, ry: SPOT_AWAY, shadow: false });
     this.planet.userData.dynamic = true;
     this.scene.add(this.planet);
-
-    this.redSpot = mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshStandardMaterial({ color: '#c9472f', roughness: 0.8 }), { x: 0.9, y: 3.9, z: -4.25, shadow: false });
-    this.redSpot.scale.set(0.001, 0.001, 0.001);
-    this.redSpot.userData.dynamic = true;
-    this.redSpot.visible = false;
-    this.scene.add(this.redSpot);
-
-    const stars = new THREE.BufferGeometry();
-    stars.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 120 }, (_, i) => {
-      const n = Math.floor(i / 3);
-      return i % 3 === 0 ? Math.sin(n * 19) * 12 : i % 3 === 1 ? Math.cos(n * 7) * 5 + 3 : -6 - (n % 4);
-    }), 3));
-    this.scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: '#f9dffc', size: 0.07 })));
 
     this.rocket = makeRocket();
     this.rocket.position.set(-6.1, 7.2, -4);
@@ -198,7 +146,6 @@ export class JupiterMission extends Mission {
   async sizeRound() {
     this.clearRound();
     this.planet.visible = false;
-    this.redSpot.visible = false;
     const p = biggerRound(this.L.bigger, this.random);
     const sep = BALL_R.jupiter + BALL_R.earth + BALL_GAP;
     // The pair shifts left when the big ball is on the right, clear of Chase's window.
@@ -299,7 +246,7 @@ export class JupiterMission extends Mission {
 
   makeBall(kind, x) {
     const r = BALL_R[kind];
-    const ball = mesh(new THREE.SphereGeometry(1, 40, 28), new THREE.MeshStandardMaterial({ map: this.ballMaps[kind], roughness: 0.9 }), { x, y: 1.3, z: 0.5, shadow: false });
+    const ball = mesh(new THREE.SphereGeometry(1, 40, 28), kind === 'sun' ? new THREE.MeshBasicMaterial({ map: this.ballMaps.sun }) : new THREE.MeshStandardMaterial({ map: this.ballMaps[kind], roughness: 0.9 }), { x, y: 1.3, z: 0.5, shadow: false });
     ball.scale.setScalar(r);
     ball.userData.choice = kind;
     ball.userData.tapHeight = 0;
@@ -352,12 +299,7 @@ export class JupiterMission extends Mission {
 
   async outro() {
     this.clearRound();
-    this.redSpot.visible = true;
-    const from = this.redSpot.rotation.z;
-    await animate(900, (t) => {
-      this.redSpot.scale.set(0.9 * t, 0.5 * t, 0.25 * t);
-      this.redSpot.rotation.z = from + t * 0.9;
-    }, ease.out);
+    await animate(1800, (t) => { this.planet.rotation.y = SPOT_AWAY + (SPOT_FRONT - SPOT_AWAY) * t; });
     if (this.alive) await this.say(T.jupiterSpot());
   }
 

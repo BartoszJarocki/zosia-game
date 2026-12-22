@@ -3,6 +3,7 @@ import { animate, ease, wait, camera } from '../engine.js';
 import { mesh } from '../models.js';
 import { makeRocket } from '../world/rocket.js';
 import { portrait } from '../world/portrait.js';
+import { spaceSky, surface } from '../world/space-art.js';
 import { sparkle } from '../fx/particles.js';
 import { texture } from '../textures.js';
 import { sfx } from '../audio.js';
@@ -17,7 +18,7 @@ const RINGS = { ice: [2.9, 4.05], rock: [4.2, 5.65] };
 const SAMPLE_AT = { ice: 0.35, rock: Math.PI - 0.35 }; // a crystal on the ice ring, a stone on the rock ring, clear of the holes
 const PIC = { ice: '❄️', rock: '🪨' };
 const HOME = new THREE.Vector3(0, 2.5, 6.6);
-const SKY = '#9b77db', HOLE = '#7a58c4', GLOW = new THREE.Color('#fff3b0'); // a hole is a little deeper than the sky
+const HOLE = '#0b1242', GLOW = new THREE.Color('#fff3b0'); // a hole is a little deeper than the sky
 const LIGHT = '#ffcf6e', LIT = 0.55, FLASH_S = 0.6; // the ring under the piece glows; a drop that landed nowhere glows every ring for a moment
 const REACH = 0.03; // a drop this close to a ring (a share of the screen's short side, 25 px on an iPad) still lands on it
 const AROUND = 8, STEPS = 6;
@@ -53,26 +54,11 @@ export class SaturnMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color(SKY);
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#d9d1ed', 2.4));
     const sun = new THREE.DirectionalLight('#fff6eb', 2);
     sun.position.set(-6, 14, 10);
     this.scene.add(sun);
 
-    const planetMap = texture(512, (c, size) => {
-      const bands = [['#f7e4ad', 0], ['#e7c37a', 0.16], ['#f8e6b0', 0.31], ['#dcb062', 0.46], ['#f3dc9e', 0.61], ['#e2bd72', 0.78], ['#f0d79a', 0.9]];
-      for (let i = 0; i < bands.length; i++) {
-        c.fillStyle = bands[i][0];
-        c.fillRect(0, bands[i][1] * size, size, size * (i === bands.length - 1 ? 0.1 : 0.16));
-      }
-      c.fillStyle = 'rgba(255,255,255,0.16)';
-      for (let i = 0; i < 26; i++) {
-        const x = (i * 197 + 31) % size, y = (i * 313 + 67) % size;
-        c.beginPath();
-        c.ellipse(x, y, 18 + i % 5 * 7, 5 + i % 3 * 2, 0, 0, Math.PI * 2);
-        c.fill();
-      }
-    });
     const rockMap = texture(256, (c, size) => {
       c.fillStyle = '#94714f';
       c.fillRect(0, 0, size, size);
@@ -84,7 +70,8 @@ export class SaturnMission extends Mission {
         c.fill();
       }
     });
-    this.maps.push(planetMap, rockMap);
+    const planetMap = surface('saturn');
+    this.maps.push(spaceSky(this.scene), planetMap, rockMap);
 
     this.saturn = new THREE.Group();
     this.saturn.position.set(0, RING_Y, -0.7);
@@ -104,13 +91,6 @@ export class SaturnMission extends Mission {
     this.landed = animate(1500, (t) => { this.rocket.position.y = 4.8 + (1 - t) * 3.2; }, ease.out).then(() => {
       this.rocket.userData.flame.visible = false;
     });
-
-    const stars = new THREE.BufferGeometry();
-    stars.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 90 }, (_, i) => {
-      const n = Math.floor(i / 3);
-      return i % 3 === 0 ? Math.sin(n * 17) * 11 : i % 3 === 1 ? 5 : Math.cos(n * 11) * 8;
-    }), 3));
-    this.scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: '#f9dffc', size: 0.06 })));
 
     this.portrait = portrait();
     this.chase = mesh(new THREE.CircleGeometry(1.05, 64), new THREE.MeshBasicMaterial({ map: this.portrait.texture }), { x: 6.7, y: 5.7, z: -4.6, shadow: false });
