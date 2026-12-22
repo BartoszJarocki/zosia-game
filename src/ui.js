@@ -1,5 +1,6 @@
 import { sfx, say, soundsStarted } from './audio.js';
 import { freshTap } from './input/bounce.js';
+import { tappedBeside } from './input/drag.js';
 import { answer } from './input/answer.js';
 import { T, SPACE_FACTS, SPACE_TO, TELESCOPE_NAMES, PLANET_ORDER_LINES } from './lang/pl.js';
 import { PLANETS } from './levels/telescope.js';
@@ -415,7 +416,7 @@ export function bubble({ big = '', pic = '', dots = 0, dice = false, word = '', 
   b.classList.toggle('passthrough', passthrough);
   void b.offsetWidth;
   b.classList.add('pop');
-  b.onpointerdown = () => { sfx.pop(); onTap?.(); };
+  b.onpointerdown = () => { tappedBeside(); sfx.pop(); onTap?.(); };
 }
 /** The question is waiting: the bubble bounces (no words). */
 export function nudgeBubble() {
