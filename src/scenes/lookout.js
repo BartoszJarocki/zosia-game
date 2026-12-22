@@ -20,6 +20,7 @@ const Y0 = 3.0, YTOP = 7.45; // car floor at the ground floor / top floor (just 
 const range = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
 const SIGN_X = 1.3;         // the floor signs: one column right of the shaft, a number line to ride along
 const KITTEN_H = 1.13;      // the kitten model's height (paws to ears) at scale 1
+const SLIDE_SPOTS = 14;     // tap spots along the slide at the ending
 const BEAT = 650;           // count along: at each floor its sign lights, a pause for her to say it, then the voice does
 const DIE_Y = 0.46;         // the die rides on a little tray beside the car
 const FUR = ['#fb923c', '#9ca3af', '#f5f5f4', '#57534e'];
@@ -102,7 +103,7 @@ export class LookoutMission extends Mission {
       halo.userData.dynamic = true;
       Object.assign(s.userData, { halo, radius: r, base: 1, tapHeight: 0 });
       this.scene.add(s, halo);
-      this.tappable(s, () => this.countAlong());
+      this.tappable(s, () => this.countAlong(f));
       this.scene.add(mesh(rbox(x1 - x0, 0.1, 0.7, 0.04), blue, { x: (x0 + x1) / 2, y: y - 0.05, z: CAR_Z - 0.3 }));
       return s;
     });
@@ -193,11 +194,33 @@ export class LookoutMission extends Mission {
     await animate(380, (t) => this.setDoors(open ? t : 1 - t), ease.inOut);
   }
 
-  /** On a ride she can count along: a tap on the signs pulses the floor the car is at (with a pop). */
-  countAlong() {
+  /** On a ride she can count along: a tap on the signs pulses the floor the car is at (with a pop). At the ending each sign answers for itself. */
+  countAlong(f) {
+    if (this.atEnding) { this.pulse(f); sfx.pop(); return; }
     if (!this.along || !this.floor) return;
     this.pulse(this.floor);
     sfx.pop();
+  }
+
+  /**
+   * The ending is long, so it answers her: each floor's sign, and the slide where she can see it (it sparkles under
+   * her finger). Sounds and movement only, so no line is cut.
+   */
+  playAlong() {
+    this.atEnding = true;
+    const curve = this.lookout.slideCurve;
+    const unseen = new THREE.MeshBasicMaterial({ visible: false });
+    const ball = new THREE.SphereGeometry(0.55, 8, 6);
+    for (let i = 0; i < SLIDE_SPOTS; i++) {
+      const p = curve.getPointAt((i + 0.5) / SLIDE_SPOTS);
+      if (p.z < 0) continue; // (that part runs behind the tower)
+      const spot = new THREE.Mesh(ball, unseen);
+      spot.position.copy(this.lookout.localToWorld(p));
+      Object.assign(spot.userData, { slide: true, zone: true, tapHeight: 0 });
+      this.scene.add(spot);
+      this.tappable(spot, () => { sfx.whoosh(); sparkle(this, spot.position, { count: 14 }); });
+    }
+    this.along = () => (this.follow === 'riders' ? this.girl : this.signs[this.N - 1]);
   }
 
   /** Ride to a floor. Counting along on the way (unless count:false): each floor's sign lights, a beat, its number. */
@@ -436,6 +459,7 @@ export class LookoutMission extends Mission {
 
   async outro() {
     ui.hideBubble();
+    this.playAlong();
     await this.doorsTo(false);
     const atTop = this.floor === this.N, all = this.kittens.length > 1;
     const line = atTop ? (all ? T.kittensAllTop() : T.liftAtTop()) : (all ? T.kittensAll() : T.liftTop());
@@ -485,5 +509,6 @@ export class LookoutMission extends Mission {
     this.girl.rotation.y = 0.3;
     this.pup.rotation.y = -0.2;
     this.success(land.clone().add(new THREE.Vector3(0.5, 1.5, 0)), { big: true });
+    this.along = null;
   }
 }

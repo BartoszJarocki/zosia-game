@@ -77,6 +77,23 @@ function floatHeart(m) {
   }, ease.out).then(() => m.shrinkAway(heart, 300));
 }
 
+/**
+ * The ending is long, so the train answers her while it gets ready and leaves: the engine toots, a wagon hops with
+ * what rides on it. Sounds and movement only, so the word is still said whole.
+ */
+function playAlong(m) {
+  const [engine, ...cars] = m.train.children.slice(0, 1 + m.train.userData.slots.length);
+  const loose = m.train.children.filter((o) => o !== engine && !cars.includes(o));
+  m.tappable(engine, () => { sfx.toot(); hop(engine, 0.2, 300); });
+  for (const car of cars) {
+    const load = [car, ...loose.filter((o) => Math.abs(o.position.x - car.position.x) < 0.8)];
+    const tap = () => { sfx.pop(); load.forEach((o) => hop(o, 0.25, 300)); };
+    load.forEach((o) => m.tappable(o, tap));
+  }
+  const last = cars.at(-1), at = new THREE.Vector3();
+  m.along = () => (Math.abs(last.getWorldPosition(at).project(camera).x) < 0.95 ? last : null);
+}
+
 /** The train toots and drives off to the left with whatever rides on it. */
 async function driveOff(m) {
   sfx.toot();
@@ -402,6 +419,7 @@ class LetterTrain extends Mission {
   }
 
   async outro() {
+    playAlong(this);
     await wait(300);
     this.glowAt(-1);
     await this.clapSyllables();
@@ -747,6 +765,7 @@ class SyllableTrain extends Mission {
   }
 
   async outro() {
+    playAlong(this);
     await wait(300);
     if (!this.alive) return;
     this.ghosts.forEach((g) => g?.removeFromParent());
