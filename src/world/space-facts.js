@@ -214,7 +214,7 @@ function earthBesideJupiter({ copy }) {
   earth.scale.setScalar(RADIUS_KM.earth / RADIUS_KM.jupiter);
   g.add(earth);
   g.userData.move = (t) => {
-    const come = 1 - (1 - smooth(t, 0, 2.4)) ** 2;
+    const come = 1 - (1 - smooth(t, 0, 1.5)) ** 2;
     earth.position.set(mix(3.1, 1.26, come), Math.sin(t * 1.1) * 0.03, 0);
   };
   return g;
