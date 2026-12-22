@@ -193,9 +193,9 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 
 **Build.**
 
-- [ ] In `disposeScene`, dispose every texture the scene's materials hold, except render target textures. A cached canvas uploads again on its next use.
+- [ ] In `disposeScene`, dispose every texture the scene's materials hold, except render target textures and those marked with `keep()`. `keep()` is for what is made once and the island draws again, so a return uploads no more than trunk does.
 - [ ] In `disposeScene`, dispose every light too. That frees its shadow map, which is 2 of the textures each scene leaves behind today.
-- [ ] Empty the `glyphTexture` cache when `setStage` drops a stage. It keeps one 512 px canvas per glyph and colour today.
+- [ ] When `setStage` drops a stage, empty the `glyphTexture` cache of every face that nobody kept. It keeps one 512 px canvas per glyph and colour today.
 - [ ] Cap `buffers` in `audio.js` at the 40 most recently used clips. Never drop the clip that is playing.
 
 **You see.**
@@ -224,7 +224,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Metric. Live texture count after 2 and after 8 visits.
 - [ ] Probe. `node tools/playtest/textures.mjs space letters name lookout` at trunk and at the head.
 - [ ] Baseline. Record trunk first. This review measured growth of 30, 57, 69 and 42 over 6 visits.
-- [ ] Rule. Growth above 2 in any place fails. A return to the island that is 100 ms slower than trunk also fails.
+- [ ] Rule. Growth above 2 in any place fails. A return to the island that is 100 ms slower than trunk also fails. So do more than 2 extra returns in 24 with a frame over 40 ms, and a voice line that starts over 20 ms later than on trunk once the game is installed.
 
 **Review gate.** None. `mem` is not review-gated.
 
