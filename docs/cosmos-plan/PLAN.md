@@ -141,7 +141,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Leave `antialias: true` in `src/engine.js`. The tiers without effects draw straight to the canvas and need it.
 - [ ] Add a tier `sharp` between `medium` and `low` in `QUALITY`. It has no effect passes and a pixel ratio of up to 2. A device too slow for `medium` then loses the glow and the blur before it loses the sharp picture. Today `low` draws a quarter of the iPad's pixels.
 - [ ] A device already stored as `low` or `low-locked` climbs to `sharp` through the normal rule for fast frames.
-- [ ] Within one day no device goes up and down more than once. On a new day a device may try one step up again, because Low Power Mode or a hot iPad looks like a slow one.
+- [ ] Within one day no stored value comes back, so the changes end after six at most. On a new day a device may try one step up again, because Low Power Mode or a hot iPad looks like a slow one.
 
 **You see.**
 
