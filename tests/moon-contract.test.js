@@ -62,7 +62,7 @@ const { MoonMission } = await import('../src/scenes/moon.js');
 const { LEVELS } = await import('../src/levels/data.js');
 const { optimizeScene } = await import('../src/fx/optimize.js');
 const { scoreRun } = await import('../src/progress/levelup.js');
-const { T } = await import('../src/lang/pl.js');
+const { T, PRAISE } = await import('../src/lang/pl.js');
 const flush = () => new Promise(setImmediate);
 const jumper = s => s.tappables.find(o => o.userData.jumper);
 const flag = s => s.tappables.find(o => o.userData.done);
@@ -154,6 +154,35 @@ test('the last landing number finishes before an automatic round praises her', a
   await landing;
   await task;
   assert.equal(finished, true);
+  s.alive = false; s.exit();
+});
+
+test('after her first footprints of a visit Chase tells the Moon fact in place of praise, and they stay until it is said', async () => {
+  const s = await build(3, 1);
+  const fact = T.moonFact()[0];
+  const jumpThenFlag = async () => { await jumper(s).userData.onTap(); await flag(s).userData.onTap(); };
+  let from = globalThis.__moonLines.length, over = false;
+  globalThis.__holdMoonLine = fact;
+  const first = s.jumpRound(false).then(() => { over = true; });
+  await jumpThenFlag();
+  await flush();
+  assert.equal(globalThis.__moonLines.at(-1), fact);
+  assert.equal(over, false, 'the round waits, so the footprints are still there');
+  assert.equal(prints(s).length, 1);
+  globalThis.__holdMoonLine = null;
+  globalThis.__finishMoonLine();
+  await first;
+  assert.ok(!globalThis.__moonLines.slice(from).some((l) => PRAISE.includes(l)), 'the fact stands in for the praise');
+
+  from = globalThis.__moonLines.length;
+  for (const p of s.prints) p.removeFromParent();
+  s.prints = [];
+  const second = s.jumpRound(false);
+  await jumpThenFlag();
+  await second;
+  const said = globalThis.__moonLines.slice(from);
+  assert.ok(!said.includes(fact), 'once a visit');
+  assert.ok(said.some((l) => PRAISE.includes(l)), 'then praise as before');
   s.alive = false; s.exit();
 });
 

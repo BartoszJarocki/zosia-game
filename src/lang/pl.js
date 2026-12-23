@@ -387,6 +387,7 @@ export const T = {
   moonTooMany: () => ['Za dużo! Teraz dobrze?'], // (the flag line follows it: the help ladder's own "ask again")
   moonWatch: () => ['Patrz, jak skacze!'],
   moonHowMany: () => ['Ile było skoków?'],
+  moonFact: () => ['Na Księżycu nie ma wiatru. Ślady zostają!'],
   moonDone: () => ['Brawo! Ale wysoko skakaliśmy!'],
   lighthouseStart: () => ['Robi się wieczór. Łódki wracają do domu.'],
   lighthouseWhy: () => ['Latarnia świeci w nocy, żeby łódki trafiły do domu.'],
@@ -780,7 +781,7 @@ export function allSegments(levels, allLetters) {
   add(Object.values(SEA_TO));
   add(Object.values(SEA_FACTS).flat());
   nums.slice(0, 9).forEach((n) => { add(T.moonJump(n)); add(T.moonJumpShort(n)); });
-  [T.againOrSpace, T.againOrSea, T.moonStart, T.moonHelp, T.moonFlag, T.moonTooFew, T.moonTooMany, T.moonWatch, T.moonHowMany, T.moonDone, T.cometStart, T.cometRoundDone, T.cometDone, T.cometFact].forEach((f) => add(f()));
+  [T.againOrSpace, T.againOrSea, T.moonStart, T.moonHelp, T.moonFlag, T.moonTooFew, T.moonTooMany, T.moonWatch, T.moonHowMany, T.moonFact, T.moonDone, T.cometStart, T.cometRoundDone, T.cometDone, T.cometFact].forEach((f) => add(f()));
   SHALLOWS_THINGS.forEach((thing) => { add(T.shallowsThing(thing)); add(T.shallowsLook(thing)); add(T.shallowsSurprise(thing)); });
   [T.shallowsStart, T.shallowsDrop, T.shallowsAsk, T.shallowsWhere, T.shallowsDone].forEach((f) => add(f()));
   nums.slice(0, 5).forEach((n) => add(T.lighthouseMake(n)));

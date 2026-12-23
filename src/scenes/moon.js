@@ -260,8 +260,11 @@ export class MoonMission extends Mission {
     if (!this.alive) return;
     this.success(this.chase.position.clone().add(new THREE.Vector3(0, 2, 0)));
     sfx.good();
-    this.talk = this.say([this.praise()]);
+    const fact = !this.factSaid; // (once a visit, in the praise's place)
+    this.factSaid = true;
+    this.talk = this.say(fact ? T.moonFact() : [this.praise()]);
     await wait(SEEN_MS);
+    if (fact) await this.talk; // (her footprints are still there while she is told that they stay)
   }
 
   /** The flag: right ends the round; too few, she jumps on; too many, the extra footprints fade. A wrong flag climbs the help ladder. */

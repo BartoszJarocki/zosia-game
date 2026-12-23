@@ -538,6 +538,8 @@ floaty, about one a second to count along; the ones she makes are quick hops, ov
 - **rounds**: tasks per mission, 1 to 8, with at least one per kind. Automatic jump rounds are played
   but unscored, so every level includes howMany; levels 1 and 2 have two (four rounds). Manual jumps practise producing a number (`counting`);
   howMany practises `quantity`.
+- After her first footprints of a visit Chase says, in the praise's place, "Na Księżycu nie ma wiatru. Ślady
+  zostają!". The footprints stay in view until it is said.
 - **size**: the footprints are as wide as 1.44 world units (a footprint pair is about 80 px on the iPad)
   where the round leaves few of them, and narrower only when a long row has to fit. Chase is drawn 1.4 times
   the size of the other pups.
