@@ -16,6 +16,7 @@ const START = -5.8, SPAN = 11.6, STEP_MAX = 1.6, MAX = 10, EXTRA = 3; // the foo
 const CHASE = 1.4; // Chase is drawn this much bigger than the other pups
 const WATCH_JUMP = { ms: 900, height: 1.8 };  // Chase's own jumps, high and floaty, about one a second to count along
 const SEEN_MS = 500; // her count in view, lit, before the next round
+const FACT_MAX_MS = 8000; // well over what the fact takes: a clip that never comes holds the round no longer
 const TAP_JUMP = { ms: 400, height: 1.0 };    // a jump she makes: done by her next quick tap, and low enough that a tap
                                               // where he just stood still reaches him (tools/playtest/hop-reach.mjs)
 const INK = '#79648e', LIT = '#b88012';
@@ -260,11 +261,23 @@ export class MoonMission extends Mission {
     if (!this.alive) return;
     this.success(this.chase.position.clone().add(new THREE.Vector3(0, 2, 0)));
     sfx.good();
-    const fact = !this.factSaid; // (once a visit, in the praise's place)
-    this.factSaid = true;
-    this.talk = this.say(fact ? T.moonFact() : [this.praise()]);
+    const fact = !this.factDone; // (once a visit, in the praise's place)
+    this.talk = fact ? this.say(T.moonFact(), { endMs: FACT_MAX_MS }) : this.say([this.praise()]);
     await wait(SEEN_MS);
     if (fact) await this.talk; // (her footprints are still there while she is told that they stay)
+  }
+
+  /** The fact is told once it is heard to its end. Cut off (she put the app away), it comes after her next footprints. */
+  noteHeard(heard = []) {
+    super.noteHeard(heard);
+    if (heard.includes(T.moonFact()[0])) this.factDone = true;
+  }
+
+  /** Only the fact has a limit. A clip that missed it would miss it again (its load is kept): praise from then on. */
+  endWithin(line, ms) {
+    let came = false;
+    line.then(() => { came = true; });
+    return super.endWithin(line, ms).then(() => { if (!came) this.factDone = true; });
   }
 
   /** The flag: right ends the round; too few, she jumps on; too many, the extra footprints fade. A wrong flag climbs the help ladder. */
