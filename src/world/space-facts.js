@@ -41,7 +41,7 @@ function planetsRoundSun(who) {
         if (kind === who) { mark.position.copy(planet.position); mark.scale.setScalar(size * open + 0.001); }
       };
     });
-    const mark = mesh(new THREE.RingGeometry(1.45, 1.75, 40), new THREE.MeshBasicMaterial({ color: '#ffffff' }), { shadow: false });
+    const mark = mesh(new THREE.RingGeometry(1.3, 1.55, 40), new THREE.MeshBasicMaterial({ color: '#ffffff' }), { shadow: false });
     mark.visible = !!who;
     g.add(sun, lanes, mark);
     g.userData.alone = true;

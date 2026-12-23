@@ -375,14 +375,20 @@ test('eight planets circle the Sun in their order, all the same way, the inner o
   }
 });
 
-/** The three facts told over the orbits, and what a planet covers in them: its ball, and the rings of Saturn and Uranus. */
+/** The three facts told over the orbits, and what a planet covers in them: its ball, the rings of Saturn and Uranus, and the white ring that marks it. */
 const ORBITS = [['sun', 2], ['mercury', 3], ['neptune', 1]];
 const WAYS = Array.from({ length: 36 }, (_, i) => [Math.cos(i * Math.PI / 18), Math.sin(i * Math.PI / 18)]);
+/** The white ring round the planet the fact is about: none round the others. */
+function markOf(planet) {
+  let art = planet;
+  while (!art.parent.userData.move) art = art.parent;
+  return art.parent.children.filter((o) => o.isMesh && o.visible && o.position.length() > 0 && o.position.distanceTo(art.position) < 0.001);
+}
 /** How far a planet reaches on the screen in each of 36 directions, in css px. */
 function reach(planet) {
   const px = (p) => { p.project(camera); return [(1 + p.x) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
   const middle = place(planet), edge = middle.clone().add(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(across(planet) / 2));
-  const [x, y] = px(middle), r = px(edge)[0] - x, ring = planet.parent.children.filter((o) => o !== planet).flatMap(spots).map(px);
+  const [x, y] = px(middle), r = px(edge)[0] - x, ring = [...planet.parent.children.filter((o) => o !== planet), ...markOf(planet)].flatMap(spots).map(px);
   return WAYS.map(([a, b]) => ring.reduce((most, [u, v]) => Math.max(most, u * a + v * b), x * a + y * b + r));
 }
 /** The room between two planets on the screen, in css px: none when they touch or cover each other. */
@@ -524,22 +530,27 @@ test('one rock comes down from outside on Mercury and leaves one crater where it
   s.exit();
 });
 
-test('among the orbits the Sun is by far the largest, and Mercury never touches it', async () => {
-  for (const [kind, fact] of ORBITS) {
-    const s = open();
-    await hear(s, kind, fact);
-    if (fact === 1) await pictureIn(s, 6);
-    await play(s, 2);
-    const [sun] = ball(s, 'sun'), [mercury] = ball(s, 'mercury'), wide = across(sun);
-    assert.ok(wide > 2 * across(ball(s, 'jupiter')[0]), `${kind}: the Sun is ${wide / across(ball(s, 'jupiter')[0])} times as wide as Jupiter`);
-    assert.ok(wide > across(ball(s, 'saturn')[0].parent), `${kind}: Saturn with its rings is wider than the Sun`);
-    for (let t = 2; t < 16; t += 0.25) {
-      await play(s, 0.25, 0.25);
-      const flat = (o) => place(o).project(camera).setZ(0).multiply(new THREE.Vector3(camera.aspect, 1, 0)), size = (o) => { const b = box(o); return (b.bottom - b.top) / innerHeight; };
-      assert.ok(flat(mercury).distanceTo(flat(sun)) > size(sun) + size(mercury), `${kind} ${t} s: Mercury touches the Sun`);
+test('among the orbits the Sun is by far the largest, and nothing touches it, not even the ring round Mercury', async () => {
+  for (const screen of [SCREENS[0], SCREENS[2]]) {
+    hold(screen);
+    for (const [kind, fact] of ORBITS) {
+      const s = open();
+      await hear(s, kind, fact);
+      if (fact === 1) await pictureIn(s, 6);
+      await play(s, 2);
+      const [sun] = ball(s, 'sun'), [mercury] = ball(s, 'mercury'), wide = across(sun);
+      assert.ok(wide > 2 * across(ball(s, 'jupiter')[0]), `${kind}: the Sun is ${wide / across(ball(s, 'jupiter')[0])} times as wide as Jupiter`);
+      assert.ok(wide > across(ball(s, 'saturn')[0].parent), `${kind}: Saturn with its rings is wider than the Sun`);
+      for (let t = 2; t < 16; t += 0.25) {
+        await play(s, 0.25, 0.25);
+        const px = (o) => { const b = box(o); return { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2, r: (b.bottom - b.top) / 2 }; };
+        const a = px(sun), b = px(markOf(mercury)[0] ?? mercury), free = Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r;
+        assert.ok(free > 1.5, `${kind}, ${screen.w} x ${screen.h}, ${t} s: Mercury is ${free.toFixed(1)} px from the Sun`);
+      }
+      s.exit();
     }
-    s.exit();
   }
+  hold(SCREENS[0]);
 });
 
 test('a white ring marks the planet the fact is about, and none at the Sun', async () => {
