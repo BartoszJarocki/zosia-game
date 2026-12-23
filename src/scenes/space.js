@@ -415,11 +415,7 @@ export class Space extends AreaMap {
   lay(layout) {
     if (layout === this.layout) return false;
     this.layout = layout;
-    for (const [kind, body] of Object.entries(this.bodies)) {
-      const place = () => body.position.copy(bodyPosition(kind, this.layout));
-      place();
-      body.userData.hopping?.then(place); // (a hop ends by putting the planet back at the height it left)
-    }
+    for (const [kind, body] of Object.entries(this.bodies)) body.position.copy(bodyPosition(kind, layout));
     this.curve = this.makeCurve();
     const road = buildRoad(this.curve, layout);
     bakeInside(road);
@@ -436,13 +432,13 @@ export class Space extends AreaMap {
    */
   reshape() {
     if (!this.road.visible || !this.lay(layoutFor(innerWidth, innerHeight))) return;
-    // (a rocket in flight goes on along the new road from where it has got to, or waits there for her line to end)
-    if (this.rocket.userData.flame.visible) this.positionVehicle(this.routeIndex);
-    else if (this.state !== 'launch') this.parkVehicle();
-    const view = this.viewFor(innerWidth, innerHeight, this.at, this.suggested);
-    this.mapView?.pos.copy(view.pos); // (a glide back to the map that has begun ends on the new one)
-    this.mapView?.look.copy(view.look);
-    if (this.state === 'returning' && !this.cameraMove) this.view = view;
+    // (on the launch pad the rocket is not on the road. In flight it goes on along the new road from where it has
+    // got to, or waits there for her line to end)
+    if (this.state !== 'launch') {
+      if (this.rocket.userData.flame.visible) this.positionVehicle(this.routeIndex);
+      else this.parkVehicle();
+    }
+    if (this.state === 'returning' && !this.cameraMove) this.view = this.viewFor(innerWidth, innerHeight, this.at, this.suggested);
   }
 
   makeStop(kind) {

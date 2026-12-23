@@ -150,7 +150,8 @@ export class AreaMap extends Stage {
     window.addEventListener('pointerdown', this.activity, true);
     this.resize = () => {
       this.reshape();
-      this.mapView = this.viewFor(innerWidth, innerHeight, this.at, this.suggested);
+      // (the same object for good: a glide back to the map reads it each frame, so it ends on the newest view)
+      this.mapView = Object.assign(this.mapView ?? {}, this.viewFor(innerWidth, innerHeight, this.at, this.suggested));
       if (['waiting', 'flying'].includes(this.state) && !this.cameraMove) {
         this.view = copyView(this.mapView);
         this.showHud();
