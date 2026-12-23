@@ -134,6 +134,7 @@ const MAP_FORWARD = forward(MAP_FACE);
 
 // Held upright, per stop: where it is (right and up from the middle) and where the rocket waits, as right and up from the stop.
 // The road winds up a plane that faces her, so a stop at the top is as big as one at the bottom.
+// A lifted name sits higher under its stop, to leave room for the suggestion star of the stop below.
 const UPRIGHT = {
   sun: { at: [-5.5, -20], park: [-4.2, 0] },
   mercury: { at: [4.5, -18.5], park: [-3.8, 0] },
@@ -144,11 +145,11 @@ const UPRIGHT = {
   jupiter: { at: [-1, -0.5], park: [-4.4, 1.2] },
   saturn: { at: [9, -1.5], park: [-2.4, 3.8] },
   uranus: { at: [10, 10], park: [-4, 0] },
-  neptune: { at: [0, 9], park: [-4.2, 0] },
+  neptune: { at: [0, 9], park: [-4.2, 0], lift: 0.6 },
   pluto: { at: [-10, 10], park: [-4, 0] },
-  blackhole: { at: [-9.5, 19], park: [-2.4, 3.2] },
+  blackhole: { at: [-9.5, 19], park: [-2.4, 3.2], lift: 0.6 },
   comet: { at: [0.5, 18.5], park: [-3.4, 0] },
-  stars: { at: [10, 18], park: [4.4, 0], lift: 1 }, // (its name would otherwise lie on the ring of Uranus)
+  stars: { at: [10, 18], park: [4.4, 0], lift: 1.6 },
 };
 
 /** One table for each shape of screen, with the same stops in the same order, each as big in both. */
@@ -329,18 +330,24 @@ function buildRoad(curve, layout) {
   g.add(mesh(lane, new THREE.MeshBasicMaterial({ color: '#959ee8', side: THREE.DoubleSide }), { shadow: false }));
   const starGeo = new THREE.ShapeGeometry(starShape(0.39, 0.19));
   const starMat = new THREE.MeshBasicMaterial({ color: '#ffde78', side: THREE.DoubleSide });
+  // Held upright the road climbs, so its stars face her (lying flat, the lane would cut them), and past Neptune it is a
+  // line of big round beads: the small soft dots were lost among the stars of the sky.
+  const upright = layout === LAYOUTS.portrait;
+  const bead = upright && new THREE.CircleGeometry(0.2, 16), beadMat = upright && new THREE.MeshBasicMaterial({ color: '#c4e6ff' });
   const len = curve.getLength(), dots = [];
-  for (let d = 0.5; d < len; d += 1.57) {
+  const beyond = (d) => curve.getUtoTmapping(d / len) > lastPlanet;
+  for (let d = 0.5; d < len; d += upright && beyond(d) ? 0.8 : 1.57) {
     const p = curve.getPointAt(d / len);
     if (Object.values(layout).some((s) => p.distanceTo(new THREE.Vector3(...s.at)) < s.disc)) continue;
-    if (curve.getUtoTmapping(d / len) > lastPlanet) {
-      dots.push(p.x, p.y + 0.02, p.z);
-      continue;
-    }
-    g.add(mesh(starGeo, starMat, { x: p.x, y: p.y + 0.02, z: p.z, rx: -Math.PI / 2, rz: d * 0.3, shadow: false }));
+    const at = { x: p.x, y: p.y + 0.02, z: p.z, rx: upright ? mapAim.rotation.x : -Math.PI / 2, shadow: false };
+    if (!beyond(d)) g.add(mesh(starGeo, starMat, { ...at, rz: d * 0.3 }));
+    else if (upright) g.add(mesh(bead, beadMat, at));
+    else dots.push(at.x, at.y, at.z);
   }
-  g.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)),
-    new THREE.PointsMaterial({ color: '#c4e6ff', size: 7, sizeAttenuation: false, map: halo(), transparent: true, depthWrite: false })));
+  if (dots.length) {
+    g.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)),
+      new THREE.PointsMaterial({ color: '#c4e6ff', size: 7, sizeAttenuation: false, map: halo(), transparent: true, depthWrite: false })));
+  }
   g.position.addScaledVector(MAP_FORWARD, -4);
   return g;
 }

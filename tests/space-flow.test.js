@@ -728,3 +728,45 @@ test('held upright, no name is printed over another stop', () => {
     s.exit();
   }
 });
+
+test('held upright the road is drawn all the way from the Sun to the stars: solid between planets, close beads past Neptune', () => {
+  for (const [width, height] of [[1024, 1366], [820, 1180]]) {
+    const s = wideMap();
+    s.enter(); s.collect(); turn(s, width, height); frame(s);
+    const corners = [];
+    s.road.traverseVisible((o) => {
+      if (!o.isMesh) return;
+      const at = o.geometry.getAttribute('position'), { index } = o.geometry;
+      for (let i = 0; i < (index ?? at).count; i++) { // (only the corners of triangles that are drawn)
+        const v = new THREE.Vector3().fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(o.matrixWorld).project(camera);
+        corners.push({ x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height });
+      }
+    });
+    const neptune = ROAD_ORDER.indexOf('neptune') / (ROAD_ORDER.length - 1);
+    const stops = Object.values(LAYOUTS.portrait).map(({ at, disc }) => ({ at: new THREE.Vector3(...at), disc }));
+    for (let i = 0; i <= 500; i++) {
+      const t = i / 500, p = s.curve.getPoint(t);
+      if (stops.some(({ at, disc }) => p.distanceTo(at) < disc + 0.8)) continue; // (the road ends under a stop)
+      const v = s.road.localToWorld(p).project(camera), x = (v.x + 1) / 2 * width, y = (1 - v.y) / 2 * height;
+      const gap = Math.min(...corners.map((c) => Math.hypot(c.x - x, c.y - y))) / width;
+      assert.ok(gap < (t <= neptune ? 0.007 : 0.012), `${width}x${height}: no road at ${x.toFixed()}, ${y.toFixed()} (${(gap * width).toFixed()} px away)`);
+    }
+    s.exit();
+  }
+});
+
+test('turning the iPad leaves the map as cheap to draw as it was', () => {
+  const s = wideMap();
+  s.enter(); s.collect(); optimizeScene(s.scene);
+  const draws = () => {
+    let n = 0;
+    s.scene.traverseVisible((o) => { if ((o.isMesh && o.material.visible) || o.isLine || o.isPoints || o.isSprite) n++; });
+    return n;
+  };
+  const before = draws();
+  turn(s, ...UPRIGHT_IPAD);
+  assert.equal(draws(), before, 'upright');
+  turn(s, ...WIDE_IPAD);
+  assert.equal(draws(), before, 'and back');
+  s.exit();
+});
