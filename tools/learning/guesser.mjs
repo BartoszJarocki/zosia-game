@@ -12,7 +12,7 @@
 //   gap     share - chance. FAIL when guessing pays: the share is more than 15 points above chance
 //   told    chance as the scene tells mastery (1 / its `options`), on the answers that move it (not one copied from the screen);
 //           it differs where a count is made, with one option declared
-//   good    the share of runs the tapper wins a level with (at least 65% clean: progress/levelup.js); clean = all clean in 3 or more questions
+//   good    the share of runs the tapper wins a level with (at least 65% clean: progress/levelup.js); clean = all clean in LEAP_RUN or more questions
 //   thin    a run with fewer than 2 scored questions says little (a run with none does not count at all)
 // Each scene's questions per run and options are mirrored here (QUESTIONS below), as tools/learning/sim.mjs does for the island:
 // read them again from src/scenes/*.js when a scene changes how many things she picks from.

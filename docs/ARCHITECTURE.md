@@ -78,7 +78,7 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 ## Progression and adaptivity (today)
 
 - **Mission level** (`progress.js`, `progress/levelup.js`): a run is "good" at ≥ 65% first-try questions; `goodRunsPerLevel` (1)
-  good run → next level, a perfect run of 3+ questions → two levels (up to the number of rows in GAME.md, and each level's
+  good run → next level, a perfect run of 5+ questions → two levels (up to the number of rows in GAME.md, and each level's
   `needs` gate must be open). Never goes down.
 - **Assist** (`levels.js` ASSIST): if the last run was < 45% first-try, the next run uses gentler settings
   (fewer choices, answer shown…). Per mission, coarse.

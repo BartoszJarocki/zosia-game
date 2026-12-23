@@ -119,7 +119,8 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
 - **Levelling up follows skill, not time:** one good run moves her up a level (`goodRunsPerLevel`, 1). A run
   is good when at least two thirds of its questions were answered right first time, without the clue or the
   answer being shown (hearing the question again is fine). Every question counts: each River stone, each balloon.
-- **A perfect run moves her up two levels:** three or more questions, every one right first time without help.
+- **A perfect run moves her up two levels:** five or more questions, every one right first time without help.
+  A run with fewer moves her up one.
   Never past the top, and never past a level whose `needs` gate is still closed: she stops just below it.
 - **The Lookout finale counts too:** the ride at the end of a session is at her Lookout level and counts like
   any visit to the Lookout.

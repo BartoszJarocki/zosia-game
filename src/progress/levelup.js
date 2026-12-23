@@ -19,7 +19,7 @@ export function scoreRun(events) {
 }
 
 /** A run with at least this many questions, every one clean, moves her up two levels instead of one. */
-export const LEAP_RUN = 3;
+export const LEAP_RUN = 5;
 
 /**
  * Fold a run into the mission's saved record { level, good, lastAcc } (mutated). A run without a scored

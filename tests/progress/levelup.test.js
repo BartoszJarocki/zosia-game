@@ -36,23 +36,28 @@ test('one good run moves her up a level; two thirds is good, a half is not', () 
   assert.equal(m.level, 3);
 });
 
-test('a perfect run of three or more questions moves her up two levels', () => {
+test('a perfect run of five or more questions moves her up two levels; of three or four, one', () => {
   const opts = { goodRuns: CONFIG.goodRunsPerLevel, top: 8 };
-  const m = { level: 2, good: 0, lastAcc: 1 };
-  assert.deepEqual(applyRun(m, scoreRun([solved(), solved({ assistLevel: 1 }), solved()]), opts), { gained: 2, acc: 1 });
-  assert.deepEqual(m, { level: 4, good: 0, lastAcc: 1 });
-  assert.deepEqual(applyRun(m, { scored: 6, clean: 6 }, opts), { gained: 2, acc: 1 });
-  assert.equal(m.level, 6);
-  assert.deepEqual(applyRun(m, { scored: 2, clean: 2 }, opts), { gained: 1, acc: 1 }, 'two questions are too few for a leap');
-  assert.equal(m.level, 7);
+  const m = { level: 1, good: 0, lastAcc: 1 };
+  const perfect = (n) => scoreRun([solved({ assistLevel: 1 }), ...Array.from({ length: n - 1 }, () => solved())]);
+  for (const [questions, gained, level] of [[3, 1, 2], [4, 1, 3], [5, 2, 5]]) {
+    assert.deepEqual(applyRun(m, perfect(questions), opts), { gained, acc: 1 }, `${questions} questions`);
+    assert.deepEqual(m, { level, good: 0, lastAcc: 1 });
+  }
+});
+
+test('a saved top level moves on to a row added above it, one level for a short perfect run', () => {
+  const m = { level: 5, good: 3, lastAcc: 1 }; // (good runs kept counting while there was nowhere to go)
+  assert.deepEqual(applyRun(m, { scored: 3, clean: 3 }, { goodRuns: CONFIG.goodRunsPerLevel, top: 6 }), { gained: 1, acc: 1 });
+  assert.deepEqual(m, { level: 6, good: 0, lastAcc: 1 });
 });
 
 test('a perfect run just under the top stops at the top, and the top holds', () => {
   const opts = { goodRuns: 1, top: 5 };
   const m = { level: 4, good: 0, lastAcc: 1 };
-  assert.deepEqual(applyRun(m, { scored: 4, clean: 4 }, opts), { gained: 1, acc: 1 });
+  assert.deepEqual(applyRun(m, { scored: 5, clean: 5 }, opts), { gained: 1, acc: 1 });
   assert.equal(m.level, 5);
-  assert.deepEqual(applyRun(m, { scored: 4, clean: 4 }, opts), { gained: 0, acc: 1 });
+  assert.deepEqual(applyRun(m, { scored: 5, clean: 5 }, opts), { gained: 0, acc: 1 });
   assert.equal(m.level, 5);
 });
 
@@ -60,10 +65,10 @@ test('a level whose gate is closed stops the leap below it, and holds her at a c
   const asked = [];
   const shut4 = (level) => { asked.push(level); return level !== 4; };
   const m = { level: 2, good: 0, lastAcc: 1 };
-  assert.deepEqual(applyRun(m, { scored: 3, clean: 3 }, { goodRuns: 1, top: 8, opens: shut4 }), { gained: 1, acc: 1 });
+  assert.deepEqual(applyRun(m, { scored: 5, clean: 5 }, { goodRuns: 1, top: 8, opens: shut4 }), { gained: 1, acc: 1 });
   assert.equal(m.level, 3);
   assert.deepEqual(asked, [3, 4], 'each level of the leap is asked about by its own number');
-  assert.deepEqual(applyRun(m, { scored: 3, clean: 3 }, { goodRuns: 1, top: 8, opens: shut4 }), { gained: 0, acc: 1 });
+  assert.deepEqual(applyRun(m, { scored: 5, clean: 5 }, { goodRuns: 1, top: 8, opens: shut4 }), { gained: 0, acc: 1 });
   assert.deepEqual(m, { level: 3, good: 1, lastAcc: 1 }, 'the good run is kept for when the gate opens');
 });
 

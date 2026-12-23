@@ -144,7 +144,7 @@ afterEach(() => { for (const mission of started.splice(0)) mission.alive = false
 
 /**
  * A mission of this place on its mission screen (its rounds skipped), finished the way the game does after her last
- * answer, from level 3 of the place. A clean run of three gains two levels, two clean of three gain one, none gains none.
+ * answer, from level 3 of the place. A clean run of five gains two levels, two clean of three gain one, none gains none.
  * The line it says stays open until a test ends it.
  */
 async function ending(kind, { gained = 0, level = 3 } = {}) {
@@ -154,7 +154,7 @@ async function ending(kind, { gained = 0, level = 3 } = {}) {
   const to = { home: () => calls.push('home'), startMission: (k) => calls.push(`start ${k}`) };
   const mission = kind === 'name' ? scenes['name.js'].NameMission(to) : new (places.find((s) => s.kind === kind).constructor)(to); // (the Name Train's level picks its class)
   const answer = (clean) => ({ correct: true, firstTry: clean, scored: true, assistLevel: 0 });
-  Object.assign(mission, { build() {}, run() {}, answers: [[], [answer(true), answer(true), answer(false)], [answer(true), answer(true), answer(true)]][gained] });
+  Object.assign(mission, { build() {}, run() {}, answers: [[], [answer(true), answer(true), answer(false)], Array.from({ length: 5 }, () => answer(true))][gained] });
   started.push(mission);
   mission.enter();
   mission.finish();

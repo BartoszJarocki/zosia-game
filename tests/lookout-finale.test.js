@@ -87,16 +87,16 @@ async function finale(level, { missFirstRide = false } = {}) {
   return { s, bubbles, lines: globalThis.__lines, celebration: globalThis.__celebration };
 }
 
-test('the finale rides at her Lookout level, and a perfect ride moves her up two levels', async () => {
+test('the finale rides at her Lookout level, and a perfect ride of three moves her up a level', async () => {
   const { s, bubbles, lines, celebration } = await finale(3);
   assert.equal(s.finale, true);
   assert.equal(s.answers.length, LEVELS.lookout[2].rounds, 'every ride of her level, not one easy kitten');
   assert.equal(bubbles[0].big, '?', 'level 3 is find: the bubble keeps the floor to herself');
   assert.ok(lines.includes(T.finaleStart()[0]), 'the alarm still opens it');
   assert.ok(lines.includes(T.finaleDone()[0]), 'and the finale\'s own ending closes it');
-  assert.ok(lines.some((line) => /dwie nowe gwiazdki!$/.test(line)), 'a perfect ride says two stars');
-  assert.deepEqual([celebration.level, celebration.gained], [5, 2]);
-  assert.equal(savedLevel(), 5);
+  assert.ok(lines.some((line) => /nową gwiazdkę!$/.test(line)), 'three rides are too few for two stars');
+  assert.deepEqual([celebration.level, celebration.gained], [4, 1]);
+  assert.equal(savedLevel(), 4);
   assert.equal(getSession().finaleDone, true);
 });
 
