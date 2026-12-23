@@ -127,7 +127,7 @@ checkLayout();
 const PAD_VIEW = { pos: new THREE.Vector3(0, 7, 16), look: new THREE.Vector3(-0.7, 2.5, 0), minWidth: 12 };
 const RINGS = {
   saturn: { tilt: [0.5, 0, -0.32], ring: { inner: 1.3, outer: 2.1, stops: [[0.62, 0.72, '#c9a25e'], [0.72, 0.84, '#f4dc9c'], [0.87, 0.96, '#e3bf78'], [0.96, 1, '#f6e7bf']] } },
-  uranus: { tilt: [0.1, 0.65, -1.3], ring: { inner: 1.45, outer: 1.75, stops: [[0.83, 0.88, '#e6fbff'], [0.94, 1, '#e6fbff']] } },
+  uranus: { tilt: [0.1, 0.65, -1.77], ring: { inner: 1.45, outer: 1.75, stops: [[0.83, 0.88, '#e6fbff'], [0.94, 1, '#e6fbff']] } },
 };
 const noShadows = (root) => root.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
 const forward = (q) => new THREE.Vector3(0, 0, 1).applyQuaternion(q);

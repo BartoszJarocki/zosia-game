@@ -402,6 +402,18 @@ test('the Earth turns all the way round, to the east, and its Moon goes the same
   }
 });
 
+test('planets turn to the east, but Venus to the west and Uranus on its side', async () => {
+  const s = open(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(s.face);
+  for (const kind of PLANETS.filter((k) => k !== 'jupiter')) { // (it sways, so that the storm stays in view)
+    const globe = s.bodies[kind].userData.spinner, from = globe.rotation.y;
+    await play(s, 0.5);
+    const north = new THREE.Vector3(0, Math.sign(globe.rotation.y - from), 0).applyQuaternion(globe.parent.getWorldQuaternion(new THREE.Quaternion()));
+    const leans = north.angleTo(up) * 180 / Math.PI;
+    assert.ok(kind === 'uranus' ? Math.abs(leans - 98) < 2 : kind === 'venus' ? leans > 140 : leans < 45, `${kind} leans by ${leans} degrees`);
+  }
+  s.exit();
+});
+
 test('Jupiter is 11 times as wide as the Earth beside it', async () => {
   const s = open();
   await hear(s, 'jupiter', 3);
