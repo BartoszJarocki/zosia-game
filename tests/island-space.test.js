@@ -239,3 +239,8 @@ test('the night line is said only for a Moon or stars visit, and is ready to rec
   assert.deepEqual(nightSkyLine({ sun: 1, mars: 3 }), []);
   assert.ok(allSegments(LEVELS, ALL_LETTERS).includes(line));
 });
+
+test('the two new lines of the launch are ready to record', () => {
+  const said = allSegments(LEVELS, ALL_LETTERS);
+  for (const line of ['W kosmosie nie ma powietrza, dlatego mamy kaski!', 'Ziemia jest okrągła jak piłka.']) assert.ok(said.includes(line), line);
+});

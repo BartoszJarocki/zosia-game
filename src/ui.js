@@ -352,20 +352,25 @@ export function boatHud() {
   };
 }
 
-export function launchHud() {
+export function launchHud({ onNumber } = {}) {
   clear();
   const hud = el('<div class="launch-hud"><div class="rocket-countdown" aria-live="off"></div></div>');
   ui.append(hud);
+  const count = hud.querySelector('.rocket-countdown');
+  const bounce = () => count.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], 180);
+  count.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (freshTap(e)) answer(() => onNumber?.(), { sounds: soundsStarted, tick: sfx.tick, bounce });
+  });
   return {
     number(n) {
-      const count = hud.querySelector('.rocket-countdown');
       count.textContent = n;
       count.classList.remove('lit');
       void count.offsetWidth;
       count.classList.add('lit');
     },
     start(onStart) {
-      hud.querySelector('.rocket-countdown').textContent = '';
+      count.textContent = '';
       const button = el('<button class="rocket-start">START</button>');
       button.addEventListener('pointerdown', (e) => {
         e.preventDefault();

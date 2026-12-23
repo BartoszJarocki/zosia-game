@@ -33,11 +33,11 @@ registerHooks({ load(url, context, next) {
     export const animate = (ms, fn) => new Promise((resolve) => globalThis.__anims.push({ ms, fn, resolve }));
     export const hop = async () => {}; export const wait = async () => {};
     ${base}`;
-  if (url.endsWith('/src/audio.js')) source = 'export const say = async (s) => { globalThis.__lines.push(...[s].flat()); }; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });';
+  if (url.endsWith('/src/audio.js')) source = 'export const say = (s) => { globalThis.__lines.push(...[s].flat()); return globalThis.__held?.([s].flat()[0]) ?? Promise.resolve(); }; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });';
   if (url.endsWith('/src/ui.js')) source = `export const badges = { get: () => ({}) }; export const spaceHud = () => {};
-    export const launchHud = () => ({ number() {}, start(fn) { globalThis.__start = fn; }, remove() {} });
+    export const launchHud = ({ onNumber } = {}) => { globalThis.__tapNumber = onNumber; return { number(n) { globalThis.__number = n; }, start(fn) { globalThis.__start = fn; }, remove() {} }; };
     export const boatHud = () => ({ start(fn) { globalThis.__start = fn; }, remove() {} });`;
-  if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const checkAttention = () => "ok";';
+  if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = globalThis.__session = createSession(1); export const getSession = () => s; export const checkAttention = () => "ok";';
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
@@ -86,7 +86,7 @@ test('the first trip of a session shows the whole launch; a later trip goes stra
     const lift = await settle();
     assert.equal(later.state, 'waiting', 'the map');
     assert.ok(lift[0] < firstLift && lift.reduce((a, b) => a + b, 0) <= 3000, `lift-off ${lift} ms`);
-    assert.ok(!lines.includes('To nasza Ziemia!'));
+    assert.ok(!lines.includes('To nasza Ziemia!') && !lines.includes('Ziemia jest okrągła jak piłka.'));
     later.exit();
   }
 });
@@ -159,5 +159,118 @@ test('the way home is one glide from wherever the boat is', async () => {
   assert.equal(s.routeIndex, SEA_ORDER.indexOf('island'));
   assert.deepEqual(lines, ['Wracamy na wyspę!'], 'no stop named on the way');
   assert.ok(ms.reduce((a, b) => a + b, 0) <= 5000, `home in ${ms} ms`);
+  s.exit();
+});
+
+const GEAR = 'Zakładamy kaski!', COUNT = 'Odliczamy! Pięć, cztery, trzy, dwa, jeden!', START = 'Naciśnij START!';
+const NUMBERS = ['Pięć!', 'Cztery!', 'Trzy!', 'Dwa!', 'Jeden!'];
+const LAUNCH = [GEAR, 'W kosmosie nie ma powietrza, dlatego mamy kaski!', 'Wsiadamy do rakiety!', COUNT, START];
+
+/** The rocket, the first time in a sitting. */
+const rocket = () => {
+  globalThis.__session.launched = [];
+  lines.length = 0;
+  anims.length = 0;
+  globalThis.__start = globalThis.__held = null;
+  const s = new Space({ hub() {} }, { launch: true });
+  s.enter();
+  return s;
+};
+/** Play the launch until START is offered, in small steps; `during(ms)` may tap after each. Returns the animations' lengths. */
+const toStart = async (during = () => {}) => {
+  const ms = [];
+  for (let i = 0; i < 40 && !globalThis.__start; i++) {
+    await flush();
+    const a = anims.shift();
+    if (!a) continue;
+    ms.push(a.ms);
+    for (let k = 0; k <= 100; k++) { a.fn(k / 100); during(a.ms, k / 100); }
+    a.resolve();
+  }
+  await flush();
+  return ms;
+};
+const tap = (s, who) => s.tappables.find((o) => o === who).userData.onTap();
+const helmetsOn = (s) => s.helmets.map((h) => h.position.y === 0);
+
+test('left alone, she hears the launch in order and the helmets go on by themselves', async () => {
+  const s = rocket();
+  await toStart();
+  assert.deepEqual(lines, LAUNCH);
+  assert.deepEqual(helmetsOn(s), [true, true]);
+  s.exit();
+});
+
+test('each helmet goes on under her tap, while "Zakładamy kaski!" is still being said', async () => {
+  let release;
+  const s = rocket();
+  globalThis.__held = (line) => (line === GEAR ? new Promise((resolve) => { release = resolve; }) : undefined);
+  await flush();
+  assert.deepEqual(helmetsOn(s), [false, false], 'they wait for her');
+  tap(s, s.pup);
+  anims.splice(0).forEach((a) => play(a));
+  assert.deepEqual(helmetsOn(s), [false, true], 'only the one she tapped');
+  tap(s, s.pup);
+  assert.equal(anims.length, 0, 'a second tap does not put it on again');
+  tap(s, s.girl);
+  anims.splice(0).forEach((a) => play(a));
+  assert.deepEqual(helmetsOn(s), [true, true]);
+  assert.deepEqual(lines, [GEAR], 'a tap says nothing over the line');
+  release();
+  await toStart();
+  assert.deepEqual(lines, LAUNCH);
+  s.exit();
+});
+
+test('a numeral she taps is said, and every number after it once: under her tap or by itself', async () => {
+  for (const [how, tapping, heard] of [
+    ['every numeral', () => true, NUMBERS],
+    ['only the four', (n) => n === 4, NUMBERS.slice(1)],
+    ['the last one', (n) => n === 1, NUMBERS.slice(4)],
+  ]) {
+    const s = rocket();
+    let tapped = null;
+    await toStart((ms) => {
+      if (ms !== 6200 || tapped === globalThis.__number || !tapping(globalThis.__number)) return;
+      tapped = globalThis.__number;
+      globalThis.__tapNumber();
+      globalThis.__tapNumber();
+    });
+    assert.deepEqual(lines, [...LAUNCH.slice(0, -1), ...heard, START], how);
+    s.exit();
+  }
+});
+
+test('tapping wildly skips nothing, says nothing twice and costs no time', async () => {
+  const quiet = rocket();
+  const watched = await toStart();
+  quiet.exit();
+  const s = rocket();
+  const wild = await toStart(() => {
+    for (const who of [s.girl, s.pup]) s.tappables.find((o) => o === who)?.userData.onTap();
+    globalThis.__tapNumber();
+  });
+  assert.deepEqual(lines, [...LAUNCH.slice(0, -1), ...NUMBERS, START]);
+  assert.deepEqual(wild.filter((ms) => ms > 1000), watched.filter((ms) => ms > 1000), 'the same walk and the same countdown');
+  s.exit();
+});
+
+test('"Ziemia jest okrągła jak piłka." waits for Earth to come into view, and the map takes taps again after it', async () => {
+  const s = rocket();
+  await toStart();
+  lines.length = 0;
+  globalThis.__start();
+  await flush();
+  const climb = anims.shift();
+  climb.fn(0.4);
+  await flush();
+  assert.deepEqual(lines, ['Start! Lecimy!', 'To nasza Ziemia!']);
+  climb.fn(0.5);
+  await flush();
+  assert.deepEqual(lines.slice(2), ['Ziemia jest okrągła jak piłka.']);
+  play(climb, 0.5);
+  await settle();
+  assert.equal(s.state, 'waiting');
+  assert.ok(s.tappables.includes(s.bodies.mars) && !s.tappables.includes(s.girl), 'the stops, not the crew');
   s.exit();
 });
