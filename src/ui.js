@@ -354,7 +354,7 @@ export function boatHud() {
 
 export function launchHud({ onNumber } = {}) {
   clear();
-  const hud = el('<div class="launch-hud"><div class="rocket-countdown" aria-live="off"></div></div>');
+  const hud = el('<div class="launch-hud"><button class="rocket-countdown" aria-live="off"></button></div>');
   ui.append(hud);
   const count = hud.querySelector('.rocket-countdown');
   const bounce = () => count.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], 180);
