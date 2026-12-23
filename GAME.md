@@ -493,6 +493,7 @@ laid out like the dots on a die, so she sees how many at once. Below it are the 
 | 3 | 1–4 | flash | both | 3 | 3 |
 | 4 | 2–5 | flash | numeral | 3 | 3 |
 | 5 | 3–6 | flash | numeral | 4 | 3 |
+| 6 | 4–6 | flash | numeral | 4 | 4 |
 
 - **craters** — the range of crater counts (1 to 6), laid out like a die so a small number is seen at a glance.
 - **show** — `stay` keeps the craters in view while she chooses. `flash`: first "Szybkie oko! Patrz!", then the
@@ -518,6 +519,7 @@ floaty, about one a second to count along; the ones she makes are quick hops, ov
 | 2 | jump, howMany | 1–4 | 1–4 | yes | no | 4 |
 | 3 | jump, howMany | 2–5 | 2–5 | no | no | 4 |
 | 4 | jump, howMany | 3–7 | 3–6 | no | no | 4 |
+| 5 | jump, howMany | 4–9 | 4–8 | no | no | 4 |
 
 - **types**: each kind comes up at least once, with extra rounds repeating one. Kinds alternate when
   there are two, and the last round is always `jump` with auto on, including levels 3 and 4.
@@ -558,6 +560,7 @@ while the rocks clear, so it never stands in front of the next round's rocks.
 | 3 | 5 | 3 | name | numeral | 3 |
 | 4 | 6 | 3 | dots | numeral | 3 |
 | 5 | 9 | 4 | name | numeral | 3 |
+| 6 | 9 | 4 | dots | numeral | 4 |
 
 - **max**: numbers go from 1 to max (2–9)
 - **choices**: how many rocks (2–4, not more than max); from level 2 the wrong ones are neighbours (±1)
@@ -643,6 +646,7 @@ in the rocket and cheers.
 | 2 | drop, away | 1–4 | 3–4 | 1–2 | yes | no | 4 |
 | 3 | drop, away | 2–6 | 3–5 | 1–2 | no | no | 4 |
 | 4 | drop, away | 3–8 | 4–6 | 1–3 | no | no | 4 |
+| 5 | drop, away | 4–9 | 5–7 | 2–4 | no | no | 4 |
 
 - **types**: each kind appears, kinds alternate, and the last round is always `drop` with auto on.
   `drop` asks "Wypuść trzy kamyki!": tap a pebble or drag it towards the window. Each pebble spirals
@@ -682,13 +686,14 @@ fills with soft colour and Chase names it. The speech bubble shows the numbers s
 | 4 | 6–7 | up | numeral | 2 |
 | 5 | 4–5 | down | numeral | 2 |
 | 6 | 3–4 | twos | numeral | 2 |
+| 7 | 4–5 | twos | numeral | 2 |
 
 - **stars**: the range of star counts. Each round is one picture and a mission never repeats a
   picture; a mission that reaches 7 in `up` order always ends on the Wielki Wóz (7, the line left open).
 - **order**: how the numerals run along the picture. `up` is 1, 2, 3… . `down` is a countdown from the
   number of stars to 1: the first star carries the biggest numeral, and the first question of each picture
-  says "Liczymy od tyłu!" first ("Pięć! Cztery! A dalej?"). `twos` is 2, 4, 6… , at most 4 stars so the
-  numeral stays one digit, and the first question says "Liczymy co dwa!". Chase says the last three numbers
+  says "Liczymy od tyłu!" first ("Pięć! Cztery! A dalej?"). `twos` is 2, 4, 6… , at most 5 stars, so the
+  biggest numeral is 10, and the first question says "Liczymy co dwa!". Chase says the last three numbers
   so far.
 - **labels**: `both` draws the numeral and dots on the tile; `numeral` draws only the numeral. The tile is
   as good a thing to tap as its star.
@@ -786,9 +791,10 @@ Comets with letters glide slowly past. Catch every comet with the asked letter, 
 | 2 | START | name | 2 | 5 | 0.25–0.4 | no | 3 |
 | 3 | MORE | name | 3 | 6 | 0.3–0.5 | no | 2 |
 | 4 | ALL | name | 3 | 6 | 0.3–0.5 | yes | 2 |
+| 5 | ALL | name | 4 | 8 | 0.3–0.5 | yes | 2 |
 
 Level 1 shows the asked letter in the bubble to match; from level 2 she has to know it by name (2), then
-new letters and more comets to catch with a little more speed (3), then lookalikes (4).
+new letters and more comets to catch with a little more speed (3), then lookalikes (4) and four to catch among eight (5).
 
 - **ask** — `match`: the letter is in the speech bubble and is named ("Złap komety z literą Be!"): find the same.
   `name`: the bubble shows only a question mark, the letter is only said. Help shows its picture word in the bubble

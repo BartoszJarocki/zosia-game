@@ -17,6 +17,7 @@ test('Mars level rows parse to the specified literal settings', () => {
     { max: 5, choices: 3, ask: 'name', rock: 'numeral', rounds: 3 },
     { max: 6, choices: 3, ask: 'dots', rock: 'numeral', rounds: 3 },
     { max: 9, choices: 4, ask: 'name', rock: 'numeral', rounds: 3 },
+    { max: 9, choices: 4, ask: 'dots', rock: 'numeral', rounds: 4 },
   ]);
 });
 

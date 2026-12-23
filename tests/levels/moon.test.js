@@ -16,6 +16,7 @@ test('Moon level rows parse to the specified literal settings', () => {
     { types: ['jump', 'howMany'], jump: [1, 4], howMany: [1, 4], auto: true, slots: false, rounds: 4 },
     { types: ['jump', 'howMany'], jump: [2, 5], howMany: [2, 5], auto: false, slots: false, rounds: 4 },
     { types: ['jump', 'howMany'], jump: [3, 7], howMany: [3, 6], auto: false, slots: false, rounds: 4 },
+    { types: ['jump', 'howMany'], jump: [4, 9], howMany: [4, 8], auto: false, slots: false, rounds: 4 },
   ]);
 });
 

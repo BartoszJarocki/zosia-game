@@ -18,6 +18,7 @@ test('Star Pictures level rows parse to the specified literal settings', () => {
     { stars: [6, 7], order: 'up', labels: 'numeral', rounds: 2 },
     { stars: [4, 5], order: 'down', labels: 'numeral', rounds: 2 },
     { stars: [3, 4], order: 'twos', labels: 'numeral', rounds: 2 },
+    { stars: [4, 5], order: 'twos', labels: 'numeral', rounds: 2 },
   ]);
 });
 
@@ -56,12 +57,13 @@ test('Star Pictures schema checks the star range, labels and round count', () =>
     '3–4 | dots | 2', '3–4 | both | 5', '3–4 | both | 0']) assert.ok(rowErrors(row).length > 0, row);
 });
 
-test('the order column takes up, down or twos, and twos stop at four stars', () => {
+test('the order column takes up, down or twos, and twos stop at five stars', () => {
   const head = 'stars | order | labels | rounds';
   for (const order of ORDERS) assert.deepEqual(rowErrors(`3–4 | ${order} | numeral | 2`, head), [], order);
   assert.ok(rowErrors('3–4 | backwards | numeral | 2', head).length > 0);
   assert.deepEqual(rowErrors('3–5 | down | numeral | 2', head), []);
-  assert.ok(rowErrors('3–5 | twos | numeral | 2', head).length > 0, 'twos reach 10 with five stars');
+  assert.deepEqual(rowErrors('4–5 | twos | numeral | 2', head), [], 'five stars reach ten');
+  assert.ok(rowErrors('4–6 | twos | numeral | 2', head).length > 0, 'twelve has no recorded line');
   assert.deepEqual(rowErrors('3–4 | both | 2'), [], 'an older table without the column counts up');
 });
 
