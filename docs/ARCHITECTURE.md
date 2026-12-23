@@ -93,7 +93,8 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 
 - `sfx.*`: synthesised Web Audio effects (no files): pop, good, oops, bark, meow, ding, siren, fanfare…
 - `say(segments)`: plays pre-recorded ElevenLabs clips (`public/voice/<key>.mp3`, key = hash of text + voice + model + settings)
-  through Web Audio, with `CONFIG.voicePause` between segments; falls back to the device's Polish TTS for anything unrecorded.
+  through Web Audio, with `CONFIG.voicePause` between segments; falls back to the device's Polish TTS for anything unrecorded,
+  and for a clip that has not loaded after 4 s.
   The last 40 decoded clips stay in memory; an older one is decoded again from its file.
   A newer `say()` interrupts the current one. `hush()` stops everything.
 - Every line lives in `src/lang/pl.js` (`T.*`); `allSegments(levels, letters)` lists everything the level data can make the
@@ -205,16 +206,18 @@ learning events ─▶ noteEvent()             recent latency / help / errors (f
 Mission.finish() ─▶ missionDone(kind) ─▶ progress.recordSession(summary)   (saved: sessions.count, recent ≤ 30)
 Hub.enter() ─▶ nextStep() / suggestNext()  'mission' → suggest a place · 'finale' → the Lookout · 'free' → nothing
              └▶ suggestTrip()              the second suggestion: the rocket or the harbour
-Space.startLaunch() ─▶ progress.recordSession(summary)   (a session already saved learns of the trip at once)
+AreaMap.enter() (launch) ─▶ progress.recordTrip(session)   (where she went last: saved.lastTrip)
 ```
 
 - A session = `CONFIG.session.missions` (2) regular missions → the Lookout as finale → free play. A break of
   `newAfterMinutes` (15) starts a new one. The Lookout played early is an ordinary mission.
 - Suggestions alternate letter and number games and prefer places not played yet this session. The suggested
   place's star grows and sparkles; nothing is ever locked. Hub nudges when she is quiet: at most 2 per visit, none in free play.
-- After the first mission the suggestion is a trip (`suggestTrip`): the rocket, or the harbour when the session
-  saved before this one went to space (`trips`, or a space game in `missions`; an old save has only the latter).
-  No trip once she has been on one in this session (`launched`), or while `attention` is not `ok`.
+- After the first mission the suggestion is a trip (`suggestTrip`): the rocket, or the harbour when her last session
+  went to space. That is `lastTrip` (`{ id, areas }`, saved as she sets off, so a session with no finished mission is
+  remembered without being listed), or, when a later session is in `sessions.recent`, a space game among its
+  `missions`. A save without `lastTrip` means no trip yet. No trip once she has been on one in this session
+  (`launched`), or while `attention` is not `ok`.
 - Mission lengths come from GAME.md (`rounds`), following the brief: Kitty Park 4, Balloon Hill 2–3, Name Train 1 word,
   Cone Road 3, River 1–2 crossings, Treat House 3, Lookout 1–2 trips. A "good run" is now ≥ 65% first try (2 of 3).
 
