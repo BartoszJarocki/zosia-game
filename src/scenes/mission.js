@@ -317,6 +317,14 @@ export class Mission extends Stage {
     }));
   }
   /**
+   * Take this as a line is asked for, and call it after what comes between (the hops, the flashes): false once
+   * anything newer has been asked for, so what was to follow stays unsaid.
+   */
+  stillNewest() {
+    const mine = this.sayToken;
+    return () => this.sayToken === mine;
+  }
+  /**
    * A place's opening: all of `full` until she has heard it to the end once this sitting, then `short` (often nothing),
    * so a repeat visit goes to the question. variant: a place that opens in more than one way (a new kind of question).
    */

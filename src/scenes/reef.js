@@ -314,8 +314,9 @@ export class ReefMission extends Mission {
         short: () => T.reefAsk(target.animal, target.place.word, target.place.on),
         hint: (said = []) => { // each animal hops in turn: look at every one, no word said
           const asked = this.learn.current;
-          this.say([...said, ...T.lookCarefully()]).then(() => this.pointAlong(this.choices.filter((c) => c.parent), (c) => { hop(c, 0.35); }))
-            .then(() => { if (this.learn.current === asked && !this.speaking) this.ask(T.reefAsk(target.animal, target.place.word, target.place.on)); });
+          const clue = this.say([...said, ...T.lookCarefully()]), newest = this.stillNewest();
+          clue.then(() => this.pointAlong(this.choices.filter((c) => c.parent), (c) => { hop(c, 0.35); }))
+            .then(() => { if (this.learn.current === asked && newest()) this.ask(T.reefAsk(target.animal, target.place.word, target.place.on)); });
           return Promise.resolve();
         },
         simplify: () => this.removeOption(this.lastWrong?.parent ? this.lastWrong : this.choices.find((group) => group !== right && group.parent)),
@@ -404,8 +405,9 @@ export class ReefMission extends Mission {
         short: () => T.reefPlaceAsk(target.animal, target.place.word, target.place.on),
         hint: (said = []) => {
           const asked = this.learn.current;
-          this.say([...said, ...T.reefPlaceLook()]).then(() => this.pointAlong(this.spots.filter((x) => x.parent), (x) => { hop(x, 0.25); }))
-            .then(() => { if (this.learn.current === asked && !this.speaking) this.ask(T.reefPlaceAsk(target.animal, target.place.word, target.place.on)); });
+          const clue = this.say([...said, ...T.reefPlaceLook()]), newest = this.stillNewest();
+          clue.then(() => this.pointAlong(this.spots.filter((x) => x.parent), (x) => { hop(x, 0.25); }))
+            .then(() => { if (this.learn.current === asked && newest()) this.ask(T.reefPlaceAsk(target.animal, target.place.word, target.place.on)); });
           return Promise.resolve();
         },
         simplify: () => this.removeOption(this.lastWrong?.parent ? this.lastWrong : this.spots.find((spot) => spot !== right && spot.parent)),
