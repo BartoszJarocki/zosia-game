@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 import * as THREE from 'three';
 import { CONFIG } from '../src/config.js';
 import { clipKey } from '../src/voice-key.js';
-import { SPACE_FACTS } from '../src/lang/pl.js';
+import { SPACE_FACTS, SPACE_LINES } from '../src/lang/pl.js';
 import { PLANETS } from '../src/levels/telescope.js';
 
 // The real map, the real pictures and the real voice code on one clock that only play() moves, without a WebGL context,
@@ -32,7 +32,7 @@ globalThis.document = { hidden: false, querySelector: (q) => (q === '.parent-vie
   canvas.getContext = () => ctx;
   return canvas;
 } };
-const recorded = new Map(Object.values(SPACE_FACTS).flat().map((line) => [`/voice/${clipKey(line, CONFIG)}.mp3`, line]));
+const recorded = new Map([...Object.values(SPACE_FACTS).flat(), ...SPACE_LINES.more].map((line) => [`/voice/${clipKey(line, CONFIG)}.mp3`, line]));
 globalThis.fetch = async (url) => (url.endsWith('manifest.json')
   ? { ok: true, json: async () => ({ clips: [...recorded.keys()].map((file) => file.slice(7, -4)) }) }
   : { ok: true, arrayBuffer: async () => recorded.get(url) });
@@ -48,7 +48,7 @@ registerHooks({ load(url, context, next) {
     export const animate = (ms, fn) => new Promise((done) => setTimeout(() => { fn(1); done(); }, ms));
     export const hop = async () => {}; export const wait = async () => {};
     ${stage}`;
-  if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; }; export const launchHud = () => ({ number() {}, start() {}, remove() {} });';
+  if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; globalThis.__card = 1; return { fact(i) { globalThis.__card = i; }, remove() {} }; }; export const launchHud = () => ({ number() {}, start() {}, remove() {} });';
   if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const checkAttention = () => "ok";';
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
@@ -58,6 +58,7 @@ const { FACT_SHOWS } = await import('../src/world/space-facts.js');
 const { unlockAudio } = await import('../src/audio.js');
 const { camera } = await import('../src/engine.js');
 const { disposeScene } = await import('../src/fx/optimize.js');
+const { getSession } = await import('../src/session/session.js');
 
 function open() {
   const s = new Space({ hub() {}, startMission() {} });
@@ -262,6 +263,50 @@ test("while the grown-ups' page lies over a visit Chase says nothing, not even w
   await play(s, 30);
   parentReads = false;
   assert.deepEqual(globalThis.__sayLog, []);
+  s.exit();
+});
+
+test('at the first stop of a trip Chase says one line more, and the picture runs on under it', async () => {
+  getSession().visited = {};
+  const s = open();
+  heard = [];
+  await land(s, 'comet');
+  await pictureIn(s, 6);
+  await play(s, 1.5);
+  const comet = () => place(ball(s, 'comet')[0]);
+  for (let i = 0, last = comet(); i < 100; i++) {
+    await play(s, 0.05, 0.05);
+    assert.ok(comet().distanceTo(last) < 0.2 * LAYOUT.comet.r, `the comet jumps ${i * 0.05} s later`);
+    last = comet();
+  }
+  assert.deepEqual(heard.map((h) => h.line), [...SPACE_FACTS.comet.slice(0, 2), ...SPACE_LINES.more]);
+  s.exit();
+});
+
+test('the card shows the fact she hears, after each tap on the arrow', async () => {
+  const s = open();
+  for (const kind of ['sun', 'moon']) {
+    await land(s, kind);
+    for (let fact = 1; fact < SPACE_FACTS[kind].length; fact++) {
+      if (fact > 1) await next();
+      await play(s, 4);
+      assert.equal(SPACE_FACTS[kind][__card], heard.at(-1).line, `${kind} ${fact}`);
+    }
+    __hud.onBack();
+    await play(s, 1.5);
+  }
+  s.exit();
+});
+
+test("the rocket waits beside the Sun, but not in the Sun's picture", async () => {
+  const s = open(), rocket = () => seen(s.rocket).size > 0;
+  await land(s, 'sun');
+  assert.ok(rocket());
+  await next();
+  await play(s, 2);
+  assert.ok(!rocket(), 'it stands among the orbits');
+  await next();
+  assert.ok(rocket(), 'it does not come back');
   s.exit();
 });
 
@@ -539,7 +584,12 @@ test('the Moon by day: a blue sky fills the screen, and the Moon is above the ho
     assert.ok(sky && sky.material.opacity > 0.95, `${screen.w}: the stars show through`);
     assert.ok(sky.geometry.attributes.color.getZ(0) > 1.5 * sky.geometry.attributes.color.getX(0), 'it is not blue');
     const house = parts(s).filter((o) => o.parent.userData.home);
-    assert.ok(house.length && box(ball(s, 'moon')[0]).bottom < box(...house).top, `${screen.w}: the Moon is not above the house`);
+    const [moon] = ball(s, 'moon'), { color } = moon.geometry.attributes, blue = sky.geometry.attributes.color;
+    assert.ok(house.length && box(moon).bottom < box(...house).top, `${screen.w}: the Moon is not above the house`);
+    for (let i = 0; i < color.count; i++) { // (what she sees there: the Moon, and the sky through it)
+      const solid = moon.material.transparent ? color.getW(i) : 1;
+      assert.ok(color.getX(i) * solid + blue.getX(0) * (1 - solid) >= blue.getX(0) && color.getZ(i) * solid + blue.getZ(0) * (1 - solid) >= blue.getZ(0), 'a part of the Moon is darker than the sky');
+    }
     s.exit();
   }
   hold(SCREENS[0]);
@@ -551,6 +601,11 @@ test('ice and rocks fill the rings of Saturn; a block of ice stops beside a hous
   await play(s, 4);
   const [pieces, ...others] = parts(s);
   assert.ok(pieces.isInstancedMesh && pieces.count > 100 && !others.length, 'not the ring pieces');
+  const ring = [...seen(s.bodies.saturn)].find((o) => o.geometry?.type === 'RingGeometry'), at = new THREE.Matrix4();
+  for (let i = 0; i < pieces.count; i++) {
+    pieces.getMatrixAt(i, at);
+    assert.ok(Math.abs(ring.worldToLocal(new THREE.Vector3().setFromMatrixPosition(at.premultiply(pieces.matrixWorld))).z) < 0.1 * LAYOUT.saturn.r, 'a piece lies outside the rings');
+  }
   await next();
   await play(s, 4);
   const house = parts(s).filter((o) => o.parent.userData.home), ice = parts(s).filter((o) => !house.includes(o));
@@ -599,6 +654,10 @@ test("Neptune's wind blows against its turn", async () => {
   await play(s, 1);
   const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(globe.parent.getWorldQuaternion(new THREE.Quaternion())), arm = (o) => spots(o)[400].sub(stop.position);
   const streaks = parts(s), all = [globe, ...streaks], from = all.map(arm);
+  for (const streak of streaks) {
+    const heights = spots(streak).map((p) => p.sub(stop.position).dot(axis) / LAYOUT.neptune.r);
+    assert.ok(Math.max(...heights) - Math.min(...heights) < 0.1, 'a wind does not blow along the stripes');
+  }
   await play(s, 0.05, 0.05);
   const [planet, ...wind] = all.map((o, i) => from[i].clone().cross(arm(o)).dot(axis));
   assert.ok(planet > 0 && wind.length && wind.every((w) => w < 0), `${planet} ${wind}`);
@@ -646,6 +705,23 @@ test('every picture stays on the screen, between the name and the card, however 
       __hud.onBack();
       await play(s, 1.5);
     }
+    s.exit();
+  }
+  hold(SCREENS[0]);
+});
+
+test('she turns the iPad in the middle of a picture, and it still fits', async () => {
+  for (const [from, to] of [[SCREENS[0], SCREENS[2]], [SCREENS[2], SCREENS[0]]]) {
+    hold(from);
+    const s = open();
+    await hear(s, 'mercury', 3);
+    await play(s, 3);
+    hold(to);
+    look(s);
+    await play(s, 0.2);
+    const b = box(...parts(s)), say = `${from.w} to ${to.w}: ${JSON.stringify(b)}`;
+    assert.ok(b.left >= 0 && b.right <= to.w && b.top >= to.row && b.bottom <= to.card, say);
+    assert.ok(b.right - b.left > 0.75 * to.w, `${say}: it stays small`);
     s.exit();
   }
   hold(SCREENS[0]);
