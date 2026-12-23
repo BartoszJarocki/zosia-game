@@ -30,7 +30,7 @@ registerHooks({ load(url, context, next) {
     export const animate = async (ms, fn) => {
       for (const t of [0, 0.25, 0.5, 0.75, 1]) fn(t);
     };
-    export const wait = () => new Promise(setImmediate);
+    export const wait = (ms) => globalThis.__wait?.(ms) ?? new Promise(setImmediate);
     export const hop = async (obj) => { globalThis.__hops.push(obj.userData.place); }; 
     export const shakeNo = () => {};
     export const addSkyAndLights = () => {};
@@ -431,6 +431,23 @@ test('a fact that would answer the next question gives way to another one about 
   }
 });
 
+test('the question comes a breath after the fact', async (t) => {
+  t.after(() => { delete globalThis.__wait; });
+  const waits = [];
+  const { s } = await whileTelling(2, 'mars', 'saturn');
+  globalThis.__wait = (ms) => new Promise((end) => { waits.push({ ms, end }); });
+  globalThis.__cut(); // (the fact is over)
+  await toQuestion();
+  assert.deepEqual(globalThis.__lines, T.telescopeFact('mars'), 'not on the heels of the fact');
+  assert.deepEqual(waits.map((w) => w.ms), [CONFIG.voicePause]);
+  assert.ok(CONFIG.voicePause > 0);
+  delete globalThis.__wait;
+  waits[0].end();
+  await toQuestion();
+  assert.deepEqual(globalThis.__lines, [...T.telescopeFact('mars'), 'Gdzie jest Saturn?']);
+  stop(s);
+});
+
 test('a road place tapped while the fact is told says its name, and the question follows it', async () => {
   const { s, round } = await whileTelling(6, 'space:venus', 'space:mars');
   const [venus, sun] = ['venus', 'sun'].map((kind) => roadThings(s).find((o) => o.userData.road === kind));
@@ -493,6 +510,14 @@ test('once she seems tired the last question is one the table gives, not one abo
   startSession();
   getSession().visited = { neptune: 1 };
   assert.equal((await playRun(4)).at(-1), 'neptune', 'rested, she is asked about it');
+});
+
+test('a later run in the same sitting asks about the visited place it has not asked about yet', async (t) => {
+  t.mock.method(Math, 'random', () => 0); // (left to chance, the same place would come both times)
+  startSession();
+  getSession().visited = { mars: 1, saturn: 1 };
+  const last = () => playRun(2, (s) => { s.pick = () => 'earth'; }).then((asked) => asked.at(-1));
+  assert.deepEqual([await last(), await last()], ['mars', 'saturn']);
 });
 
 test('every telescope level completes with the real picker, progress, session and base celebration', async () => {
