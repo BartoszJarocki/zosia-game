@@ -156,6 +156,7 @@ svg { display: block; }
 .bubble.left { left: calc(max(16px, env(safe-area-inset-left)) + var(--btn) + 24px); translate: none; transform-origin: 25% 0; } /* the River: Chase's bank stays in view (and the bubble stays clear of the home button) */
 .bubble.passthrough { pointer-events: none; }  /* taps go to the game behind it… */
 .bubble.passthrough .spk { pointer-events: auto; } /* …except the speaker */
+.bubble.passthrough .spk::after { content: ''; position: absolute; inset: calc(50% - 44px); } /* (its target is 88 px, the picture 40) */
 .bubble.pop { animation: bubbleIn .5s cubic-bezier(.3,1.6,.5,1); }
 .bubble .big {
   display: flex; flex-direction: column; align-items: center;

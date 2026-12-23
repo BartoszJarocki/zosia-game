@@ -206,15 +206,14 @@ export class LettersMission extends Mission {
       const show = { match: [letter, ''], name: [letter, ''], audio: ['', '🐱'], word: ['', emoji], sound: ['', '🐱'] }[ask]; // (👂 is U's picture)
       bubble(...show);
       const right = blocks.find((x) => x.userData.letter === target);
-      // the story ("Kotek się schował!") the first time; after that just the question
-      const hid = r === 0 ? T.kittyHid() : [];
-      const prompt = {
-        match: r === 0 ? T.kittyMatch() : T.findSame(),
-        name: [...hid, ...T.findLetter(target)],
-        audio: [...hid, ...T.findLetter(target)],
-        word: [...hid, ...T.letterLike(target), ...T.findLetter(target)],
-        sound: [...hid, ...T.whichSound(target)],
-      }[ask];
+      // the story ("Kotek się schował!") on the first question, once a sitting; after that just the question
+      const tell = (full, short) => (r === 0 ? this.opening(full, short) : short);
+      const prompt = ask === 'match' ? tell(T.kittyMatch(), T.findSame()) : [...tell(T.kittyHid(), []), ...{
+        name: T.findLetter(target),
+        audio: T.findLetter(target),
+        word: [...T.letterLike(target), ...T.findLetter(target)],
+        sound: T.whichSound(target),
+      }[ask]];
       this.question(skill, target, {
         short: ask === 'match' ? T.findSame() : ask === 'sound' ? T.whichSound(target) : T.whereLetter(target),
         // a clue that fits how it was asked: its word (and the letter itself when it wasn't shown)
