@@ -216,6 +216,17 @@ for (const [name, prepare, level] of [['level 1', () => {}, 1], ['a gentler run 
   });
 }
 
+test('a praise kept whole stays kept when the one before it ends', async (t) => {
+  const s = open(t, CometMission, 1);
+  let end;
+  s.keepWhole(new Promise((resolve) => { end = resolve; }));
+  s.keepWhole(new Promise(() => {}));
+  end();
+  await flush();
+  s.say(T.oneMore());
+  assert.equal(voice.lines.length, 0);
+});
+
 for (const [how, lose] of [['its clip hangs', () => {}], ['it ends unheard', () => voice.stop()]]) {
   test(`Comet: a letter that never comes (${how}) leaves her playing after ten seconds, and nothing counts against her`, async (t) => {
     const s = open(t, CometMission, 2, pickFirst);
@@ -274,6 +285,27 @@ test('Comet: put away while the letter is said, it is said again as soon as she 
   assert.deepEqual([voice.lines.length, voice.now?.text], [lines + 1, said(T.cometAsk(s.last))]);
   s.resumed(4000);
   assert.equal(voice.lines.length, lines + 1, 'not over itself');
+  await heard();
+  const events = judged(t);
+  inReach(s, false).userData.onTap();
+  assert.deepEqual(events, ['wrongChoice']);
+});
+
+test('Comet: the clue that names the letter\'s word tells her the letter too', async (t) => {
+  const real = performance.now.bind(performance);
+  let skipped = 0;
+  t.mock.method(performance, 'now', () => real() + skipped);
+  const s = open(t, CometMission, 2, pickFirst);
+  s.enter();
+  await hearUntil(() => s.last && voice.now?.text === said(T.cometAsk(s.last)), 'the question');
+  voice.stop(); // (cut: she has not heard the letter)
+  await flush();
+  skipped += 60000; // (long enough for every clue: the bubble bounces, then the question again, then the clue)
+  await fly(s, 0.1);
+  voice.stop(); // (cut too)
+  await flush();
+  await fly(s, 0.05);
+  assert.equal(voice.now.text, said(T.letterLike(s.last)));
   await heard();
   const events = judged(t);
   inReach(s, false).userData.onTap();

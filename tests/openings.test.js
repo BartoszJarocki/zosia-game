@@ -172,6 +172,8 @@ test('the reef facts take turns, also after the app is opened again, and a fact 
   startSession();
   assert.equal(await told(), fact(3), 'and round again');
   assert.equal(fact(3), fact(0));
+  const reopened = await import('../src/progress.js?reopened'); // (a new start of the app reads the save)
+  assert.equal(reopened.factsHeard('reef'), 4, 'the last fact she heard is saved');
 });
 
 test('each new kind of river is explained, also after another kind has been', async (t) => {
