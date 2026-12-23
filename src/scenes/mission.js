@@ -309,6 +309,14 @@ export class Mission extends Stage {
       return newest;
     }));
   }
+  /**
+   * Take this as a line is asked for, and call it after what comes between (the hops, the flashes): false once
+   * anything newer has been asked for, so what was to follow stays unsaid.
+   */
+  stillNewest() {
+    const mine = this.sayToken;
+    return () => this.sayToken === mine;
+  }
   /** Help was shown: 1 question repeated · 2 clue · 3 answer revealed. */
   helped(level) { this.learn.assist(level); }
   /**
