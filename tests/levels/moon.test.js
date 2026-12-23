@@ -100,6 +100,7 @@ test('Moon instructions use Polish number forms and every new line reaches recor
     'Dotknij flagi, kiedy skończysz!', 'Za mało! Skacz dalej!', 'Za dużo! Teraz dobrze?',
     'Patrz, jak skacze!', 'Ile było skoków?', 'Brawo! Ale wysoko skakaliśmy!',
     'Jeszcze raz czy lecimy dalej?', 'Poszukaj z mamą Księżyca na niebie!',
+    'Na Księżycu nie ma wiatru. Ślady zostają!',
     ...Array.from({ length: 9 }, (_, i) => [...T.moonJump(i + 1), ...T.moonJumpShort(i + 1)]).flat(),
   ]) assert.ok(recorded.includes(line), line);
 });
