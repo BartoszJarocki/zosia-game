@@ -152,7 +152,6 @@ test('a size round hides the background planet and keeps the big ball clear of C
   const round = s.sizeRound();
   await flush();
   assert.equal(s.planet.visible, false);
-  assert.equal(s.redSpot.visible, false);
   const balls = s.tappables.filter((o) => o.userData.choice && o.visible);
   assert.equal(balls.length, 2);
   const big = balls.find((o) => o.userData.choice === s.last);

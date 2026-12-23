@@ -93,7 +93,7 @@ test('the heart is one extruded Garage-style piece used by the scene', async () 
   assert.equal(piece.userData.body.geometry.type, 'ExtrudeGeometry');
   const s = await build(4);
   assert.equal(s.heartBody.geometry.type, 'ExtrudeGeometry');
-  assert.equal(s.heartBody.material.color.getHexString(), new THREE.Color('#b67f9c').getHexString());
+  assert.equal(s.heartBody.material.color.getHexString(), new THREE.Color('#8d6f60').getHexString());
   s.exit();
 });
 

@@ -474,8 +474,9 @@ The treats she gives land on Chase's blue tray in rows of five (a ten-frame), so
 
 ### 🌑 Mercury's Craters · `mercury`
 
-The rocket lands on Mercury under a bright violet sky. A patch of grey ground shows a few round craters
-laid out like the dots on a die, so she sees how many at once. Below it are the number tiles to choose from.
+The rocket lands on Mercury's brown-grey ground, full of round craters, under a black sky with stars and a big Sun.
+A chipped slab of the same rock shows a few dark craters laid out like the dots on a die, so she sees how many at
+once. Nothing else on the slab is round. Below it are the number tiles to choose from.
 
 | Level | craters | show | labels | choices | rounds |
 |---|---|---|---|---|---|
@@ -491,7 +492,7 @@ laid out like the dots on a die, so she sees how many at once. Below it are the 
   memory.
 - **labels** — `both` puts the numeral and its dots on each tile. `numeral` shows only the numeral.
 - **choices** — how many tiles (2 to 4). From level 2 the wrong tiles are the neighbours (±1), as on Cone Road.
-- **rounds** — crater patches per mission (1 to 6). Each is one question, skill `quantity`, item the number,
+- **rounds** — crater slabs per mission (1 to 6). Each is one question, skill `quantity`, item the number,
   and every question is scored. Right: the dust blows away, the craters light up and her number is said once
   ("Tak! Trzy kratery!"). Wrong: the tile bounces, "Popatrz jeszcze raz." and the question again. Help: the
   dust blows away and the craters light one by one without a number said, then a wrong tile goes away, then
@@ -499,7 +500,7 @@ laid out like the dots on a die, so she sees how many at once. Below it are the 
 
 ### 🌙 Moon Jumps · `moon`
 
-Chase lands on the Moon in a big helmet, under a violet sky with Earth above him. Each jump leaves a pair of
+Chase lands on the Moon in a big helmet, under a black sky with stars and the Earth above him. Each jump leaves a pair of
 big footprints in a row, so she can count the jumps afterwards. The jumps he does by himself are high and
 floaty, about one a second to count along; the ones she makes are quick hops, over by the time she taps again.
 
@@ -535,7 +536,7 @@ floaty, about one a second to count along; the ones she makes are quick hops, ov
 
 ### 🚙 The Mars Rover · `mars`
 
-The rocket lands on Mars, under a pinkish-violet sky with two tiny moons. Chase sits in a six-wheeled rover
+The rocket lands on Mars, under a dusty tan sky with two tiny moons. Chase sits in a six-wheeled rover
 with a dish on top. Big red rocks ahead show white numerals (and dots under them early on). Tap the rock the
 bubble asks for and the rover drives there, scans it and sparkles, then drives back to where it started
 while the rocks clear, so it never stands in front of the next round's rocks.
@@ -593,7 +594,7 @@ ring). Each piece mends a little of its hole; when the rings are whole, Saturn t
 
 ### 🤍 Pluto's Heart · `pluto`
 
-The rocket lands on Pluto, a pale dwarf planet with a big, soft heart on its front, dim at first. Chase
+The rocket lands on Pluto, a reddish-brown dwarf planet with a big heart of pale ice on its front, dim at first. Chase
 watches from his round window. On the icy ground lie a few shapes, all one colour, and Chase asks for one
 by name ("Gdzie jest owal?"), a different one each round. Each shape she finds floats up into Pluto's heart,
 which shines a little brighter, and Chase names it ("Super! To jest owal!").
@@ -622,7 +623,7 @@ which shines a little brighter, and Chase names it ("Super! To jest owal!").
 ### 🕳️ The Black Hole · `blackhole`
 
 Through the rocket's golden window, she sends friendly space pebbles towards a small, distant black
-hole in a bright violet sky, and watches some fall in from the shelf: how many are left? Chase stays
+hole among the stars, and watches some fall in from the shelf: how many are left? Chase stays
 in the rocket and cheers.
 
 | Level | types | drop | away | fall | auto | slots | rounds |
@@ -737,9 +738,9 @@ are still sliding apart counts.
 
 ### 🟠 Jupiter's Stripes · `jupiter`
 
-The rocket arrives at Jupiter under a bright violet sky. Jupiter is a huge ball with wide horizontal
-stripes, and Chase watches from his round window. She paints the stripe row, then compares Jupiter
-and the Sun with Earth.
+The rocket arrives at Jupiter, a huge ball with wavy stripes among the stars. Chase watches from his round
+window. She paints the stripe row, then compares Jupiter and the Sun with Earth. At the end Jupiter turns
+slowly and shows its big red spot.
 
 | Level | types | pattern | bigger | rounds |
 |---|---|---|---|---|
@@ -766,7 +767,8 @@ and the Sun with Earth.
 
 ### ☄️ Comet Catch · `comet`
 
-Comets with letters glide slowly past. Catch every comet with the asked letter, counting them as you go.
+Comets with letters glide slowly towards the Sun at the left edge, so every tail points away from it. Catch every
+comet with the asked letter, counting them as you go.
 
 | Level | pool | ask | targets | total | speed | similar | rounds |
 |---|---|---|---|---|---|---|---|

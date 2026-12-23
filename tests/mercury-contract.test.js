@@ -123,7 +123,7 @@ test('Mercury keeps the craters, tiles, rocket, window and Sun clear and on scre
   assert.equal(pointLights, 0);
   assert.ok(draws + 20 < 100, `${draws} scene calls plus 20 reserved for medium postprocessing`);
 
-  for (const [width, height] of [[1180, 820], [1366, 1024], [820, 1180]]) {
+  for (const [width, height] of [[1180, 820], [1366, 1024], [820, 1180], [1024, 1366]]) {
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 500);
     const dir = s.view.pos.clone().sub(s.view.look);
     dir.setLength(Math.max(dir.length(), s.view.minWidth / (2 * Math.tan(Math.PI * 21 / 180) * camera.aspect)));
@@ -176,4 +176,28 @@ test('Mercury keeps the craters, tiles, rocket, window and Sun clear and on scre
     for (const other of [craterRect, windowRect, ...tileRects]) assert.ok(separate(sunRect, other), `${width}x${height} Sun covers the scene`);
   }
   s.alive = false; s.exit();
+});
+
+test('one to six craters each lie whole on the flat of the rock, with rock around them', () => {
+  const s = new MercuryMission({ home() {}, startMission() {} });
+  s.build();
+  for (let n = 1; n <= 6; n++) {
+    s.makeCraters(n);
+    s.craters.updateMatrixWorld(true);
+    const { patch } = s.craters.userData;
+    const into = patch.getWorldDirection(new THREE.Vector3()).negate();
+    const depthAt = (crater, x, y) => new THREE.Raycaster(crater.localToWorld(new THREE.Vector3(x, y, 1)), into).intersectObject(patch)[0]?.distance;
+    assert.equal(s.craterDots.length, n);
+    for (const crater of s.craterDots) {
+      const { rim } = crater.userData;
+      rim.geometry.computeBoundingSphere();
+      const reach = rim.geometry.boundingSphere.radius * 1.15, flat = depthAt(crater, 0, 0);
+      for (let i = 0; i < 24; i++) {
+        const depth = depthAt(crater, reach * Math.cos(i * Math.PI / 12), reach * Math.sin(i * Math.PI / 12));
+        assert.ok(Math.abs(depth - flat) < 0.01, `${n} craters: one hangs over the edge of the rock`);
+      }
+    }
+    s.clearRound();
+  }
+  s.exit();
 });
