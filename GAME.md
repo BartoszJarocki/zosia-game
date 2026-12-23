@@ -803,10 +803,15 @@ new letters and more comets to catch with a little more speed (3), then lookalik
   slower (0.7 of the level's speed, or half of it when the grown-ups chose half speed), no lookalikes, and the
   letter in the bubble
 - **Between letters** the next comets come while she is praised, and their letter is asked when the praise ends. No
-  clue talks over her count.
+  clue talks over her count. If she catches a whole letter before her last praise has begun, the next comets come
+  when it does, so no praise is lost.
 - **Before she can know the letter** (from level 2, until she has heard it) a tap on a comet only bounces it, with a
-  tick: nothing is counted and nothing is said. Level 1 shows the letter, so a tap during the praise counts, and what
-  she is told back waits for the praise to end.
+  tick: nothing is counted and nothing is said. Level 1 and a gentler run show the letter, so a tap during the praise
+  counts, and what she is told back waits for the praise to end.
+- **The comets never stay deaf.** If the letter does not come (its recording does not load, or the sound stays off),
+  they can be caught 10 seconds after they came, and what she does before hearing it counts neither for nor against
+  her. A praise that has not ended 10 seconds after it began holds nothing back. If the app is put away while the
+  letter is said, it is said again when she is back.
 
 ### 💡 The Lighthouse · `lighthouse`
 
