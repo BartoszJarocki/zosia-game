@@ -3,6 +3,7 @@ import { animate, ease, wait, hop } from '../engine.js';
 import { mat, mesh, rbox } from '../models.js';
 import { makeRocket } from '../world/rocket.js';
 import { portrait } from '../world/portrait.js';
+import { ground, spaceSky, surface } from '../world/space-art.js';
 import { sparkle } from '../fx/particles.js';
 import { glyphTexture, TILE_COLORS, texture } from '../textures.js';
 import { sfx } from '../audio.js';
@@ -16,8 +17,12 @@ import { Mission } from './mission.js';
 const TILE = 1.55, TILE_Z = 3.8, TILE_GAP = 2.2;
 const LOOK_MS = 2000, SEEN_MS = 900; // the quick look; how long the counted craters stay lit after her answer
 const CRATER_AT = new THREE.Vector3(0.8, 3, 0);
-const CRATER_CELL = 1.9, CRATER_R = 0.8, PATCH_R = 2.7;
-const BOWL = '#6f6f78', RIM = '#b9b9c2', LIT = '#ffd166', LIT_RIM = '#fff1b8';
+const CRATER_CELL = 1.68, CRATER_R = 0.7;
+const SLAB = [ // the chipped outline of the rock she counts on, wide enough for the corner craters of a die
+  [2.6, 1.4], [2.45, 2.4], [1.7, 2.84], [0.6, 2.72], [-0.7, 2.86], [-1.8, 2.7], [-2.44, 2.2], [-2.6, 1], [-2.53, -0.3],
+  [-2.6, -1.6], [-2.32, -2.5], [-1.4, -2.82], [-0.2, -2.68], [1, -2.8], [2.1, -2.62], [2.56, -1.9], [2.6, -0.7], [2.53, 0.4],
+];
+const ROCK = '#b69880', ROCK_EDGE = '#86695a', BOWL = '#4f454a', RIM = '#b9b9c2', LIT = '#ffd166', LIT_RIM = '#fff1b8';
 
 export class MercuryMission extends Mission {
   constructor(game) {
@@ -36,47 +41,32 @@ export class MercuryMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#9b77db');
+    this.maps.push(spaceSky(this.scene, 0.5));
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#d9d1ed', 2.4));
     const sunLight = new THREE.DirectionalLight('#fff6eb', 2);
     sunLight.position.set(-6, 14, 10);
     this.scene.add(sunLight);
 
-    const ground = texture(1024, (c, size) => {
-      c.fillStyle = '#b9b4bd'; c.fillRect(0, 0, size, size);
-      for (let i = 0; i < 120; i++) {
-        const x = (i * 277 + 89) % size, y = (i * 433 + 217) % size, r = 6 + i % 6 * 3;
-        c.fillStyle = i % 2 ? '#aaa5af' : '#c6c1c9';
-        c.beginPath(); c.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); c.fill();
-      }
-    });
-    this.maps.push(ground);
-    this.ground = ground;
-    const groundMat = new THREE.MeshStandardMaterial({ map: ground, roughness: 1 });
+    const groundMat = new THREE.MeshStandardMaterial({ map: ground('mercury'), color: '#d2ced4', roughness: 1 }); // (as dark as on the map, so the patch she counts on stands out)
+    this.maps.push(groundMat.map);
     this.mats.push(groundMat);
     this.scene.add(mesh(new THREE.CircleGeometry(7, 64), groundMat, { rx: -Math.PI / 2, shadow: false }));
 
     const sunMap = texture(256, (c) => {
       const g = c.createRadialGradient(128, 128, 10, 128, 128, 128);
-      g.addColorStop(0, '#fffbe6'); g.addColorStop(0.35, '#ffe08a'); g.addColorStop(0.7, '#ffb347'); g.addColorStop(1, 'rgba(255,179,71,0)');
+      g.addColorStop(0.6, 'rgba(255,179,71,0.7)'); g.addColorStop(1, 'rgba(255,179,71,0)');
       c.fillStyle = g; c.fillRect(0, 0, 256, 256);
     });
     this.maps.push(sunMap);
-    const sunMat = new THREE.SpriteMaterial({ map: sunMap, color: '#fff3c4', transparent: true, depthWrite: false });
+    const sunMat = new THREE.SpriteMaterial({ map: sunMap, color: '#fff3c4', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     this.mats.push(sunMat);
     this.sun = new THREE.Sprite(sunMat);
     this.sun.position.set(6.5, 4.8, -5);
     this.sun.scale.setScalar(4.2);
     this.scene.add(this.sun);
-
-    const stars = new THREE.BufferGeometry();
-    stars.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 90 }, (_, i) => {
-      const n = Math.floor(i / 3);
-      return i % 3 === 0 ? Math.sin(n * 17) * 14 : i % 3 === 1 ? 2 + (n % 5) : Math.cos(n * 11) * 10;
-    }), 3));
-    const starMat = new THREE.PointsMaterial({ color: '#f9dffc', size: 0.08 });
-    this.mats.push(starMat);
-    this.scene.add(new THREE.Points(stars, starMat));
+    const sunBall = mesh(new THREE.SphereGeometry(1.2, 32, 24), new THREE.MeshBasicMaterial({ map: surface('sun') }), { x: 6.5, y: 4.8, z: -5, shadow: false });
+    this.maps.push(sunBall.material.map);
+    this.scene.add(sunBall);
 
     this.rocket = makeRocket();
     this.rocket.position.set(-6.2, 7, 2);
@@ -121,13 +111,35 @@ export class MercuryMission extends Mission {
     this.dust.visible = false;
     this.scene.add(this.dust);
 
+    this.rockMap = texture(512, (c) => { // broken faces, all corners: nothing round that she could count
+      let seed = 11;
+      const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      c.fillStyle = ROCK; c.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 40; i++) {
+        const x = r() * 512, y = r() * 512, w = 50 + r() * 110, h = w * (0.25 + r() * 0.4), sides = 5 + i % 3;
+        c.fillStyle = i % 2 ? '#fff1dc1c' : '#5a3a300a';
+        c.beginPath();
+        for (let j = 0; j < sides; j++) {
+          const a = (j + r() * 0.6) / sides * Math.PI * 2;
+          c.lineTo(x + Math.cos(a) * w, y + Math.sin(a) * h - Math.cos(a) * w * 0.35);
+        }
+        c.fill();
+      }
+    });
+    this.rockMap.repeat.setScalar(1 / 6); // (the slab's picture is laid out in its own units)
+    this.rockMap.offset.setScalar(0.5);
+    this.maps.push(this.rockMap);
+
     this.scene.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
   }
 
   makeCraters(n) {
     const group = new THREE.Group();
-    const patchMat = new THREE.MeshStandardMaterial({ map: this.ground, roughness: 1 });
-    const patch = mesh(new THREE.CircleGeometry(PATCH_R, 64), patchMat, { z: -0.04, shadow: false });
+    const slab = new THREE.ExtrudeGeometry(new THREE.Shape(SLAB.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.2, bevelThickness: 0.2, bevelSize: 0.12, bevelSegments: 1 });
+    const patch = mesh(slab, [
+      new THREE.MeshStandardMaterial({ map: this.rockMap, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: ROCK_EDGE, roughness: 1 }),
+    ], { z: -0.44, shadow: false });
     group.add(patch);
     group.userData.patch = patch;
     this.craterDots = [];

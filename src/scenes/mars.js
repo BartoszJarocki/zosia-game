@@ -30,7 +30,7 @@ export class MarsMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#c487dc');
+    this.scene.background = new THREE.Color('#edc393');
     this.scene.add(new THREE.HemisphereLight('#fff7ff', '#9c4a32', 2.5));
     const sun = new THREE.DirectionalLight('#fff4e2', 1.9);
     sun.position.set(-7, 15, 9);
@@ -55,8 +55,8 @@ export class MarsMission extends Mission {
     for (const [x, z, sx, sy, sz] of [[-9, -16, 1.6, 0.55, 0.9], [9, -18, 1.4, 0.45, 0.8], [0, -22, 2.2, 0.6, 0.9]]) {
       this.scene.add(mesh(new THREE.SphereGeometry(6, 24, 12), mat('#9e3a2a', { roughness: 1 }), { x, y: -1.8, z, s: [sx, sy, sz], shadow: false }));
     }
-    for (const [x, y, z, r, color] of [[-4.8, 7.4, -19, 0.42, '#f8d4e8'], [4.3, 6.4, -21, 0.3, '#fde68a']]) {
-      this.scene.add(mesh(new THREE.SphereGeometry(r, 16, 12), mat(color), { x, y, z, shadow: false }));
+    for (const [x, y, z, r] of [[-4.8, 7.4, -19, 0.42], [4.3, 6.4, -21, 0.3]]) {
+      this.scene.add(mesh(new THREE.SphereGeometry(r, 16, 12), mat('#a98d74', { roughness: 1 }), { x, y, z, s: [1.13, 0.86, 1], shadow: false }));
     }
 
     this.rocket = makeRocket();

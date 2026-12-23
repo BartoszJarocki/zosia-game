@@ -6,6 +6,7 @@ import { sfx, hush } from '../audio.js';
 import { T } from '../lang/pl.js';
 import { moonRounds, numbersIn, countVerdict } from '../levels/moon.js';
 import { leftNumbers, takeAway, awayChoices } from '../levels/blackhole.js';
+import { spaceSky } from '../world/space-art.js';
 import { makeBlackHole } from './space.js';
 import { portrait } from '../world/portrait.js';
 import * as ui from '../ui.js';
@@ -57,7 +58,7 @@ export class BlackHoleMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#a681dc');
+    this.maps.push(spaceSky(this.scene));
     this.hole = makeBlackHole(FACE, 0.65);
     this.hole.position.set(0, -3, -2.5);
     this.hole.userData.dynamic = true;
@@ -78,12 +79,6 @@ export class BlackHoleMission extends Mission {
     this.resize();
     window.addEventListener('resize', this.resize);
 
-    const stars = new THREE.BufferGeometry();
-    stars.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 90 }, (_, i) => {
-      const n = Math.floor(i / 3);
-      return i % 3 === 0 ? Math.sin(n * 17) * 11 : i % 3 === 1 ? -5 : Math.cos(n * 11) * 7;
-    }), 3));
-    this.scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: '#f9dffc', size: 0.06 })));
     this.scene.add(mesh(rbox(15.5, 0.3, 3.1, 0.3), basic('#e9b970'), { y: -0.1, z: 4.25, shadow: false }));
     this.scene.add(mesh(rbox(14.9, 0.12, 2.6, 0.25), basic('#705593'), { y: 0.1, z: 4.25, shadow: false }));
 
