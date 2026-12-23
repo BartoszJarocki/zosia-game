@@ -151,11 +151,13 @@ Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap, wh
   `say()`, so a clue or a bubble tap can still cut them.
 - **A question that waits:** `askAfter(talk, question)` opens it for her taps and says it when `talk` is over
   (`aid.queued` until then). A wrong answer before that says the "no" and this question in one line, and it then
-  counts as asked. So call `askAfter` in the same step as `question()`, with any delay inside `talk`
+  counts as asked. The Treat House's "Za mało!" (`help: false`) says only itself, and the question follows later.
+  So call `askAfter` in the same step as `question()`, with any delay inside `talk`
   (`Promise.all([wait(500), this.talk])`): before `askAfter` a "no" can only end with the short prompt.
-- **What follows a line:** `this.say` resolves to true only if nothing newer was asked for. A clue in several lines,
-  or a question after one, checks that (or `this.speaking`), so it does not talk over a newer "no". Mercury's clue
-  does not check yet: it speaks once the dust is off the craters.
+- **What follows a line:** `this.say` resolves to true only if nothing newer was asked for. A clue in several lines
+  checks that, so it does not talk over a newer "no". A question after a clue that first shows something (the hops,
+  the flashes) is asked only if nothing newer was asked for since (`stillNewest()`): `this.speaking` alone misses a
+  line that came and ended meanwhile. Mercury's clue does not check yet: it speaks once the dust is off the craters.
 - **overTap:** 3+ taps within 1.2 s (the burst's wrong taps still count as attempts).
 - Events live in memory only (last 200), on `window.__pup.learning`; `?learnlog` prints them to the console.
   The legacy `items` stats and mission levels are unchanged and still drive the game.
