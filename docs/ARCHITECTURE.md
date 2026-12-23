@@ -216,8 +216,9 @@ AreaMap.enter() (launch) ─▶ progress.recordTrip(session)   (where she went l
 - After the first mission the suggestion is a trip (`suggestTrip`): the rocket, or the harbour when her last session
   went to space. That is `lastTrip` (`{ id, areas }`, saved as she sets off, so a session with no finished mission is
   remembered without being listed), or, when a later session is in `sessions.recent`, a space game among its
-  `missions`. A save without `lastTrip` means no trip yet. No trip once she has been on one in this session
-  (`launched`), or while `attention` is not `ok`.
+  `missions`. A save without `lastTrip` is judged
+  by that last saved session alone. No trip once she has been on one in this session (`launched`), or while
+  `attention` is not `ok`.
 - Mission lengths come from GAME.md (`rounds`), following the brief: Kitty Park 4, Balloon Hill 2–3, Name Train 1 word,
   Cone Road 3, River 1–2 crossings, Treat House 3, Lookout 1–2 trips. A "good run" is now ≥ 65% first try (2 of 3).
 
