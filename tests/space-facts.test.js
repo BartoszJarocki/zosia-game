@@ -53,7 +53,7 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
-const { Space, ROAD_ORDER, LAYOUT, makeSpacePlace } = await import('../src/scenes/space.js');
+const { Space, ROAD_ORDER, LAYOUTS, makeSpacePlace } = await import('../src/scenes/space.js');
 const { FACT_SHOWS } = await import('../src/world/space-facts.js');
 const { unlockAudio } = await import('../src/audio.js');
 const { camera } = await import('../src/engine.js');
@@ -276,7 +276,7 @@ test('at the first stop of a trip Chase says one line more, and the picture runs
   const comet = () => place(ball(s, 'comet')[0]);
   for (let i = 0, last = comet(); i < 100; i++) {
     await play(s, 0.05, 0.05);
-    assert.ok(comet().distanceTo(last) < 0.2 * LAYOUT.comet.r, `the comet jumps ${i * 0.05} s later`);
+    assert.ok(comet().distanceTo(last) < 0.2 * LAYOUTS.landscape.comet.r, `the comet jumps ${i * 0.05} s later`);
     last = comet();
   }
   assert.deepEqual(heard.map((h) => h.line), [...SPACE_FACTS.comet.slice(0, 2), ...SPACE_LINES.more]);
@@ -511,7 +511,7 @@ test('one rock comes down from outside on Mercury and leaves one crater where it
   await land(s, 'mercury');
   const before = seen(s.scene), fresh = () => [...seen(s.scene)].filter((o) => !before.has(o) && !before.has(o.parent));
   await next();
-  const rocks = new Set(), depth = () => place([...rocks][0]).distanceTo(stop.position) / LAYOUT.mercury.r;
+  const rocks = new Set(), depth = () => place([...rocks][0]).distanceTo(stop.position) / LAYOUTS.landscape.mercury.r;
   let hit;
   for (let i = 0; i < 200 && (i < 10 || depth() > 1.1); i++) {
     await play(s, 0.02, 0.02);
@@ -615,7 +615,7 @@ test('ice and rocks fill the rings of Saturn; a block of ice stops beside a hous
   const ring = [...seen(s.bodies.saturn)].find((o) => o.geometry?.type === 'RingGeometry'), at = new THREE.Matrix4();
   for (let i = 0; i < pieces.count; i++) {
     pieces.getMatrixAt(i, at);
-    assert.ok(Math.abs(ring.worldToLocal(new THREE.Vector3().setFromMatrixPosition(at.premultiply(pieces.matrixWorld))).z) < 0.1 * LAYOUT.saturn.r, 'a piece lies outside the rings');
+    assert.ok(Math.abs(ring.worldToLocal(new THREE.Vector3().setFromMatrixPosition(at.premultiply(pieces.matrixWorld))).z) < 0.1 * LAYOUTS.landscape.saturn.r, 'a piece lies outside the rings');
   }
   await next();
   await play(s, 4);
@@ -666,7 +666,7 @@ test("Neptune's wind blows against its turn", async () => {
   const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(globe.parent.getWorldQuaternion(new THREE.Quaternion())), arm = (o) => spots(o)[400].sub(stop.position);
   const streaks = parts(s), all = [globe, ...streaks], from = all.map(arm);
   for (const streak of streaks) {
-    const heights = spots(streak).map((p) => p.sub(stop.position).dot(axis) / LAYOUT.neptune.r);
+    const heights = spots(streak).map((p) => p.sub(stop.position).dot(axis) / LAYOUTS.landscape.neptune.r);
     assert.ok(Math.max(...heights) - Math.min(...heights) < 0.1, 'a wind does not blow along the stripes');
   }
   await play(s, 0.05, 0.05);

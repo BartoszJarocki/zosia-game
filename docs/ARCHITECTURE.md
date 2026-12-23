@@ -29,6 +29,7 @@ Tests: `npm test` (Node's built-in runner, `tests/`).
   and lights, clears all tweens, then `enter()` → `collect()` (finds `userData.tick` objects) → `optimizeScene()` → post-processing setup.
 - **What stays on the GPU:** a texture marked with `keep()` (textures.js) survives scene changes; use it for what is made once and the island draws (its faces, fur, ground, water ripples). A dropped scene frees every other texture on its materials, and `releaseTextures()` forgets the cached faces nobody kept. The stars behind the space games are painted once (`starField()` in world/space-art.js, 8 MB of canvas); nine games put them on the GPU with `spaceSky(scene)`, the Telescope with its own clone of `starField()`, and each takes them off when she leaves, because the upload is cheap and the memory is not. The one sky mesh of `spaceSky()` also comes out of the scene then (`Mission.exit`), or it would hold the whole left game in memory.
 - **What she sees with a space fact:** `FACT_SHOWS` in world/space-facts.js names a builder for each fact that has a picture. Add a row there and `Space.showFact()` builds it on first use, keeps it for the trip, moves it and takes it away with the fact. Its planets are copies of the map's own (`copy(kind)`), so they add no texture.
+- **The Kosmos map in two shapes:** `LAYOUTS` in scenes/space.js has one table per shape of screen, and `layoutFor(width, height)` picks it (wider than tall is landscape, square is portrait, as the CSS does). Both hold the same stops at the same sizes, so a turn only moves them: `Space.lay()` puts the planets on the other road and builds that road again, freeing the old one's geometry. It is idempotent, so the several resize events of one turn build one road. While a close-up is on screen, `lay` waits for `showMap()`, and the camera moves with the planet.
 - `main.js` wraps every switch in `pawWipe()` (`game.hub()`, `game.startMission(kind)`); the wipe ignores requests while running.
 - **Stage** (engine.js): `scene`, `view {pos, look, minWidth}` (camera framing, read every frame), `post` (tilt-shift settings and an optional `bloom()` predicate evaluated each frame),
   `tappable(obj, fn)` / `untap`, `onUpdate(fn)` (returns an unsubscribe), `update(dt, t)`.
@@ -114,7 +115,7 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 
 ## Reusable helpers worth keeping
 
-`animate(ms, fn, ease)`, `wait`, `hop` (squash & stretch), `wiggle`, `Mission.success/hint/jumpTo/dropIn`,
+`animate(ms, fn, ease)`, `wait`, `hop` (squash & stretch; it ends where the thing has been moved to meanwhile), `wiggle`, `Mission.success/hint/jumpTo/dropIn`,
 `sparkle/fireworks/dust`, `ui.bubble` modes (big, dots, word+at, seq, passthrough), `pickTarget`, `distractors`
 (lookalike-aware), `numberChoices` (±1 neighbours), `parseGame` (pure, testable).
 

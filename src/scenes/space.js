@@ -7,6 +7,7 @@ import { makeCloud } from '../world/nature.js';
 import { makeRocket, makeLaunchPad } from '../world/rocket.js';
 import { FACT_SHOWS } from '../world/space-facts.js';
 import { sparkle } from '../fx/particles.js';
+import { bakeInside } from '../fx/optimize.js';
 import { say, sfx, hush, unlockAudio } from '../audio.js';
 import { SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS } from '../lang/pl.js';
 import { PLANETS } from '../levels/telescope.js';
@@ -98,7 +99,7 @@ export function makeBlackHole(face, R) {
   return g;
 }
 
-export const LAYOUT = {
+const LANDSCAPE = {
   sun: { at: [-20, 0, 13], r: 2.7, disc: 3.8 },
   mercury: { at: [-11.5, 0, 13], r: 2.18, disc: 2.9 },
   venus: { at: [-3.5, 0, 13], r: 2.18, disc: 3 },
@@ -114,15 +115,7 @@ export const LAYOUT = {
   comet: { at: [30, 0, -19], r: 1.8, disc: 3.6, far: true },
   stars: { at: [33, 0, -5], r: 2.4, disc: 4, far: true },
 };
-export const ROAD_ORDER = Object.keys(LAYOUT);
-
-export function checkLayout(kinds = placesIn('space'), layout = LAYOUT) {
-  for (const kind of kinds) {
-    if (PLACES[kind]?.stop === false) continue;
-    if (!layout[kind]) throw new Error(`Missing space layout for ${kind}`);
-  }
-}
-checkLayout();
+export const ROAD_ORDER = Object.keys(LANDSCAPE);
 
 const PAD_VIEW = { pos: new THREE.Vector3(0, 7, 16), look: new THREE.Vector3(-0.7, 2.5, 0), minWidth: 12 };
 const RINGS = {
@@ -138,22 +131,62 @@ const MAP_FACE = mapAim.quaternion.clone();
 const MAP_RIGHT = new THREE.Vector3(1, 0, 0).applyQuaternion(MAP_FACE);
 const MAP_UP = new THREE.Vector3(0, 1, 0).applyQuaternion(MAP_FACE);
 const MAP_FORWARD = forward(MAP_FACE);
-const bodyPosition = (kind) => new THREE.Vector3(LAYOUT[kind].at[0], LAYOUT[kind].r * 0.55, LAYOUT[kind].at[2]);
-const footprint = (kind) => LAYOUT[kind].r * (RINGS[kind]?.ring.outer ?? ({ blackhole: 2.4, comet: 2, stars: 1.3 }[kind] || 1));
-const starPosition = (kind) => bodyPosition(kind).addScaledVector(MAP_UP, footprint(kind) + 1.4);
 
-function labelPosition(kind) {
-  const edge = kind === 'uranus' ? footprint(kind) : Math.max(2.4, LAYOUT[kind].r * 1.15);
-  return bodyPosition(kind).addScaledVector(MAP_UP, -edge - 0.96);
+// Held upright, per stop: where it is (right and up from the middle) and where the rocket waits, as right and up from the stop.
+// The road winds up a plane that faces her, so a stop at the top is as big as one at the bottom.
+// A lifted name sits higher under its stop, to leave room for the suggestion star of the stop below.
+const UPRIGHT = {
+  sun: { at: [-5.5, -20], park: [-4.2, 0] },
+  mercury: { at: [4.5, -18.5], park: [-3.8, 0] },
+  venus: { at: [10, -11.5], park: [-3.8, 0] },
+  earth: { at: [0.5, -10], park: [-3.8, 0] },
+  moon: { at: [-9.5, -11.5], park: [-3.8, 0] },
+  mars: { at: [-10.5, -2.5], park: [-3.8, 0] },
+  jupiter: { at: [-1, -0.5], park: [-4.4, 1.2] },
+  saturn: { at: [9, -1.5], park: [-2.4, 3.8] },
+  uranus: { at: [10, 10], park: [-4, 0] },
+  neptune: { at: [0, 9], park: [-4.2, 0], lift: 0.6 },
+  pluto: { at: [-10, 10], park: [-4, 0] },
+  blackhole: { at: [-9.5, 19], park: [-2.4, 3.2], lift: 0.6 },
+  comet: { at: [0.5, 18.5], park: [-3.4, 0] },
+  stars: { at: [10, 18], park: [4.4, 0], lift: 1.6 },
+};
+
+/** One table for each shape of screen, with the same stops in the same order, each as big in both. */
+export const LAYOUTS = {
+  landscape: LANDSCAPE,
+  portrait: Object.fromEntries(Object.entries(UPRIGHT).map(([kind, { at: [right, up], park, lift = 0 }]) => {
+    const { r, far } = LANDSCAPE[kind];
+    // Rows are close, so the clear ground round a stop, its room on screen and the height of its star follow its ball, not its ring or glow.
+    return [kind, { r, far, disc: r, room: 1.45 * r, star: r + 1.2, park, lift, at: [right, MAP_UP.y * up, MAP_UP.z * up] }];
+  })),
+};
+export const layoutFor = (width, height) => (width > height ? LAYOUTS.landscape : LAYOUTS.portrait);
+
+export function checkLayout(kinds = placesIn('space'), layout = LAYOUTS.landscape) {
+  for (const kind of kinds) {
+    if (PLACES[kind]?.stop === false) continue;
+    if (!layout[kind]) throw new Error(`Missing space layout for ${kind}`);
+  }
+}
+Object.values(LAYOUTS).forEach((layout) => checkLayout(undefined, layout));
+
+const bodyPosition = (kind, layout) => new THREE.Vector3(layout[kind].at[0], layout[kind].at[1] + layout[kind].r * 0.55, layout[kind].at[2]);
+const footprint = (kind) => LANDSCAPE[kind].r * (RINGS[kind]?.ring.outer ?? ({ blackhole: 2.4, comet: 2, stars: 1.3 }[kind] || 1));
+const starPosition = (kind, layout) => bodyPosition(kind, layout).addScaledVector(MAP_UP, layout[kind].star ?? footprint(kind) + 1.4);
+
+function labelPosition(kind, layout) {
+  const edge = kind === 'uranus' ? footprint(kind) : Math.max(2.4, layout[kind].r * 1.15);
+  return bodyPosition(kind, layout).addScaledVector(MAP_UP, (layout[kind].lift || 0) - edge - 0.96);
 }
 
-function mapLabels(view) {
+function mapLabels(view, layout) {
   const projection = new THREE.PerspectiveCamera(camera.fov, innerWidth / innerHeight, 0.1, 500);
   projection.position.copy(view.pos);
   projection.lookAt(view.look);
   projection.updateMatrixWorld();
   return ROAD_ORDER.map((kind) => {
-    const p = labelPosition(kind).project(projection);
+    const p = labelPosition(kind, layout).project(projection);
     return { kind, x: (1 + p.x) * 50, y: (1 - p.y) * 50 };
   });
 }
@@ -168,41 +201,43 @@ function faceBox(center, x, y, z = 0) {
   return corners(new THREE.Vector3(-x, -y, -z), new THREE.Vector3(x, y, z)).map((p) => p.applyQuaternion(MAP_FACE).add(center));
 }
 
-function discPoints(kind) {
-  const { at, disc } = LAYOUT[kind], r = disc + 0.18;
-  return corners(new THREE.Vector3(at[0] - r, -0.06, at[2] - r), new THREE.Vector3(at[0] + r, 0, at[2] + r));
+function discPoints(kind, layout) {
+  const { at, disc } = layout[kind], r = disc + 0.18;
+  return corners(new THREE.Vector3(at[0] - r, at[1] - 0.06, at[2] - r), new THREE.Vector3(at[0] + r, at[1], at[2] + r));
 }
 
-export function parkedPosition(kind) {
-  const center = bodyPosition(kind);
+export function parkedPosition(kind, layout = LAYOUTS.landscape) {
+  const center = bodyPosition(kind, layout);
+  const beside = (right, up) => center.clone().addScaledVector(MAP_RIGHT, right).addScaledVector(MAP_UP, up);
+  if (layout[kind].park) return beside(...layout[kind].park);
   const obstacles = ROAD_ORDER.flatMap((k) => [
-    discPoints(k), faceBox(bodyPosition(k), footprint(k), footprint(k)),
-    faceBox(starPosition(k), 1.1, 1.3), faceBox(labelPosition(k), k === 'blackhole' ? 5 : 3.2, 1.1),
+    discPoints(k, layout), faceBox(bodyPosition(k, layout), footprint(k), footprint(k)),
+    faceBox(starPosition(k, layout), 1.1, 1.3), faceBox(labelPosition(k, layout), k === 'blackhole' ? 5 : 3.2, 1.1),
   ]).map((points) => {
     const xs = points.map((p) => p.dot(MAP_RIGHT)), ys = points.map((p) => p.dot(MAP_UP));
     return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
   });
-  for (let radius = LAYOUT[kind].disc + 1.8; ; radius += 0.5) {
+  for (let radius = layout[kind].disc + 1.8; ; radius += 0.5) {
     for (const angle of [0, Math.PI, Math.PI / 4, 3 * Math.PI / 4, -Math.PI / 4, -3 * Math.PI / 4]) {
-      const p = center.clone().addScaledVector(MAP_RIGHT, Math.cos(angle) * radius).addScaledVector(MAP_UP, Math.sin(angle) * radius);
+      const p = beside(Math.cos(angle) * radius, Math.sin(angle) * radius);
       const x = p.dot(MAP_RIGHT), y = p.dot(MAP_UP);
       if (obstacles.every((b) => x + 1.8 < b.left || x - 1.8 > b.right || y + 2.2 < b.bottom || y - 2.2 > b.top)) return p;
     }
   }
 }
 
-export function mapPoints(here = 'earth', suggested = null) {
+export function mapPoints(here = 'earth', suggested = null, layout = LAYOUTS.landscape) {
   const points = ROAD_ORDER.flatMap((kind) => {
-    const r = Math.max(footprint(kind), LAYOUT[kind].r * (kind === 'sun' ? 2.5 : kind === 'comet' ? 3 : 1.45));
-    return [...discPoints(kind), ...faceBox(bodyPosition(kind), r, r, LAYOUT[kind].r)];
+    const r = Math.max(footprint(kind), layout[kind].room ?? layout[kind].r * (kind === 'sun' ? 2.5 : kind === 'comet' ? 3 : 1.45));
+    return [...discPoints(kind, layout), ...faceBox(bodyPosition(kind, layout), r, r, layout[kind].r)];
   });
-  points.push(...faceBox(parkedPosition(here), 1.2, 1.6, 0.8));
-  if (suggested && PLACES[suggested]?.stop !== false) points.push(...faceBox(starPosition(suggested), 0.9, 1.1, 0.2));
+  points.push(...faceBox(parkedPosition(here, layout), 1.2, 1.6, 0.8));
+  if (suggested && PLACES[suggested]?.stop !== false) points.push(...faceBox(starPosition(suggested, layout), 0.9, 1.1, 0.2));
   return points;
 }
 
 export function mapView(width, height, here = 'earth', suggested = null, fov = 42) {
-  return fitView(mapPoints(here, suggested), width, height, MAP_FACE, MAP_FORWARD, fov);
+  return fitView(mapPoints(here, suggested, layoutFor(width, height)), width, height, MAP_FACE, MAP_FORWARD, fov);
 }
 
 function makeSun(r) {
@@ -274,7 +309,7 @@ function addSpace(scene) {
   scene.add(light, rim);
 }
 
-function buildRoad(curve) {
+function buildRoad(curve, layout) {
   const g = new THREE.Group();
   g.userData.bakeInside = true;
   const lastPlanet = ROAD_ORDER.indexOf('neptune') / (ROAD_ORDER.length - 1);
@@ -283,7 +318,7 @@ function buildRoad(curve) {
     const t = curve.getTangentAt(i / n);
     const side = new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(0.16);
     const p = points[i];
-    pos.push(p.x + side.x, -0.06, p.z + side.z, p.x - side.x, -0.06, p.z - side.z);
+    pos.push(p.x + side.x, p.y - 0.06, p.z + side.z, p.x - side.x, p.y - 0.06, p.z - side.z);
     if (i < n && curve.getUtoTmapping((i + 1) / n) <= lastPlanet) {
       idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     }
@@ -295,18 +330,24 @@ function buildRoad(curve) {
   g.add(mesh(lane, new THREE.MeshBasicMaterial({ color: '#959ee8', side: THREE.DoubleSide }), { shadow: false }));
   const starGeo = new THREE.ShapeGeometry(starShape(0.39, 0.19));
   const starMat = new THREE.MeshBasicMaterial({ color: '#ffde78', side: THREE.DoubleSide });
+  // Held upright the road climbs, so its stars face her (lying flat, the lane would cut them), and past Neptune it is a
+  // line of big round beads: the small soft dots were lost among the stars of the sky.
+  const upright = layout === LAYOUTS.portrait;
+  const bead = upright && new THREE.CircleGeometry(0.2, 16), beadMat = upright && new THREE.MeshBasicMaterial({ color: '#c4e6ff' });
   const len = curve.getLength(), dots = [];
-  for (let d = 0.5; d < len; d += 1.57) {
+  const beyond = (d) => curve.getUtoTmapping(d / len) > lastPlanet;
+  for (let d = 0.5; d < len; d += upright && beyond(d) ? 0.8 : 1.57) {
     const p = curve.getPointAt(d / len);
-    if (Object.values(LAYOUT).some((s) => p.distanceTo(new THREE.Vector3(...s.at)) < s.disc)) continue;
-    if (curve.getUtoTmapping(d / len) > lastPlanet) {
-      dots.push(p.x, 0.02, p.z);
-      continue;
-    }
-    g.add(mesh(starGeo, starMat, { x: p.x, y: 0.02, z: p.z, rx: -Math.PI / 2, rz: d * 0.3, shadow: false }));
+    if (Object.values(layout).some((s) => p.distanceTo(new THREE.Vector3(...s.at)) < s.disc)) continue;
+    const at = { x: p.x, y: p.y + 0.02, z: p.z, rx: upright ? mapAim.rotation.x : -Math.PI / 2, shadow: false };
+    if (!beyond(d)) g.add(mesh(starGeo, starMat, { ...at, rz: d * 0.3 }));
+    else if (upright) g.add(mesh(bead, beadMat, at));
+    else dots.push(at.x, at.y, at.z);
   }
-  g.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)),
-    new THREE.PointsMaterial({ color: '#c4e6ff', size: 7, sizeAttenuation: false, map: halo(), transparent: true, depthWrite: false })));
+  if (dots.length) {
+    g.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)),
+      new THREE.PointsMaterial({ color: '#c4e6ff', size: 7, sizeAttenuation: false, map: halo(), transparent: true, depthWrite: false })));
+  }
   g.position.addScaledVector(MAP_FORWARD, -4);
   return g;
 }
@@ -346,7 +387,7 @@ const SPACE = {
   home: 'earth',
   visitFirst: true,
   order: ROAD_ORDER,
-  layout: LAYOUT,
+  layout: LAYOUTS.landscape,
   lines: SPACE_LINES,
   to: SPACE_TO,
   facts: SPACE_FACTS,
@@ -367,15 +408,50 @@ export class Space extends AreaMap {
 
   orient() { return { face: MAP_FACE.clone(), right: MAP_RIGHT.clone(), up: MAP_UP.clone() }; }
 
+  enter() {
+    this.layout = layoutFor(innerWidth, innerHeight);
+    super.enter();
+  }
+
   makeRoad(curve) {
     this.map.add(makeSky());
-    return buildRoad(curve);
+    return buildRoad(curve, this.layout);
+  }
+
+  /** The same stops on the road for this shape of screen. The planets move as they are, and only the road is built again. */
+  lay(layout) {
+    if (layout === this.layout) return false;
+    this.layout = layout;
+    for (const [kind, body] of Object.entries(this.bodies)) body.position.copy(bodyPosition(kind, layout));
+    this.curve = this.makeCurve();
+    const road = buildRoad(this.curve, layout);
+    bakeInside(road);
+    road.visible = this.road.visible;
+    this.road.removeFromParent();
+    this.road.traverse((o) => o.geometry?.dispose());
+    this.map.add(this.road = road);
+    return true;
+  }
+
+  /**
+   * She turned the iPad. A visit shows one planet alone, so the map behind it waits until she leaves (showMap):
+   * her planet and its picture stay where they are.
+   */
+  reshape() {
+    if (!this.road.visible || !this.lay(layoutFor(innerWidth, innerHeight))) return;
+    // (on the launch pad the rocket is not on the road. In flight it goes on along the new road from where it has
+    // got to, or waits there for her line to end)
+    if (this.state !== 'launch') {
+      if (this.rocket.userData.flame.visible) this.positionVehicle(this.routeIndex);
+      else this.parkVehicle();
+    }
+    if (this.state === 'returning' && !this.cameraMove) this.view = this.viewFor(innerWidth, innerHeight, this.at, this.suggested);
   }
 
   makeStop(kind) {
-    const { r, at } = LAYOUT[kind];
+    const { r } = this.layout[kind];
     const g = makeSpacePlace(kind, this.face, r);
-    g.position.set(at[0], r * 0.55, at[2]);
+    g.position.copy(bodyPosition(kind, this.layout));
     if (kind === 'earth') {
       const home = makeHome({ scale: r * 0.3 });
       home.quaternion.copy(this.face);
@@ -388,7 +464,7 @@ export class Space extends AreaMap {
   makeBadge(kind, stop) {
     const badge = super.makeBadge(kind, stop);
     if (!badge) return null;
-    const r = LAYOUT[kind].r;
+    const r = this.layout[kind].r;
     const left = kind === 'saturn' ? 1.36 : kind === 'stars' ? 1.15 : 0.83;
     badge.position.copy(this.right).multiplyScalar(-left * r).addScaledVector(this.up, -0.65 * r).addScaledVector(MAP_FORWARD, stop.userData.foot);
     badge.scale.setScalar(Math.max(1.9, 0.85 * r));
@@ -422,9 +498,9 @@ export class Space extends AreaMap {
 
   viewFor(width, height, here, suggested) { return mapView(width, height, here, suggested, camera.fov); }
 
-  parkedPosition(kind) { return parkedPosition(kind); }
+  parkedPosition(kind) { return parkedPosition(kind, this.layout); }
 
-  suggestionPosition(kind) { return starPosition(kind); }
+  suggestionPosition(kind) { return starPosition(kind, this.layout); }
 
   positionVehicle(index) {
     this.routeIndex = index;
@@ -449,6 +525,12 @@ export class Space extends AreaMap {
     this.hud = null;
     this.clearShow();
     if (this.marker) this.marker.visible = true;
+    const planet = this.bodies[this.at], from = planet.position.clone();
+    if (this.lay(layoutFor(innerWidth, innerHeight))) { // (turned during the visit: the camera goes with her planet, so it does not jump)
+      const moved = planet.position.clone().sub(from);
+      this.view.pos.add(moved);
+      this.view.look.add(moved);
+    }
     super.showMap();
   }
 
@@ -490,7 +572,7 @@ export class Space extends AreaMap {
           if (o.geometry === spinner.geometry) o.rotation.set(0, 0, 0); // (the side she knows it by: Africa and Europe, the red storm)
         });
         inner.quaternion.copy(upright);
-        inner.scale.setScalar(1 / LAYOUT[k].r);
+        inner.scale.setScalar(1 / this.layout[k].r);
         return copy.add(inner);
       },
     };
@@ -528,7 +610,7 @@ export class Space extends AreaMap {
 
   /** On a narrow screen a wide picture shrinks until it fits. */
   fitShow() {
-    const { r } = LAYOUT[this.visiting], { wide = 0 } = this.show.userData;
+    const { r } = this.layout[this.visiting], { wide = 0 } = this.show.userData;
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(this.view.look) * camera.aspect / r;
     this.frame.scale.setScalar(r * Math.min(1, half / wide));
   }
@@ -544,8 +626,8 @@ export class Space extends AreaMap {
       const glow = body.children.find((o) => o.isSprite);
       animate(1100, (t) => { glow.material.opacity = 0.28 + Math.sin(t * Math.PI) * 0.22; });
     } else {
-      hop(body, LAYOUT[kind].r * 0.12, 600);
-      sparkle(this, body.position.clone().addScaledVector(forward(this.face), LAYOUT[kind].r * 1.2), { count: 8, size: 0.15, speed: 1.5 });
+      hop(body, this.layout[kind].r * 0.12, 600);
+      sparkle(this, body.position.clone().addScaledVector(forward(this.face), this.layout[kind].r * 1.2), { count: 8, size: 0.15, speed: 1.5 });
     }
   }
 
@@ -555,7 +637,7 @@ export class Space extends AreaMap {
     const nextPlanet = index < 0 ? null : ORBIT[index + 1];
     const active = () => this.alive && this.visiting === stop && !this.cameraMove;
     this.hud = spaceHud({
-      labels: stop ? null : mapLabels(this.view), onStop: (kind) => this.tapStop(kind),
+      labels: stop ? null : mapLabels(this.view, this.layout), onStop: (kind) => this.tapStop(kind),
       stop, orbit: ORBIT, nextPlanet, visiting: !!stop, suggested: this.suggested === 'telescope',
       onHome: () => this.returnHome(), onBack: () => this.backToMap(), onTelescope: () => this.openTelescope(),
       onNext: () => {

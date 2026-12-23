@@ -497,8 +497,13 @@ svg { display: block; }
 }
 .space-name:active { color: #ffde5c; }
 @media (max-aspect-ratio: 1/1) {
-  .space-name { font-size: 2vw; }
-  .space-map .space-heading { top: 12vh; }
+  /* held upright the top of the road reaches up to the title, so it sits level with the corner buttons */
+  .space-map .space-heading { top: max(1.6vh, env(safe-area-inset-top)); }
+  .space-map .space-heading h1 { font-size: min(6.8vmin, 5.6vh, 72px); }
+  .space-name { font-size: 2.4vw; }
+  /* a tap just beside a name is for that stop. Uranus's name sits low, under its ring, close to Saturn: also below it */
+  .space-name::after { content: ''; position: absolute; inset: 0 -.8em; }
+  .space-name[data-stop=uranus]::after { bottom: -.65em; }
   .planet-order { font-size: min(6vw, 54px); }
 }
 @media (max-width: 580px) {

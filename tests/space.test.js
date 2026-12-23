@@ -23,15 +23,17 @@ const boundary = registerHooks({
     return key ? { format: 'module', source: sources[key], shortCircuit: true } : next(url, context);
   },
 });
-const { Space, LAYOUT, ROAD_ORDER, MOVES, checkLayout, nextState, mapView, mapPoints } = await import('../src/scenes/space.js');
+const { Space, LAYOUTS, layoutFor, ROAD_ORDER, MOVES, checkLayout, nextState, mapView, mapPoints, parkedPosition } = await import('../src/scenes/space.js');
 boundary.deregister();
 
 test('the road puts the Moon next to Earth and distant stops after Pluto', () => {
   assert.deepEqual(ROAD_ORDER, ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'blackhole', 'comet', 'stars']);
-  assert.deepEqual(ROAD_ORDER.filter((k) => LAYOUT[k].far), ['blackhole', 'comet', 'stars']);
-  assert.doesNotThrow(() => checkLayout(placesIn('space')));
+  for (const layout of Object.values(LAYOUTS)) {
+    assert.deepEqual(ROAD_ORDER.filter((k) => layout[k].far), ['blackhole', 'comet', 'stars']);
+    assert.doesNotThrow(() => checkLayout(placesIn('space'), layout));
+  }
   assert.doesNotThrow(() => checkLayout(['telescope'], {})); // (the telescope is in the rocket, not on the road)
-  assert.throws(() => checkLayout(['moon', 'jupiter'], { moon: LAYOUT.moon }), { message: 'Missing space layout for jupiter' });
+  assert.throws(() => checkLayout(['moon', 'jupiter'], { moon: LAYOUTS.portrait.moon }), { message: 'Missing space layout for jupiter' });
   assert.throws(() => checkLayout(['moon'], {}), { message: 'Missing space layout for moon' });
 });
 
@@ -105,14 +107,14 @@ test('every launch, flight and fact has a recording for devices without Polish s
 });
 
 test('the far places sit to the right and visible planet spheres meet their landscape size targets', () => {
-  assert.deepEqual(['blackhole', 'comet', 'stars'].map((k) => LAYOUT[k].at), [[17, 0, -23], [30, 0, -19], [33, 0, -5]]);
+  assert.deepEqual(['blackhole', 'comet', 'stars'].map((k) => LAYOUTS.landscape[k].at), [[17, 0, -23], [30, 0, -19], [33, 0, -5]]);
   const width = 1180, height = 820;
   const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 500);
   for (const here of ROAD_ORDER) for (const suggested of [null, ...ROAD_ORDER]) {
     const view = mapView(width, height, here, suggested);
     camera.position.copy(view.pos); camera.lookAt(view.look); camera.updateMatrixWorld(true);
     for (const kind of ROAD_ORDER.slice(0, 11)) {
-      const { r, at } = LAYOUT[kind];
+      const { r, at } = LAYOUTS.landscape[kind];
       const vertices = new THREE.SphereGeometry(r, 64, 40).getAttribute('position');
       const xs = Array.from({ length: vertices.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(vertices, i)
         .add(new THREE.Vector3(at[0], r * 0.55, at[2])).project(camera).x);
@@ -123,8 +125,81 @@ test('the far places sit to the right and visible planet spheres meet their land
 });
 
 
+// Both shapes of the iPad, and the narrow and square windows of Split View.
+const SCREENS = [[1180, 820], [1366, 1024], [820, 1180], [1024, 1366], [1024, 1024], [678, 1024], [507, 1024]];
+
+test('a screen wider than it is tall gets the landscape map, any other the upright one', () => {
+  assert.equal(layoutFor(1366, 1024), LAYOUTS.landscape);
+  assert.equal(layoutFor(1025, 1024), LAYOUTS.landscape);
+  for (const [width, height] of [[1024, 1024], [1024, 1366], [820, 1180], [678, 1024], [507, 1024]]) {
+    assert.equal(layoutFor(width, height), LAYOUTS.portrait, `${width}x${height}`);
+  }
+});
+
+/** The camera and every stop on screen: its middle, the radius a tap reaches and the width of its ball. */
+function screen(width, height, here = 'earth') {
+  const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 500);
+  const view = mapView(width, height, here);
+  camera.position.copy(view.pos);
+  camera.lookAt(view.look);
+  camera.updateMatrixWorld(true);
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const rocket = parkedPosition(here, layoutFor(width, height)).project(camera);
+  const stops = Object.fromEntries(Object.entries(layoutFor(width, height)).map(([kind, stop]) => {
+    const position = new THREE.Vector3(stop.at[0], stop.at[1] + stop.r * 0.55, stop.at[2]);
+    const c = position.clone().project(camera);
+    const unit = Math.abs(position.add(right).project(camera).x - c.x) * width / 2;
+    const foot = stop.r * ({ saturn: 2.1, uranus: 1.75, blackhole: 2.4, comet: 2, stars: 1.3 }[kind] || 1);
+    return [kind, { x: (c.x + 1) * width / 2, y: (1 - c.y) * height / 2, r: Math.max(38, foot * unit), ball: 2 * stop.r * unit }];
+  }));
+  return Object.defineProperty(stops, 'rocket', { value: { x: (rocket.x + 1) * width / 2, y: (1 - rocket.y) * height / 2 } });
+}
+
+test('held upright the rocket waits beside its own stop, nearer to it than to any other', () => {
+  for (const [width, height] of [[1024, 1366], [820, 1180], [507, 1024]]) {
+    for (const here of ROAD_ORDER) {
+      const stops = screen(width, height, here);
+      const far = (kind) => Math.hypot(stops[kind].x - stops.rocket.x, stops[kind].y - stops.rocket.y);
+      const nearest = ROAD_ORDER.reduce((a, b) => (far(b) < far(a) ? b : a));
+      assert.equal(nearest, here, `${width}x${height}: the rocket for ${here} waits by ${nearest}`);
+    }
+  }
+});
+
+test('held upright the road climbs from the Sun at the bottom to the stars at the top and fills the screen', () => {
+  for (const [width, height] of [[1024, 1366], [820, 1180], [678, 1024], [1024, 1024]]) {
+    const stops = screen(width, height), size = `${width}x${height}`;
+    const lowest = Math.max(...ROAD_ORDER.map((k) => stops[k].y)), highest = Math.min(...ROAD_ORDER.map((k) => stops[k].y));
+    assert.ok(stops.sun.y > lowest - stops.sun.r, `${size}: the Sun starts at the bottom`);
+    assert.ok(stops.stars.y < highest + stops.stars.r, `${size}: the stars end at the top`);
+    for (let i = 3; i < ROAD_ORDER.length; i++) assert.ok(stops[ROAD_ORDER[i]].y < stops[ROAD_ORDER[i - 3]].y, `${size}: ${ROAD_ORDER[i]} is above ${ROAD_ORDER[i - 3]}`);
+    assert.ok((lowest - highest + stops.sun.r + stops.stars.r) / height >= 0.75, `${size}: the stops use the height`);
+  }
+});
+
+test('held upright every planet, the Sun and the Moon are at least 70 px across on a 1024x1366 screen', () => {
+  const stops = screen(1024, 1366);
+  for (const kind of ROAD_ORDER.slice(0, 11)) assert.ok(stops[kind].ball >= 70, `${kind} ball ${stops[kind].ball.toFixed(1)} px`);
+  for (const kind of ROAD_ORDER) assert.ok(stops[kind].r * 2 >= 70, `${kind} tap`);
+});
+
+test('held upright the home button, the paw and the telescope in the corners cover no stop', () => {
+  for (const [width, height] of [[1024, 1366], [820, 1180], [678, 1024]]) {
+    const btn = Math.min(96, 0.11 * width);
+    const buttons = [[16, 14, btn], [width - 16 - btn, 14, btn], [width - 124, height - 124, 100]];
+    const stops = screen(width, height);
+    for (const [left, top, size] of buttons) {
+      for (const kind of ROAD_ORDER) {
+        const { x, y, ball } = stops[kind];
+        const dx = x - Math.max(left, Math.min(x, left + size)), dy = y - Math.max(top, Math.min(y, top + size));
+        assert.ok(Math.hypot(dx, dy) > ball / 2, `${width}x${height}: ${kind} under the button at ${left},${top}`);
+      }
+    }
+  }
+});
+
 test('all stops fit the requested iPads with separate targets at least 70 pixels across', () => {
-  for (const [width, height] of [[1180, 820], [1366, 1024], [820, 1180]]) {
+  for (const [width, height] of SCREENS) {
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 500);
     const { pos, look, minWidth } = mapView(width, height);
     const direction = pos.clone().sub(look);
@@ -134,8 +209,8 @@ test('all stops fit the requested iPads with separate targets at least 70 pixels
     camera.lookAt(look);
     camera.updateMatrixWorld(true);
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-    const circles = Object.entries(LAYOUT).map(([kind, stop]) => {
-      const position = new THREE.Vector3(stop.at[0], stop.r * 0.55, stop.at[2]);
+    const circles = Object.entries(layoutFor(width, height)).map(([kind, stop]) => {
+      const position = new THREE.Vector3(stop.at[0], stop.at[1] + stop.r * 0.55, stop.at[2]);
       const c = position.clone().project(camera);
       const e = position.add(right).project(camera);
       const foot = stop.r * ({ saturn: 2.1, uranus: 1.75, blackhole: 2.4, comet: 2, stars: 1.3 }[kind] || 1);
@@ -153,14 +228,14 @@ test('all stops fit the requested iPads with separate targets at least 70 pixels
 });
 
 test('content, parking and the full suggestion bounce have six percent margins at every stop', () => {
-  for (const [width, height] of [[1180, 820], [1366, 1024], [820, 1180]]) {
+  for (const [width, height] of SCREENS) {
     for (const here of ROAD_ORDER) for (const suggested of [null, ...ROAD_ORDER]) {
       const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 500);
       const view = mapView(width, height, here, suggested);
       camera.position.copy(view.pos);
       camera.lookAt(view.look);
       camera.updateMatrixWorld(true);
-      for (const point of mapPoints(here, suggested)) {
+      for (const point of mapPoints(here, suggested, layoutFor(width, height))) {
         point.project(camera);
         assert.ok(Math.abs(point.x) <= 0.880001 && Math.abs(point.y) <= 0.880001, `${width}x${height}: ${here}, ${suggested}`);
       }

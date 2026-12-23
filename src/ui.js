@@ -221,7 +221,7 @@ function spaceMap(hud, { labels, onStop }) {
   const map = el('<div class="space-map"><div class="space-heading"><h1>Kosmos</h1></div></div>');
   for (const { kind, x, y } of labels) {
     const n = PLANETS.indexOf(kind) + 1;
-    const label = el(`<button class="space-name" style="left:${x}%;top:${y}%">
+    const label = el(`<button class="space-name" data-stop="${kind}" style="left:${x}%;top:${y}%">
       ${n ? `<b>${n}</b>` : ''}${spaceName(kind)}
     </button>`);
     press(label, () => onStop(kind));

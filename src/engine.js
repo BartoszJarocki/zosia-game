@@ -285,19 +285,26 @@ export function addSkyAndLights(scene, { top = '#4d9dde', horizon = '#d7f0ff', f
   return sun;
 }
 
-/** Hop with a little squash & stretch. Ignored while already hopping (so it never drifts upward). */
+/**
+ * Hop with a little squash & stretch. Ignored while already hopping (so it never drifts upward).
+ * It ends where the thing belongs by then: if something else moves or resizes it mid-air (the iPad turned, the rocket
+ * sent back to its stop), it hops on from there.
+ */
 export function hop(obj, height = 0.6, ms = 450) {
   if (obj.userData.hopping) return obj.userData.hopping;
-  const y0 = obj.position.y;
-  const s0 = obj.scale.clone();
+  let floor = obj.position.y, y = floor;
+  const size = obj.scale.clone(), drawn = size.clone();
+  const pose = (lift, st) => {
+    if (obj.position.y !== y) floor = obj.position.y;
+    if (!obj.scale.equals(drawn)) size.copy(obj.scale);
+    obj.position.y = y = floor + lift;
+    obj.scale.copy(drawn.set(size.x * (1 - st * 0.5), size.y * (1 + st), size.z * (1 - st * 0.5)));
+  };
   obj.userData.hopping = animate(ms, (t) => {
     const k = Math.sin(t * Math.PI);
-    obj.position.y = y0 + k * height;
-    const st = t < 0.12 ? -Math.sin((t / 0.12) * Math.PI) * 0.1 : k * 0.08; // crouch, then stretch
-    obj.scale.set(s0.x * (1 - st * 0.5), s0.y * (1 + st), s0.z * (1 - st * 0.5));
+    pose(k * height, t < 0.12 ? -Math.sin((t / 0.12) * Math.PI) * 0.1 : k * 0.08); // crouch, then stretch
   }, ease.linear).then(() => {
-    obj.position.y = y0;
-    obj.scale.copy(s0);
+    pose(0, 0);
     obj.userData.hopping = null;
   });
   return obj.userData.hopping;
