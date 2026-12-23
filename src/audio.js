@@ -220,14 +220,15 @@ export async function say(segments, onStart) {
   const parts = [segments].flat().filter(Boolean);
   globalThis.__sayLog?.push(parts.join(' ')); // tests: what was said (set window.__sayLog = [])
   const token = ++speakToken;
+  const heard = []; // the segments said to their end, which the promise resolves to: one cut off is not among them
   line = new Set(parts.map(keyFor));
   stopVoice();
   await manifestReady;
   if (document.hidden) { await shown(); if (token !== speakToken) return; } // (a line asked for while she's away waits for her)
   for (let i = 0; i < parts.length; i++) {
     const text = parts[i];
-    if (token !== speakToken) return;
-    if (i > 0) { await new Promise((r) => setTimeout(r, CONFIG.voicePause)); if (token !== speakToken) return; }
+    if (token !== speakToken) return heard;
+    if (i > 0) { heard.push(parts[i - 1]); await new Promise((r) => setTimeout(r, CONFIG.voicePause)); if (token !== speakToken) return heard; }
     const key = keyFor(text);
     if (ctx && clips.has(key)) {
       try {
@@ -241,6 +242,8 @@ export async function say(segments, onStart) {
     onStart?.(i);
     await said;
   }
+  if (token === speakToken) heard.push(parts.at(-1));
+  return heard;
 }
 
 function stopVoice() {

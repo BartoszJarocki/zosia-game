@@ -156,12 +156,9 @@ export class MoonMission extends Mission {
 
   async round(r) {
     this.plan ||= moonRounds(this.L);
-    if (r === 0) {
-      await this.landed;
-      if (!this.alive) return;
-      await this.say(T.moonStart());
-    }
+    if (r === 0) await this.greet(T.moonStart(), this.landed);
     if (!this.alive) return;
+    this.chase.visible = true; // (on a repeat visit she jumps with him while the rocket is still landing)
     this.chase.position.set(START, 0, -0.7);
     const task = this.windingDown && r === this.rounds - 1 ? this.plan.at(-1) : this.plan[r];
     this.task = task;

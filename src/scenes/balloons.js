@@ -6,7 +6,7 @@ import { makeWindmill, makeFence } from '../world/props.js';
 import { sparkle } from '../fx/particles.js';
 import { labelTexture, TILE_COLORS } from '../textures.js';
 import { letterName, showLetter } from '../config.js';
-import { say, sfx } from '../audio.js';
+import { sfx } from '../audio.js';
 import * as ui from '../ui.js';
 import { shuffle, pick } from '../util.js';
 import { T } from '../lang/pl.js';
@@ -147,7 +147,7 @@ export class BalloonsMission extends Mission {
             if (help) this.helped(help);
           }
           if (popped < this.L.targets) {
-            say([...this.yes(), ...T.number(popped)]);
+            this.say([...this.yes(), ...T.number(popped)]);
             return;
           }
           done = true;

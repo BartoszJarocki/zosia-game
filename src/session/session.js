@@ -42,6 +42,10 @@ export function missionDone(kind, now = Date.now()) {
   return result;
 }
 
+/** The openings (Mission.opening) she has heard to the end this sitting. A new session has none. */
+export const heardOpening = (id) => Boolean(getSession().openings?.includes(id));
+export function noteOpening(id) { (getSession().openings ||= []).push(id); }
+
 /** She tapped the bubble to hear the question again. */
 export function replayed() { noteReplay(getSession()); }
 

@@ -601,10 +601,8 @@ export class ShallowsMission extends Mission {
 
   async round(r) {
     this.plan ||= shallowsPlan(this.L);
-    if (r === 0) {
-      await this.say(T.shallowsStart());
-      if (!this.alive) return;
-    }
+    if (r === 0) await this.greet(T.shallowsStart());
+    if (!this.alive) return;
     const task = this.windingDown && r === this.rounds - 1 ? this.plan.at(-1) : this.plan[r];
     this.task = task;
     this.phase = 'entering';

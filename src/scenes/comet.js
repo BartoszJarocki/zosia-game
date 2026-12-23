@@ -6,7 +6,7 @@ import { spaceSky, surface } from '../world/space-art.js';
 import { sparkle } from '../fx/particles.js';
 import { labelTexture, texture } from '../textures.js';
 import { showLetter, letterWord } from '../config.js';
-import { say, sfx } from '../audio.js';
+import { sfx } from '../audio.js';
 import { T } from '../lang/pl.js';
 import { cometLetters, cometPlan, skyEdge } from '../levels/comet.js';
 import { ALL_LETTERS, LEVELS } from '../levels/data.js';
@@ -24,6 +24,10 @@ const TAIL = 2.8, GLOW = 1.05, LABEL = 0.6, NEAR = 0.3, SWAY = 0.3;
 const OUT_LEFT = TAIL + SWAY, OUT_RIGHT = GLOW + SWAY, READ = LABEL + NEAR + SWAY;
 const RAMP = 1.2, SURGE = 6;
 const smooth = (t) => t * t * (3 - 2 * t);
+// Two limits for a clip that never comes. Both are well over what is heard in a normal round: the praise is 4.5 s at
+// most and the letter after it 2.3 s.
+const DEAF_MAX_S = 10; // from the comets coming: after this they can be caught, heard or not
+const PRAISE_MAX_MS = 10000; // after this the praise holds back nothing
 // Four lanes, all below the speech bubble (it fills the top left, down to a third of the screen: a lane above these
 // passed under it, hid the comet and sent a tap on it to the bubble), clear of the rocket below them.
 // A comet is 1.16 tall, so 1.25 apart never touches.
@@ -147,6 +151,7 @@ export class CometMission extends Mission {
 
   glide(dt, t) {
     if (!this.comets.length) return;
+    this.waited += dt;
     const edges = this.edges();
     for (const c of this.comets) {
       const d = c.userData, edge = edges[d.lane], x = c.position.x;
@@ -166,6 +171,23 @@ export class CometMission extends Mission {
     else if (!on && c.userData.onTap) this.untap(c);
   }
 
+  /** It grows for a moment and settles back (its place is glide's, so its size is what moves). */
+  bounce(c) {
+    animate(260, (t) => c.scale.setScalar(1 + Math.sin(t * Math.PI) * 0.18), ease.linear);
+  }
+
+  /** The letter is heard: what she taps from now on is an answer. */
+  noteHeard(heard = []) {
+    super.noteHeard(heard);
+    if (heard.some((line) => this.letterLines?.includes(line))) this.knows = true;
+  }
+
+  /** Back with the letter still unheard (she left as it was said): it is said again now, not at the first clue. */
+  resumed(ms) {
+    super.resumed(ms);
+    if (!this.knows && this.aid && !this.aid.queued && !this.speaking) this.ask(this.prompt);
+  }
+
   catchComet(c) {
     sfx.pop();
     const to = this.net.getWorldPosition(new THREE.Vector3());
@@ -178,10 +200,9 @@ export class CometMission extends Mission {
   }
 
   async round(r) {
-    if (r === 0) {
-      await this.say(T.cometStart());
-      if (!this.alive) return;
-    }
+    if (r === 0) await this.greet(T.cometStart());
+    await this.keep; // (she outran her praise and the last one still waits: these comets come as it begins)
+    if (!this.alive) return;
     return new Promise((resolve) => {
       const pool = [...this.L.pool];
       const named = this.L.ask === 'name'; // the letter is only said: she has to know it
@@ -190,7 +211,11 @@ export class CometMission extends Mission {
       this.last = target;
       this.phase = 'catch';
       this.speedK = 1;
+      this.waited = 0; // seconds of flying since these comets came
       let popped = 0, done = false, lastWrong = null, help = 0;
+      this.letterLines = [...T.cometAsk(target), ...T.letterLike(target)]; // (either one tells her the letter)
+      this.knows = !named; // she can tell which letter: it is on screen, or she has heard it
+      this.keepWhole(this.talk); // (the praise for the last letter, said while these comets come)
 
       const letters = cometLetters({ ...this.L, alphabet: ALL_LETTERS }, target, pool);
       const plan = cometPlan(this.L);
@@ -213,6 +238,10 @@ export class CometMission extends Mission {
 
       const tap = async (c) => {
         if (done || c.userData.popped) return;
+        if (!this.knows) {
+          if (this.waited < DEAF_MAX_S) { sfx.tick(); this.bounce(c); return; } // (not an answer: she cannot know yet what to catch)
+          this.learn.unscored(); // (the letter never came: she plays on, and a miss is not hers)
+        }
         this.poke();
         if (c.userData.letter !== target) {
           lastWrong = c;
@@ -225,22 +254,23 @@ export class CometMission extends Mission {
         this.comets = this.comets.filter((x) => x !== c);
         this.catchComet(c);
         popped++;
+        const unasked = this.aid?.queued;
         this.correct(target);
         if (popped < this.L.targets) {
           this.question(skill, target, hooks, { options: choices() });
           if (help) this.helped(help);
           if (named && help > 1) showAsked(); // (the next comet is a new question: the clue's picture or the shown letter goes)
-          return say([...this.yes(), ...T.number(popped)]);
+          const counted = this.say([...this.yes(), ...T.number(popped)]);
+          if (unasked) this.askAfter(counted, T.cometAsk(target)); // (she was quicker than the question: she still hears the letter)
+          return counted;
         }
         done = true;
         this.phase = 'solved';
         this.stopIdle();
         sfx.good();
         this.success(this.net.getWorldPosition(new THREE.Vector3()), { big: true });
-        await say([...this.yes(), ...T.number(popped), ...T.cometRoundDone()]);
-        if (!this.alive) return;
-        this.comets = [];
-        rest.forEach((x) => { this.untap(x); x.removeFromParent(); });
+        this.talk = this.say([...this.yes(), ...T.number(popped), ...T.cometRoundDone()], { endMs: PRAISE_MAX_MS }); // (the next comets come up meanwhile)
+        rest.forEach(floatAway);
         this.tapComet = null;
         resolve();
       };
@@ -273,6 +303,7 @@ export class CometMission extends Mission {
         },
         reveal: () => {
           help = 3;
+          this.knows = true;
           if (named) bubble(letter, emoji);
           this.comets.filter((x) => x.userData.letter === target).forEach((x) => {
             this.hint(x, () => done || x.userData.popped);
@@ -284,9 +315,7 @@ export class CometMission extends Mission {
 
       this.question(skill, target, hooks, { options: choices() });
       showAsked();
-      wait(500).then(() => {
-        if (this.alive && this.phase === 'catch') this.ask(T.cometAsk(target));
-      });
+      this.askAfter(Promise.all([wait(500), this.talk]), T.cometAsk(target));
     });
   }
 

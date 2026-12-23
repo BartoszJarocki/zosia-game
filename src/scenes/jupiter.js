@@ -69,12 +69,9 @@ export class JupiterMission extends Mission {
 
   async round(r) {
     this.plan ||= jupiterRounds(this.L, this.random);
-    if (r === 0) {
-      await this.landed;
-      if (!this.alive) return;
-      await this.say(T.jupiterStart());
-    }
+    if (r === 0) await this.greet(T.jupiterStart(), this.landed);
     if (!this.alive) return;
+    this.chase.visible = true; // (on a repeat visit he is at his window while the rocket is still landing)
     const task = this.windingDown && r === this.rounds - 1 ? this.plan.at(-1) : this.plan[r];
     this.task = task;
     await (task === 'stripes' ? this.stripesRound() : this.sizeRound());
@@ -299,8 +296,9 @@ export class JupiterMission extends Mission {
 
   async outro() {
     this.clearRound();
+    const told = this.say(T.jupiterSpot()); // (while the planet turns: one after the other was over 8 s to watch)
     await animate(1800, (t) => { this.planet.rotation.y = SPOT_AWAY + (SPOT_FRONT - SPOT_AWAY) * t; });
-    if (this.alive) await this.say(T.jupiterSpot());
+    await told;
   }
 
   success(at, options) {

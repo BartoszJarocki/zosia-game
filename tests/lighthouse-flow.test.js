@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { moments } from './moments.js';
 
 const noop = () => {};
 globalThis.window = { addEventListener: noop, removeEventListener: noop };
@@ -54,6 +55,7 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('/src/session/session.js')) source = `let completed = 0;
     export const startSession = () => { completed = 0; };
     export const getSession = () => ({ missionsCompleted: completed });
+    export const heardOpening = () => false; export const noteOpening = () => {};
     export const checkAttention = () => 'ok';
     export const replayed = () => {}; export const missionDone = kind => { completed++; return { finale: false }; };`;
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
@@ -275,7 +277,8 @@ test('more: asks among the counts she makes and records the same one', async () 
   stop(s);
 });
 
-test('more: a wrong try keeps what she saw and asks again; the second replays what she saw, never the answer; the third shows it', async () => {
+test('more: a wrong try keeps what she saw and asks again; the second replays what she saw, never the answer; the third shows it', async (t) => {
+  const moment = moments(t);
   const s = await scene(4, 3);
   const round = s.round(0);
   await until(() => s.phase === 'making');
@@ -294,6 +297,7 @@ test('more: a wrong try keeps what she saw and asks again; the second replays wh
   s.say = (segments) => { for (const line of [segments].flat()) phaseOf.set(line, s.phase); return say(segments); };
   await s.lamp.userData.onTap();
   flashed = dings();
+  moment();
   await s.boat.userData.onTap();
   await until(() => s.phase === 'making' && dings() === flashed + 2);
   for (let i = 0; i < 20; i++) await flush();
@@ -304,6 +308,7 @@ test('more: a wrong try keeps what she saw and asks again; the second replays wh
 
   flashed = dings();
   from = globalThis.__lines.length;
+  moment();
   await s.boat.userData.onTap();
   await until(() => s.phase === 'making' && dings() === flashed + 3);
   for (let i = 0; i < 20; i++) await flush();

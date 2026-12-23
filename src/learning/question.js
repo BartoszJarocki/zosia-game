@@ -44,6 +44,11 @@ export class QuestionTracker {
     if (this.q) this.q.answerOnScreen = true;
   }
 
+  /** It was never put to her (its words did not come): what she does with it counts for nothing. */
+  unscored() {
+    if (this.q) this.q.scored = false;
+  }
+
   /** The same question, now about another item (she picked the other missing letter): its wrong taps and help stay. */
   retarget(item) {
     if (this.q) this.q.item = String(item);
