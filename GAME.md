@@ -72,9 +72,11 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      or a separate visit to the Moon, Pluto, the black hole, the comet or the stars.
    - The numbers show the eight planets in order from the Sun. Tap a little planet above the close-up
      to hear its name and position. Tap the Sun there and Chase names all eight, each lighting up in turn.
-   - For the parent: planets and moons go the right way round. Only Jupiter and Pluto sway to and fro, so that the
-     storm and the heart stay in view. The Earth beside Jupiter is as small as it really is (1 to 11). Other sizes,
-     distances and speeds are squeezed to fit the screen and a child's patience.
+   - For the parent: planets and moons go the right way round, and Uranus lies on its side. Only Jupiter and Pluto
+     sway to and fro, so that the storm and the heart stay in view. The Earth beside Jupiter is as small as it really
+     is (1 to 11). Other sizes, distances and speeds are squeezed to fit the screen and a child's patience. Among the
+     orbits, where the planets are so large, some orbits lie a little in front of others: planets that meet pass each
+     other and never run into each other, as in the real sky.
    - The red play button starts the game on that stop. The blue arrow goes back to the map.
      Earth's house takes her to the island. When the crew invites her home, tapping Earth takes her
      straight there.
