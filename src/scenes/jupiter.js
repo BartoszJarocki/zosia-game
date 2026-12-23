@@ -350,11 +350,12 @@ export class JupiterMission extends Mission {
     this.clearRound();
     this.redSpot.visible = true;
     const from = this.redSpot.rotation.z;
+    const told = this.say(T.jupiterSpot()); // (while the spot comes up: one after the other was over 8 s to watch)
     await animate(900, (t) => {
       this.redSpot.scale.set(0.9 * t, 0.5 * t, 0.25 * t);
       this.redSpot.rotation.z = from + t * 0.9;
     }, ease.out);
-    if (this.alive) await this.say(T.jupiterSpot());
+    await told;
   }
 
   success(at, options) {
