@@ -224,7 +224,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 - [ ] Metric. Live texture count after 2 and after 8 visits.
 - [ ] Probe. `node tools/playtest/textures.mjs space letters name lookout` at trunk and at the head.
 - [ ] Baseline. Record trunk first. This review measured growth of 30, 57, 69 and 42 over 6 visits.
-- [ ] Rule. Growth above 2 in any place fails. A return to the island that is 100 ms slower than trunk also fails. So do more than 2 extra returns in 24 with a frame over 40 ms, and a voice line that starts over 20 ms later than on trunk once the game is installed.
+- [ ] Rule. Growth above 2 in any place fails. A return to the island that is 100 ms slower than trunk also fails. So do more than 2 extra returns in 24 with a frame over 40 ms, and a voice line that starts over 20 ms later than on trunk once the service worker serves the page.
 
 **Review gate.** None. `mem` is not review-gated.
 

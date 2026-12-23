@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { animate, ease, wait } from '../engine.js';
 import { makePup } from '../characters.js';
 import { makeRocket } from '../world/rocket.js';
+import { spaceSky } from '../world/space-art.js';
 import { star } from '../models.js';
 import { glyphTexture } from '../textures.js';
 import { sfx } from '../audio.js';
@@ -20,20 +21,6 @@ const LIT = '#fde047';
 const GLOW = '#f59e0b';
 const UP = new THREE.Vector3(0, 1, 0);
 
-function dotTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const c = cv.getContext('2d');
-  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, '#ffffff');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = g;
-  c.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 // "Star Pictures": big gold stars sit on the corners of a hidden picture, each numbered. Tap them
 // 1, 2, 3… and a gold line draws the outline; the finished picture lights up and Chase names it.
 export class StarsMission extends Mission {
@@ -51,21 +38,11 @@ export class StarsMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#a681dc');
+    this.maps.push(spaceSky(this.scene));
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#d9c8f5', 2.4));
     const sun = new THREE.DirectionalLight('#fff6eb', 2);
     sun.position.set(-6, 14, 10);
     this.scene.add(sun);
-
-    const positions = [];
-    for (let i = 0; i < 120; i++) {
-      positions.push((i * 137 % 100) / 100 * 34 - 17, (i * 211 % 100) / 100 * 17 + 1, -8 - (i % 5));
-    }
-    const dots = new THREE.BufferGeometry();
-    dots.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    const dotMap = dotTexture();
-    this.maps.push(dotMap);
-    this.scene.add(new THREE.Points(dots, new THREE.PointsMaterial({ map: dotMap, color: '#ffffff', size: 0.14, transparent: true, opacity: 0.9, depthWrite: false })));
 
     this.rocket = makeRocket();
     this.rocket.position.set(-5.2, 2.4, -2.8);

@@ -5,6 +5,7 @@ import * as ui from '../ui.js';
 import { T, SPACE_FACTS } from '../lang/pl.js';
 import { itemsFor, questionFor, roadOf } from '../levels/telescope.js';
 import { glyphTexture } from '../textures.js';
+import { starField } from '../world/space-art.js';
 import { makeSpacePlace } from './space.js';
 import { Mission } from './mission.js';
 
@@ -29,12 +30,14 @@ export class TelescopeMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#38224f');
+    this.scene.background = new THREE.Color('#0a0e26');
     this.scene.add(new THREE.HemisphereLight('#f1eaff', '#7562a8', 2));
     const light = new THREE.DirectionalLight('#fff1dc', 2.2);
     light.position.set(-10, 30, 28);
     this.scene.add(light);
-    const sky = new THREE.Mesh(new THREE.CircleGeometry(8, 128), new THREE.MeshBasicMaterial({ color: '#8260c7' }));
+    const stars = starField().clone();
+    stars.repeat.x = 0.5; // (a round piece of a sky twice as wide as high)
+    const sky = new THREE.Mesh(new THREE.CircleGeometry(8, 128), new THREE.MeshBasicMaterial({ map: stars }));
     sky.position.z = -2.5;
     this.scene.add(sky);
     for (const [r, tube, color] of [[8.05, 0.25, '#c59a58'], [7.85, 0.08, '#f7dc9b'], [8.28, 0.08, '#886638']]) {

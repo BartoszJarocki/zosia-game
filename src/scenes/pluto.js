@@ -9,11 +9,12 @@ import { sfx } from '../audio.js';
 import { T } from '../lang/pl.js';
 import { plutoAsks, plutoRound } from '../levels/pluto.js';
 import { portrait } from '../world/portrait.js';
+import { spaceSky, surface } from '../world/space-art.js';
 import * as ui from '../ui.js';
 import { Mission } from './mission.js';
 
 const PIECE = '#f9a8d4'; // one colour for every piece: colour never gives the answer
-const DIM = '#b67f9c', BRIGHT = '#ffd9ec';
+const DIM = '#8d6f60', BRIGHT = '#fff0df'; // Pluto's own heart is pale ice
 const SEEN_MS = 600; // the heart lit, in view, before the next pieces
 const GROUND_Y = 0.025, PIECE_Y = 0.72, PIECE_Z = 2.8, GAP = 2.55;
 const across = (n) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * GAP);
@@ -21,9 +22,9 @@ const across = (n) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * GA
 function glowMap() {
   return texture(128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,225,242,0.95)');
-    g.addColorStop(0.45, 'rgba(255,190,225,0.5)');
-    g.addColorStop(1, 'rgba(255,190,225,0)');
+    g.addColorStop(0, 'rgba(255,244,230,0.95)');
+    g.addColorStop(0.45, 'rgba(255,222,190,0.5)');
+    g.addColorStop(1, 'rgba(255,222,190,0)');
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
@@ -43,31 +44,24 @@ export class PlutoMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#a681dc');
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#d9d1ed', 2.4));
     const sun = new THREE.DirectionalLight('#fff6eb', 2);
     sun.position.set(-6, 14, 10);
     this.scene.add(sun);
 
     const ice = texture(512, (c, size) => {
-      c.fillStyle = '#f0ecf7'; c.fillRect(0, 0, size, size);
+      c.fillStyle = '#f5ede4'; c.fillRect(0, 0, size, size);
       for (let i = 0; i < 70; i++) {
         const x = (i * 211 + 73) % size, y = (i * 347 + 151) % size, r = 7 + i % 5 * 4;
-        c.fillStyle = i % 2 ? '#e3dcf1' : '#f9f6fd';
+        c.fillStyle = i % 2 ? '#e8d9cb' : '#fdf8f2';
         c.beginPath(); c.ellipse(x, y, r, r * 0.7, i * 0.4, 0, Math.PI * 2); c.fill();
       }
     });
-    this.maps.push(ice);
+    const crust = surface('pluto');
+    this.maps.push(spaceSky(this.scene), ice, crust);
     this.scene.add(mesh(new THREE.CircleGeometry(27, 80), new THREE.MeshStandardMaterial({ map: ice, roughness: 1 }), { y: GROUND_Y, rx: -Math.PI / 2, shadow: false }));
 
-    const stars = new THREE.BufferGeometry();
-    stars.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 90 }, (_, i) => {
-      const n = Math.floor(i / 3);
-      return i % 3 === 0 ? Math.sin(n * 13) * 13 : i % 3 === 1 ? 2 + (n % 7) * 1.1 : -16 - (n % 5) * 1.5;
-    }), 3));
-    this.scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: '#f9e6ff', size: 0.07 })));
-
-    this.scene.add(mesh(new THREE.SphereGeometry(3.2, 48, 32), new THREE.MeshStandardMaterial({ color: '#d8c8bb', roughness: 1 }), { x: 0, y: 3.4, z: -8.6, shadow: false }));
+    this.scene.add(mesh(new THREE.SphereGeometry(3.2, 48, 32), new THREE.MeshStandardMaterial({ map: crust, roughness: 1 }), { x: 0, y: 3.4, z: -8.6, ry: Math.PI, shadow: false })); // (its painted heart faces away: she lights the one in front)
 
     this.heart = makeShapePiece({ shape: 'heart', colour: PIECE });
     this.heart.scale.setScalar(2.1);
@@ -75,14 +69,14 @@ export class PlutoMission extends Mission {
     this.heartBody = this.heart.userData.body;
     this.heartBody.material = this.heartBody.material.clone();
     this.heartBody.material.color.set(DIM);
-    this.heartBody.material.emissive.set('#ff9bc9');
+    this.heartBody.material.emissive.set('#ffd9b0');
     this.heartBody.material.emissiveIntensity = 0;
     this.heart.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
     this.scene.add(this.heart);
 
     this.heartGlowMap = glowMap();
     this.maps.push(this.heartGlowMap);
-    this.heartGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.heartGlowMap, color: '#ffe4f2', transparent: true, opacity: 0, depthWrite: false }));
+    this.heartGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.heartGlowMap, color: '#fff0df', transparent: true, opacity: 0, depthWrite: false }));
     this.heartGlow.position.set(0, 3.4, -5.38);
     this.heartGlow.scale.set(4.6, 4.6, 1);
     this.scene.add(this.heartGlow);

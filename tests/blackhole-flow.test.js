@@ -424,7 +424,7 @@ test('winding down skips to the automatic final drop', async () => {
 
 test('a flight shrinks and spirals without moving the camera, black hole or Chase', async () => {
   const s = await scene(1), p = s.pebbles[0];
-  const view = s.view.pos.clone(), hole = s.hole.position.clone(), chase = s.chase.position.clone();
+  const view = s.view.pos.clone(), hole = s.hole.position.clone(), chase = s.chase.position.clone(), sky = s.scene.getObjectByName('sky');
   const samples = [];
   globalThis.__sample = (ms, t) => {
     if (ms !== 2400) return;
@@ -433,7 +433,8 @@ test('a flight shrinks and spirals without moving the camera, black hole or Chas
     assert.deepEqual(s.hole.position, hole);
     assert.deepEqual(s.chase.position, chase);
     assert.equal(s.hole.scale.x, 1);
-    assert.equal(s.scene.background.getHexString(), 'a681dc');
+    assert.equal(sky.parent, s.scene);
+    assert.equal(sky.material.uniforms.backgroundIntensity.value, 1);
   };
   const round = s.dropRound(true);
   await p.userData.onTap(); await round;
