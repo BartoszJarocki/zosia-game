@@ -243,7 +243,8 @@ export class ConesMission extends Mission {
       // ("Kotek czeka na końcu drogi!" and the long question: once a sitting for each new kind of question)
       const line = (first) => (ask === 'dots' ? T.conesDots(first) : ask === 'name' ? T.conesWhich(target, first) : first ? T.conesFirst(target) : T.conesMore(target));
       const kind = ask === 'dots' || ask === 'name' ? ask : '';
-      this.askAfter(Promise.all([wait(600), this.talk]), r === 0 ? this.opening([...T.conesGoal(), ...line(true)], line(false), kind) : line(false));
+      const story = r === 0 ? this.opening(T.conesGoal(), [], kind) : [];
+      this.askAfter(Promise.all([wait(600), this.talk]), story.length ? [...story, ...line(true)] : line(false));
     });
   }
 
