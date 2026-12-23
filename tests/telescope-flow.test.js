@@ -72,6 +72,7 @@ const toQuestion = async () => { await flush(); await flush(); };
 const stop = (s) => { s.alive = false; s.exit(); };
 const scene = (level) => {
   CONFIG.level = level;
+  getSession().told = []; // (each test hears the facts from the first)
   globalThis.__lines = [];
   globalThis.__hops = [];
   globalThis.__held = false;
@@ -424,11 +425,20 @@ test('a fact that would answer the next question gives way to another one about 
     [4, 'jupiter', 'mars', 'Jowisz jest największą planetą w Układzie Słonecznym.'], // (not the Red Spot)
     [4, 'mars', 'saturn', 'To rdza w pyle barwi Marsa na czerwono.'],
     [2, 'mars', 'mars', 'To rdza w pyle barwi Marsa na czerwono.'], // (asked by name, which says it anyway)
+    [6, 'space:uranus', 'space:venus', 'Neptun ma pierścienie, ale trudno je zobaczyć.'], // (not "... niż na Ziemi!" before "Co jest po Wenus?")
   ]) {
     const { s } = await whileTelling(level, first, next);
     assert.deepEqual(globalThis.__lines, [fact], `${first}, then ${next} at level ${level}`);
     stop(s);
   }
+});
+
+test('where every line about the place gives the next answer away, she hears none and can tap at once', async () => {
+  const { s } = await whileTelling(4, 'saturn', 'saturn');
+  assert.deepEqual(globalThis.__lines, T.telescopeFeature('saturn'));
+  await s.choices.find((o) => o.userData.place !== 'saturn').userData.onTap();
+  assert.equal(s.learn.current.wrong, 1);
+  stop(s);
 });
 
 test('the place she has just answered is not asked about again as her visit', async () => {
@@ -442,6 +452,19 @@ test('the place she has just answered is not asked about again as her visit', as
   assert.equal(s.last, 'jupiter', 'picked as without a visit');
   await answer(s, round);
   stop(s);
+});
+
+test('the facts of a place take turns: one not heard in this sitting first, then the one heard longest ago', async () => {
+  const heard = async () => {
+    await playRun(2, (s) => { s.pick = () => 'mars'; });
+    return globalThis.__lines.filter((line) => SPACE_FACTS.mars.indexOf(line) > 0);
+  };
+  const lines = (order) => order.map((i) => SPACE_FACTS.mars[i]);
+  startSession();
+  assert.deepEqual(await heard(), lines([1, 2, 3, 1])); // (three before the next questions, one before the ending)
+  assert.deepEqual(await heard(), lines([2, 3, 1, 2]), 'a later run goes on from there');
+  startSession();
+  assert.deepEqual(await heard(), lines([1, 2, 3, 1]), 'a new sitting starts over');
 });
 
 test('the question comes a breath after the fact', async (t) => {
@@ -555,7 +578,7 @@ test('every telescope level completes with the real picker, progress, session an
     assert.ok(events.every((e) => e.skill === (level === 6 ? 'sequence' : 'space')));
     assert.equal(getSession().missionsCompleted, 1);
     const end = globalThis.__lines.lastIndexOf('Brawo! Znasz już kosmos!'); // (the lines of earlier levels are still in the list)
-    assert.equal(globalThis.__lines[end - 1], T.telescopeFact(s.last)[0], 'the last answer has its fact too');
+    assert.ok(SPACE_FACTS[s.last].indexOf(globalThis.__lines[end - 1]) > 0, 'the last answer has its fact too');
     globalThis.__celebration.onAgain();
     assert.deepEqual(again, ['telescope']);
     globalThis.__celebration.onHome();

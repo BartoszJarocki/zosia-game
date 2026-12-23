@@ -349,14 +349,24 @@ export const REEF_ANIMALS = {
 };
 const reefPlace = (word, on) => REEF_PLACES[`${word}:${on}`];
 
-// The line of SPACE_FACTS the Telescope says after a right answer, where the first fact is a poor fit: it repeats the
-// question, points at a picture that has gone, or (the comet's) needs the Sun in view. Venus's says why it is the hottest.
-const TELESCOPE_FACT = { sun: 2, mercury: 3, venus: 2, earth: 3, jupiter: 2, saturn: 2, uranus: 2, neptune: 2, comet: 2 };
-// The fact is told just before the next question. Where that line says what is asked, or names the place to be found,
-// she hears this one instead: { place told about: { place asked about next: line } }.
-const TELESCOPE_FACT_INSTEAD = {
-  mercury: { sun: 2 }, venus: { venus: 1 }, earth: { sun: 2 }, mars: { mars: 2 },
-  jupiter: { mars: 3 }, saturn: { saturn: 3 }, neptune: { earth: 3 },
+// The lines of SPACE_FACTS the Telescope may say once the place has gone from the screen, its first choice first (the
+// others point at a picture, or only name the place). line: its index · not: the places whose question it must not come
+// right before, because it says what is asked, names the answer or leads her to another one (naming its own place does
+// not count: "Tak! To jest ..." just has) · after: the line it leans on, told earlier in the sitting.
+const TELESCOPE_FACT_LINES = {
+  sun: [{ line: 2 }, { line: 1, not: ['sun', 'venus'] }, { line: 3 }], // ("daje nam światło i ciepło" is the question again)
+  mercury: [{ line: 3, not: ['sun', 'venus'] }, { line: 2 }], // ("najbliżej Słońca" before "która jest najgorętsza?")
+  venus: [{ line: 2, not: ['venus', 'sun'] }, { line: 1 }, { line: 3, not: ['venus', 'mercury', 'sun'] }],
+  earth: [{ line: 3, not: ['sun'] }, { line: 2, not: ['moon'] }],
+  moon: [{ line: 1, not: ['mercury'] }, { line: 2, not: ['sun'] }, { line: 3 }],
+  mars: [{ line: 1, not: ['mars'] }, { line: 2, not: ['moon'] }, { line: 3 }], // ("dwa małe księżyce", "co krąży?")
+  jupiter: [{ line: 2, not: ['mars'] }, { line: 3, not: ['jupiter'] }], // ("Czerwona", "która jest czerwona?")
+  saturn: [{ line: 2, not: ['saturn'] }, { line: 3, not: ['earth'], after: 2 }, { line: 1, not: ['saturn'] }], // ("jak dom")
+  uranus: [{ line: 2 }, { line: 1, not: ['uranus'] }, { line: 3, not: ['earth'] }], // ("ziemi")
+  neptune: [{ line: 2, not: ['earth'] }, { line: 3, not: ['saturn'] }, { line: 1, not: ['neptune', 'sun'] }],
+  pluto: [{ line: 1 }, { line: 3 }],
+  blackhole: [{ line: 1 }, { line: 2, not: ['sun', 'venus'] }],
+  comet: [{ line: 2 }, { line: 3, not: ['sun'], after: 2 }, { line: 1, not: ['comet', 'sun'] }],
 };
 
 export const T = {
@@ -366,7 +376,13 @@ export const T = {
   telescopeFeature: (kind) => [TELESCOPE_FEATURES[kind]],
   telescopeOrder: (kind) => [`Co jest po ${TELESCOPE_AFTER[kind]}?`],
   telescopeRight: (kind) => [`Tak! To jest ${TELESCOPE_NAMES[kind]}.`],
-  telescopeFact: (kind, next) => [SPACE_FACTS[kind][TELESCOPE_FACT_INSTEAD[kind]?.[next] ?? TELESCOPE_FACT[kind] ?? 1]],
+  /** One fact about kind, or none. next: the place asked right after, where only words ask for it. told: the lines of
+   *  this sitting, the latest last: one she has not heard comes first, then the one she heard longest ago. */
+  telescopeFact: (kind, next, told = []) => TELESCOPE_FACT_LINES[kind]
+    .filter((f) => !f.not?.includes(next) && (!f.after || told.includes(SPACE_FACTS[kind][f.after])))
+    .map((f) => SPACE_FACTS[kind][f.line])
+    .sort((a, b) => told.indexOf(a) - told.indexOf(b))
+    .slice(0, 1),
   telescopeDone: () => ['Brawo! Znasz już kosmos!'],
   starsStart: () => ['Jesteśmy wśród gwiazd! Połączymy gwiazdki i zobaczymy obrazek.'],
   starsAsk: (nums, order = 'up') => (order === 'up'

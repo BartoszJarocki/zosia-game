@@ -137,11 +137,22 @@ export class TelescopeMission extends Mission {
 
   doneLine() { return T.telescopeDone(); }
 
+  /** A fact about the place in its turn (T.telescopeFact), noted for the rest of the sitting. */
+  factAbout(kind, next) {
+    const told = (getSession().told ||= []);
+    const fact = T.telescopeFact(kind, next, told);
+    for (const line of fact) {
+      if (told.includes(line)) told.splice(told.indexOf(line), 1);
+      told.push(line);
+    }
+    return fact;
+  }
+
   /** The fact about her last answer goes before the next question, once: asked again, the question comes alone. */
   ask(segments) {
     const fact = this.fact;
     this.fact = null;
-    if (!fact) return super.ask(segments);
+    if (!fact?.length) return super.ask(segments);
     this.prompt = segments;
     const q = this.learn.current, told = this.say(fact), line = this.factLine = this.sayToken;
     told.then(async () => {
@@ -161,7 +172,7 @@ export class TelescopeMission extends Mission {
   }
 
   /** With no question left, the fact goes before the ending, so the celebration does not wait for it. */
-  ending(run) { return [...(this.found ? T.telescopeFact(this.found) : []), ...super.ending(run)]; }
+  ending(run) { return [...(this.found ? this.factAbout(this.found) : []), ...super.ending(run)]; }
 
   round(r) {
     return new Promise((resolve) => {
@@ -174,7 +185,8 @@ export class TelescopeMission extends Mission {
       const q = recall ?? questionFor(this.L, this.pick(skill, itemsFor(this.L)));
       (session.asked ||= {})[q.target] = true;
       this.last = q.target;
-      this.fact = this.found && T.telescopeFact(this.found, ask === 'feature' ? q.target : null);
+      // (a name question says the name itself, and a picture shows it: only the other two can be given away)
+      this.fact = this.found && this.factAbout(this.found, ask === 'feature' || ask === 'order' ? q.target : null);
       let solved = false, lastWrong = null;
       const prompt = ask === 'match' ? T.telescopeMatch() : ask === 'feature' ? T.telescopeFeature(q.target)
         : ask === 'order' ? T.telescopeOrder(q.after) : T.telescopeName(q.target);
