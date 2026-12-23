@@ -97,7 +97,13 @@ export class TelescopeMission extends Mission {
       const obj = this.place(kind, kind === 'sun' ? ROAD.sun : ROAD.size);
       obj.position.copy(at(i));
       obj.userData = { dynamic: true, tapHeight: 0, road: kind };
-      this.tappable(obj, () => { hop(obj, 0.3, 400); this.say(SPACE_FACTS[kind].slice(0, 1)); });
+      this.tappable(obj, () => {
+        hop(obj, 0.3, 400);
+        const name = SPACE_FACTS[kind].slice(0, 1);
+        if (!this.telling) return this.say(name);
+        this.fact = name; // (her tap cut the fact: the name goes before the question in its place)
+        this.ask(this.prompt);
+      });
       things.push(obj);
     });
     const off = this.onUpdate((dt, t) => gap.scale.setScalar(1 + Math.sin(t * 3) * 0.07));

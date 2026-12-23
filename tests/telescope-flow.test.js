@@ -431,6 +431,23 @@ test('a fact that would answer the next question gives way to another one about 
   }
 });
 
+test('a road place tapped while the fact is told says its name, and the question follows it', async () => {
+  const { s, round } = await whileTelling(6, 'space:venus', 'space:mars');
+  const [venus, sun] = ['venus', 'sun'].map((kind) => roadThings(s).find((o) => o.userData.road === kind));
+  const fact = globalThis.__lines[0];
+  await venus.userData.onTap();
+  await sun.userData.onTap();
+  await toQuestion();
+  assert.deepEqual(globalThis.__lines, [fact, 'To jest Wenus.', 'To jest Słońce.'], 'nothing over the name she is hearing');
+  globalThis.__cut();
+  await toQuestion();
+  assert.deepEqual(globalThis.__lines, [fact, 'To jest Wenus.', 'To jest Słońce.', 'Co jest po Marsie?']);
+  globalThis.__held = false;
+  await answer(s, round);
+  assert.deepEqual(s.answers.slice(1).map((e) => e.firstTry), [true]);
+  stop(s);
+});
+
 /** A whole run with every right answer tapped. Returns what was asked about, question by question. */
 async function playRun(level, before = () => {}) {
   CONFIG.level = level;
