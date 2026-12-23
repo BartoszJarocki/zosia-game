@@ -38,7 +38,7 @@ registerHooks({ load(url, context, next) {
     export const wait = async () => {};
     ${hopSource}
     ${base}`;
-  if (url.endsWith('/src/audio.js')) source = 'export const say = async (s) => { globalThis.__lines.push([s].flat().join(" ")); }; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = { pop() {}, whoosh() {} };';
+  if (url.endsWith('/src/audio.js')) source = 'export const say = async (s) => { globalThis.__lines.push([s].flat().join(" ")); await globalThis.__talk; }; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = { pop() {}, whoosh() {} };';
   if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; globalThis.__huds = (globalThis.__huds || 0) + 1; }; export const launchHud = () => ({ number(n) { globalThis.__numbers.push(n); }, start(fn) { globalThis.__start = fn; }, remove() {} });';
   if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const checkAttention = () => { globalThis.__checks++; if (globalThis.__attention === "finish") s.endedEarly = true; return globalThis.__attention; };';
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
@@ -466,6 +466,28 @@ test('a turn during a flight ends the flight at the stop she tapped, on the new 
   assertUpright(s);
   assert.equal(s.at, 'neptune');
   assert.equal(nearestStop(s), 'neptune');
+  s.exit();
+});
+
+test('a turn after the rocket has arrived, while Chase is still saying where, moves it to that stop on the new road', async () => {
+  const s = wideMap();
+  s.enter(); s.collect(); frame(s);
+  let done;
+  globalThis.__talk = new Promise((resolve) => { done = resolve; });
+  const flight = s.tapStop('jupiter');
+  await new Promise(setImmediate);
+  try {
+    turn(s, ...UPRIGHT_IPAD);
+    frame(s);
+    const onto = (o) => o.getWorldPosition(new THREE.Vector3()).project(camera);
+    const rocket = onto(s.rocket), far = (kind) => Math.hypot((onto(s.bodies[kind]).x - rocket.x) * innerWidth, (onto(s.bodies[kind]).y - rocket.y) * innerHeight);
+    assert.equal(ROAD_ORDER.reduce((a, b) => (far(b) < far(a) ? b : a)), 'jupiter', `the rocket is at ${rocket.x.toFixed(2)}, ${rocket.y.toFixed(2)} of the screen`);
+  } finally {
+    globalThis.__talk = null; // (or every later line would wait for this one)
+    done();
+  }
+  await flight;
+  assert.equal(s.visiting, 'jupiter');
   s.exit();
 });
 

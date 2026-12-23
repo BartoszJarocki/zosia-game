@@ -436,7 +436,9 @@ export class Space extends AreaMap {
    */
   reshape() {
     if (!this.road.visible || !this.lay(layoutFor(innerWidth, innerHeight))) return;
-    if (this.state !== 'launch' && !this.rocket.userData.flame.visible) this.parkVehicle(); // (a flight carries on along the new road)
+    // (a rocket in flight goes on along the new road from where it has got to, or waits there for her line to end)
+    if (this.rocket.userData.flame.visible) this.positionVehicle(this.routeIndex);
+    else if (this.state !== 'launch') this.parkVehicle();
     const view = this.viewFor(innerWidth, innerHeight, this.at, this.suggested);
     this.mapView?.pos.copy(view.pos); // (a glide back to the map that has begun ends on the new one)
     this.mapView?.look.copy(view.look);
