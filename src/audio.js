@@ -153,6 +153,14 @@ function loadClip(key) {
   return p;
 }
 
+// A clip that has not come by now is not waited for: the device's voice says the line, and whatever waits for
+// the line goes on (the rocket launch waits for each of its lines).
+const CLIP_WAIT_MS = 4000;
+function inTime(load) {
+  let late;
+  return Promise.race([load, new Promise((_, giveUp) => { late = setTimeout(giveUp, CLIP_WAIT_MS); })]).finally(() => clearTimeout(late));
+}
+
 /** Warm up clips we're about to need (no-op before audio is unlocked). */
 export async function preload(segments) {
   await manifestReady;
@@ -231,7 +239,7 @@ export async function say(segments, onStart) {
     const key = keyFor(text);
     if (ctx && clips.has(key)) {
       try {
-        const buf = await loadClip(key);
+        const buf = await inTime(loadClip(key));
         await playBuffer(buf, token, () => onStart?.(i));
         continue;
       } catch {}

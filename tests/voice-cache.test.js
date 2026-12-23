@@ -112,3 +112,24 @@ test('a clip the offline cache does not hold, or cannot be asked for, comes from
     assert.equal(loads(text), 1);
   }
 });
+
+test('a clip that never comes does not hold the game: the device voice says the line, and the line ends', async (t) => {
+  const [, , , , , , never] = lines('c');
+  const spoken = [];
+  window.speechSynthesis = globalThis.speechSynthesis = { speak: (u) => { spoken.push(u.text); u.onend(); }, cancel() {} };
+  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  t.after(() => { delete window.speechSynthesis; delete globalThis.speechSynthesis; held = null; });
+  held = new Promise(() => {});
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let ended = false;
+  say(never).then(() => { ended = true; });
+  const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
+  await flush();
+  t.mock.timers.tick(3000);
+  await flush();
+  assert.equal(ended, false, 'a slow clip is still waited for');
+  t.mock.timers.tick(2000);
+  await flush();
+  assert.equal(ended, true);
+  assert.deepEqual(spoken, [never]);
+});
