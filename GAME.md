@@ -683,20 +683,24 @@ fills with soft colour and Chase names it. The speech bubble shows the numbers s
 She looks through a round brass eyepiece and taps a floating place. First she matches a picture,
 then finds a place by name or by a feature. The place hops with sparkles: "Tak! To jest Saturn."
 Chase then says one fact about it ("Pierścienie tworzą kawałki lodu i skał."), while the next places
-are already up, and asks the next question after it. A fact that would answer that question gives way
-to another one about the same place. Where the question is only said (a name or a feature), a tap on a
-place between the start of the fact and the question is no answer: the place ticks and bounces, the fact
-stops and the question comes at once. A tap on the speech bubble brings it too. Where a picture or the road
-shows the question, a tap counts at once, and in the first round, with no fact, every tap counts. A
+are already up, and asks the next question after it. The facts of a place take turns: one she has not
+heard in this sitting comes first, then the one she heard longest ago. A fact that names the next
+answer, says what the next question asks or would lead her to another place is skipped before that
+question, and with none left he tells none. Where the question is only said (a name or a feature), a tap
+on a place between the start of the fact and the question is no answer: the place ticks and bounces, the
+fact stops and the question comes at once. A tap on the speech bubble brings it too. Taps on places just
+after such a tap (0.3 s) are no answer either, so a second finger does not guess. Where a picture or the
+road shows the question, a tap counts at once, and in the first round, with no fact, every tap counts. A
 wrong tap says what she touched ("To jest Mars.") and asks again. The last question's fact comes before
 the ending.
 
 From level 2 the last question of a run is about a place she has visited in this sitting (15 minutes
-without playing start a new one): one the Telescope has not asked about yet, if there is one. It asks
-what is special there ("Która planeta leży na boku?" for Uranus), or its name for Mercury and the black
-hole, which have no such question. A gentler run asks the name too, and a run that only matches pictures
-asks nothing about visits. Nor does any run once she seems tired: the last question is then picked like
-the others, with nothing new. With no visit, the run is as the table says.
+without playing start a new one): one the Telescope has not asked about yet, if there is one, and never
+the one she has just answered. It asks what is special there ("Która planeta leży na boku?" for Uranus),
+or its name for Mercury and the black hole, which have no such question. A gentler run asks the name too,
+and a run that only matches pictures asks nothing about visits. Nor does any run once she seems tired:
+the last question is then picked like the others, with nothing new. With no visit, the run is as the
+table says.
 The last level asks what comes next along the road from the Sun, and shows that road.
 
 | Level | pool | choices | ask | rounds |
@@ -717,8 +721,8 @@ The last level asks what comes next along the road from the Sun, and shows that 
   An `order` round draws the road from the Sun along the top of the eyepiece: the Sun and every planet
   of the level's pool in order, small, with one place empty ("?") where the answer goes. "Co jest po
   Wenus?" asks for the place that fits; the choices float below the road. A right choice flies into the
-  empty place. A place on the road says its name when she taps it (during a fact, the question follows
-  the name), and the "?" asks the question again. The clue walks her eye along the road from the Sun to
+  empty place. A place on the road says its name when she taps it (where that cuts a fact or the
+  question, the question follows the name), and the "?" asks the question again. The clue walks her eye along the road from the Sun to
   the "?" without naming anyone.
 - **rounds**: how many places to find.
 - A gentler run takes one step down: one choice fewer (never below 2); order and feature fall back to
