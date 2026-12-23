@@ -682,6 +682,16 @@ fills with soft colour and Chase names it. The speech bubble shows the numbers s
 
 She looks through a round brass eyepiece and taps a floating place. First she matches a picture,
 then finds a place by name or by a feature. The place hops with sparkles: "Tak! To jest Saturn."
+Chase then says one fact about it ("Pierścienie tworzą kawałki lodu i skał."), while the next places
+are already up, and asks the next question after it. She need not wait: a tap counts at once. A wrong
+tap says what she touched ("To jest Mars.") and asks again. The last question's fact comes before the
+ending.
+
+From level 2 the last question of a run is about a place she has visited since the game was opened
+this time: one the Telescope has not asked about yet, if there is one. It asks what is special there
+("Która planeta leży na boku?" for Uranus), or its name for Mercury and the black hole, which have no
+such question. A gentler run asks the name too, and a run that only matches pictures asks nothing
+about visits. With no visit, the run is as the table says.
 The last level asks what comes next along the road from the Sun, and shows that road.
 
 | Level | pool | choices | ask | rounds |
@@ -696,7 +706,8 @@ The last level asks what comes next along the road from the Sun, and shows that 
 - **pool**: place kinds from `PLACES`. Feature pools only include places with a feature question.
 - **choices**: how many places float below the picture (2 to 4), with one unambiguous answer.
 - **ask**: `match` shows the same place above; `name` asks its name; `feature` asks about rings,
-  redness, our home, the largest planet, a tail, a heart or light and warmth; `order` asks what
+  redness, our home, the largest planet, a tail, a heart or light and warmth, and after a visit also
+  the hottest planet, the one on its side, the farthest one and what circles Earth; `order` asks what
   follows a planet along the road. Order records `sequence`; the others record `space`.
   An `order` round draws the road from the Sun along the top of the eyepiece: the Sun and every planet
   of the level's pool in order, small, with one place empty ("?") where the answer goes. "Co jest po
