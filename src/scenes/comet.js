@@ -175,6 +175,12 @@ export class CometMission extends Mission {
     if (heard.some((line) => this.letterLines?.includes(line))) this.knows = true;
   }
 
+  /** Back with the letter still unheard (she left as it was said): it is said again now, not at the first clue. */
+  resumed(ms) {
+    super.resumed(ms);
+    if (!this.knows && this.aid && !this.aid.queued && !this.speaking) this.ask(this.prompt);
+  }
+
   catchComet(c) {
     sfx.pop();
     const to = this.net.getWorldPosition(new THREE.Vector3());

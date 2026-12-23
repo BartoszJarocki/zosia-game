@@ -263,6 +263,23 @@ test('Comet: the ending comes though the last praise never ends', async (t) => {
   await until(() => voice.now?.text.startsWith(said(T.cometDone())), 'the ending');
 });
 
+test('Comet: put away while the letter is said, it is said again as soon as she is back', async (t) => {
+  const s = await toSecondLetter(t, 2);
+  await heard();
+  await until(() => voice.now, 'the question');
+  const lines = voice.lines.length;
+  voice.stop(); // (the iPad locked)
+  await flush();
+  s.resumed(4000);
+  assert.deepEqual([voice.lines.length, voice.now?.text], [lines + 1, said(T.cometAsk(s.last))]);
+  s.resumed(4000);
+  assert.equal(voice.lines.length, lines + 1, 'not over itself');
+  await heard();
+  const events = judged(t);
+  inReach(s, false).userData.onTap();
+  assert.deepEqual(events, ['wrongChoice']);
+});
+
 /** Jupiter with stripe rows only, asked and ready for the right pot. */
 async function stripes(t, rounds, setup = () => {}) {
   const s = open(t, JupiterMission, 1, (x) => { x.plan = Array(rounds).fill('stripes'); x.rounds = rounds; setup(); });
