@@ -143,20 +143,14 @@ test('the second suggestion of a sitting is the rocket, and only the second', ()
 });
 
 test('after a sitting that went to space, it is the harbour', () => {
-  const space = createSession(1);
-  noteTrip(space, 'space');
-  completeMission(space, 'letters', 2); // she only looked at planets, and played on the island
   const played = createSession(1);
   completeMission(played, 'mars', 2);
-  for (const before of [summary(space), summary(played), { id: 1, missions: ['letters', 'moon'] }]) {
-    const s = second();
-    assert.equal(suggestTrip(s, [before, summary(s)]), 'harbour', JSON.stringify(before));
-  }
   const s = second();
-  const sea = createSession(1);
-  noteTrip(sea, 'sea');
-  completeMission(sea, 'reef', 2);
-  assert.equal(suggestTrip(s, [summary(space), summary(sea), summary(s)]), 'rocket', 'only the sitting before this one counts');
+  assert.equal(suggestTrip(s, [summary(played), summary(s)]), 'harbour', 'a game in space');
+  assert.equal(suggestTrip(s, [], { id: 50, areas: ['space'] }), 'harbour', 'a trip with no game');
+  assert.equal(suggestTrip(s, [summary(s)], { id: 50, areas: ['sea', 'space'] }), 'harbour', 'both ways');
+  assert.equal(suggestTrip(s, [summary(played)], { id: 50, areas: ['sea'] }), 'rocket', 'only the sitting before this one counts, and it went to sea');
+  assert.equal(suggestTrip(s, [{ id: 60, missions: ['letters'] }], { id: 50, areas: ['space'] }), 'rocket', 'a later sitting stayed on the island');
 });
 
 test('a save from before trips were noted, or a broken one, still gives the rocket', () => {
@@ -164,6 +158,7 @@ test('a save from before trips were noted, or a broken one, still gives the rock
   for (const saved of [[], [{ id: 1, missions: ['letters'], finale: false }], [{ id: 1 }], [summary(s)]]) {
     assert.equal(suggestTrip(s, saved), 'rocket', JSON.stringify(saved));
   }
+  assert.equal(suggestTrip(s, [], {}), 'rocket');
 });
 
 test('a tired child, the finale and free play get no trip', () => {
@@ -188,10 +183,4 @@ test('a tired child, the finale and free play get no trip', () => {
   const early = second();
   windDown(early);
   assert.equal(suggestTrip(early), null, 'wound down');
-});
-
-test('summary notes where she travelled', () => {
-  const s = second();
-  noteTrip(s, 'space');
-  assert.deepEqual(summary(s).trips, ['space']);
 });

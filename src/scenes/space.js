@@ -13,9 +13,6 @@ import { T, SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS } from '../lang/pl.
 import { PLANETS } from '../levels/telescope.js';
 import { PLACES, placesIn } from '../places.js';
 import { mapDecision, suggestStop } from '../session/map.js';
-import { getSession } from '../session/session.js';
-import { summary } from '../session/director.js';
-import { recordSession } from '../progress.js';
 import { spaceHud, launchHud } from '../ui.js';
 import { AreaMap, fitView, makeHome, WIPE_MS } from './area-map.js';
 export { MOVES, nextState, flightMs } from './area-map.js';
@@ -503,9 +500,6 @@ export class Space extends AreaMap {
 
   /** The first trip of the session: helmets, boarding and the countdown. A later one: the crew is aboard, START is there. */
   startLaunch(first) {
-    // (saved at once: her next sitting offers the harbour, also if she only looks at planets today)
-    const session = getSession();
-    if (session.completed.length) recordSession(summary(session));
     this.map.visible = false;
     this.buildPad();
     this.quick = !first;

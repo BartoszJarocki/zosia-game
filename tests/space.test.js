@@ -17,7 +17,7 @@ const boundary = registerHooks({
       '/src/audio.js': 'export const say = () => Promise.resolve(); export const sfx = {}; export const hush = () => {}; export const unlockAudio = () => {};',
       '/src/ui.js': 'export const spaceHud = () => {}; export const launchHud = () => {};',
       '/src/session/session.js': 'export const getSession = () => ({}); export const checkAttention = () => "ok";',
-      '/src/progress.js': 'export const getVisited = () => ({}); export const recordVisit = () => {}; export const recordSession = () => {};',
+      '/src/progress.js': 'export const getVisited = () => ({}); export const recordVisit = () => {}; export const recordTrip = () => {};',
     };
     const key = Object.keys(sources).find((suffix) => url.endsWith(suffix));
     return key ? { format: 'module', source: sources[key], shortCircuit: true } : next(url, context);

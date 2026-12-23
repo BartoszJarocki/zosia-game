@@ -10,7 +10,7 @@ const boundary = registerHooks({
       '/src/engine.js': 'export class Stage {} export const animate = () => Promise.resolve(); export const ease = {}; export const camera = {}; export const renderer = {};',
       '/src/audio.js': 'export const say = () => Promise.resolve(); export const hush = () => {};',
       '/src/session/session.js': 'export const getSession = () => ({}); export const checkAttention = () => "ok";',
-      '/src/progress.js': 'export const getVisited = () => ({}); export const recordVisit = () => {};',
+      '/src/progress.js': 'export const getVisited = () => ({}); export const recordVisit = () => {}; export const recordTrip = () => {};',
     };
     const key = Object.keys(sources).find((suffix) => url.endsWith(suffix));
     return key ? { format: 'module', source: sources[key], shortCircuit: true } : next(url, context);

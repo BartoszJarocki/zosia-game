@@ -9,7 +9,7 @@ import { dust } from '../fx/particles.js';
 import { glyphTexture, labelTexture, discTexture, keep } from '../textures.js';
 import { groundMat } from '../scenery.js';
 import { CONFIG } from '../config.js';
-import { getWorld, getVisited, getSessions } from '../progress.js';
+import { getWorld, getVisited, getSessions, getLastTrip } from '../progress.js';
 import { detail } from './mission.js';
 import { say, sfx, hush } from '../audio.js';
 import { pick } from '../util.js';
@@ -41,9 +41,10 @@ const PAW_BASE = 1.5; // the paw is this much bigger than its star
 
 // Letter games on the left, number games on the right.
 const LAYOUT = {
-  // (the two far places are near the top of the screen: their paw sits beside the star, not above it)
-  rocket: { at: [-6, -19], via: [[-2.6, -1.8], [-5, -4.6], [-6.6, -10]], marker: [-6, 7, -19], starSize: 2, hit: [3.2, 5.5], pawAt: [-3.1, -1] },
-  harbour: { at: [10.8, -23.1], via: [[2.6, -1.8], [5.2, -5.2], [7.6, -10.4], [9.4, -16.5]], marker: [10.8, 6.4, -23.1], starSize: 2, hit: [4.2, 4], pawAt: [-3.1, -1] },
+  // (the two far places are at the top of the screen. Their paw sits below them: above and beside are the badge
+  // shelf, the star and the place's own tap area)
+  rocket: { at: [-6, -19], via: [[-2.6, -1.8], [-5, -4.6], [-6.6, -10]], marker: [-6, 7, -19], starSize: 2, hit: [3.2, 5.5], pawAt: [-1, -11.5] },
+  harbour: { at: [10.8, -23.1], via: [[2.6, -1.8], [5.2, -5.2], [7.6, -10.4], [9.4, -16.5]], marker: [10.8, 6.4, -23.1], starSize: 2, hit: [4.2, 4], pawAt: [-2, -12] },
   letters: { at: [-15, -3] },
   balloons: { at: [-13.5, 8], pawAt: [3, -0.7] },
   name: { at: [-5.5, 14.5] },
@@ -283,7 +284,7 @@ export class Hub extends Stage {
     const forced = step === 'mission' && (dev.suggestOnce || dev.suggest);
     dev.suggestOnce = null;
     const games = placesIn('island').filter((kind) => PLACES[kind].game);
-    this.suggested = (games.includes(forced) && forced) || suggestTrip(session, getSessions().recent) || suggestNext(session, games);
+    this.suggested = (games.includes(forced) && forced) || suggestTrip(session, getSessions().recent, getLastTrip()) || suggestNext(session, games);
     // …told as a little story when there is one ("Ojej! Kotek potrzebuje pomocy!")
     const event = pickEvent({ step, suggested: this.suggested });
     session.pendingEvent = event?.id || null;
