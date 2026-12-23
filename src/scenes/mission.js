@@ -296,16 +296,17 @@ export class Mission extends Stage {
   /**
    * Say something (no help fires while speaking). A newer line cuts this one short. A line that waits its turn
    * (holdWords) is dropped if a newer one is asked for, she solves the question or she leaves meanwhile.
+   * opts.endMs: the line holds nothing back for longer than this once it is being said (endWithin).
    * Resolves when it is over: true if nothing newer was asked for, so what belongs after it can be said.
    */
-  say(segments) {
+  say(segments, opts) {
     const token = (this.sayToken = (this.sayToken || 0) + 1);
     const aid = this.aid;
     this.speaking = true;
     const speak = () => {
       const spoken = say(segments);
       spoken.then((heard) => this.noteHeard(heard));
-      return spoken;
+      return opts?.endMs ? this.endWithin(spoken, opts.endMs) : spoken;
     };
     const first = this.keep || aid?.after;
     const line = first
@@ -316,6 +317,15 @@ export class Mission extends Stage {
       if (newest) this.speaking = false;
       return newest;
     }));
+  }
+  /** line, or nothing after ms: a clip that hangs while loading never ends. Counted in frames, so time away is not. */
+  endWithin(line, ms) {
+    return new Promise((resolve) => {
+      let left = ms / 1000;
+      const end = (heard) => { off(); resolve(heard); };
+      const off = this.onUpdate((dt) => { if ((left -= dt) <= 0) end(); });
+      line.then(end);
+    });
   }
   /** talk (the praise for her last answer) is heard to its end: whatever is to be said meanwhile waits, a "no" too. */
   keepWhole(talk) {

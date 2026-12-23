@@ -9,6 +9,7 @@ const { CONFIG } = await import('../src/config.js');
 const { T } = await import('../src/lang/pl.js');
 const { startSession, getSession } = await import('../src/session/session.js');
 const { dev, recordMission, resetProgress } = await import('../src/progress.js');
+const { scoreRun } = await import('../src/progress/levelup.js');
 const { learning } = await import('../src/learning/events.js');
 const { optimizeScene } = await import('../src/fx/optimize.js');
 const { SaturnMission } = await import('../src/scenes/saturn.js');
@@ -179,6 +180,11 @@ test('Comet level 1 shows the letter: taps during the praise are judged, and wha
   assert.equal(voice.now.text, said(T.cometAsk(s.last)), 'and then the letter is still said');
 });
 
+/** Frames for this many seconds, with nothing said to its end. */
+async function fly(s, seconds) {
+  for (let i = 0; i < seconds * 20; i++) s.update(0.05, i * 0.05);
+  await flush();
+}
 /** The round's praises sent to the voice so far. */
 const praises = () => voice.lines.filter((l) => l.text.endsWith(said(T.cometRoundDone())));
 /** A rough run behind her: the next one is the gentler run of this level. */
@@ -209,6 +215,53 @@ for (const [name, prepare, level] of [['level 1', () => {}, 1], ['a gentler run 
     assert.match(voice.now.text, /Jeden!/);
   });
 }
+
+for (const [how, lose] of [['its clip hangs', () => {}], ['it ends unheard', () => voice.stop()]]) {
+  test(`Comet: a letter that never comes (${how}) leaves her playing after ten seconds, and nothing counts against her`, async (t) => {
+    const s = open(t, CometMission, 2, pickFirst);
+    s.enter();
+    await hearUntil(() => s.last && voice.now?.text === said(T.cometAsk(s.last)), 'the question');
+    lose();
+    await flush();
+    const events = [];
+    t.after(learning.subscribe((e) => events.push(e)));
+    const up = s.comets.length;
+    await fly(s, 8);
+    inReach(s, true).userData.onTap();
+    await flush();
+    assert.deepEqual([events, s.comets.length], [[], up], 'not yet: a tap only bounces');
+    await fly(s, 3);
+    inReach(s, false).userData.onTap();
+    await flush();
+    assert.match(voice.now.text, /^Nie/, 'now a tap is answered');
+    for (let i = 0; i < s.L.targets; i++) { inReach(s, true).userData.onTap(); await flush(); }
+    await until(() => s.roundIndex === 1, 'the next letter');
+    assert.deepEqual(events.map((e) => e.scored), [false, false, false]);
+    assert.equal(scoreRun(s.answers).scored, 0, 'her level is not judged by it');
+  });
+}
+
+test('Comet: a praise whose clip hangs gives way, and the next letter is asked and judged', async (t) => {
+  const s = await toSecondLetter(t, 2);
+  const events = judged(t), praise = voice.now;
+  await fly(s, 8);
+  assert.equal(voice.now, praise, 'a praise that is merely long is waited for');
+  await fly(s, 3);
+  assert.equal(voice.now.text, said(T.cometAsk(s.last)));
+  await heard();
+  inReach(s, false).userData.onTap();
+  assert.deepEqual(events, ['wrongChoice']);
+});
+
+test('Comet: the ending comes though the last praise never ends', async (t) => {
+  const s = open(t, CometMission, 1, (x) => { pickFirst(x); x.rounds = 1; });
+  s.enter();
+  await hearUntil(() => s.last && voice.now?.text === said(T.cometAsk(s.last)), 'the question');
+  await heard();
+  for (let i = 0; i < s.L.targets; i++) { inReach(s, true).userData.onTap(); await flush(); }
+  await fly(s, 11);
+  await until(() => voice.now?.text.startsWith(said(T.cometDone())), 'the ending');
+});
 
 /** Jupiter with stripe rows only, asked and ready for the right pot. */
 async function stripes(t, rounds, setup = () => {}) {
