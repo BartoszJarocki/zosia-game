@@ -150,17 +150,23 @@ export class TelescopeMission extends Mission {
     return fact;
   }
 
+  /** The question's own line: the clock for her answer starts with it, not with what was said before it. */
+  askAlone(segments) {
+    this.learn.promptStarted();
+    super.ask(segments);
+  }
+
   /** The fact about her last answer goes before the next question, once: asked again, the question comes alone. */
   ask(segments) {
     const fact = this.fact;
     this.fact = null;
-    if (!fact?.length) return super.ask(segments);
+    if (!fact?.length) return this.askAlone(segments);
     this.prompt = segments;
     const q = this.learn.current, told = this.say(fact), line = this.factLine = this.sayToken;
     told.then(async () => {
       if (document.hidden) return; // (put away mid-fact: her next tap brings the question)
       await wait(CONFIG.voicePause);
-      if (this.alive && !this.leaving && this.sayToken === line && this.learn.current === q) super.ask(segments);
+      if (this.alive && !this.leaving && this.sayToken === line && this.learn.current === q) this.askAlone(segments);
     });
   }
 
@@ -214,9 +220,11 @@ export class TelescopeMission extends Mission {
           // she cannot know what to look for before the question, unless a picture or a road shows it
           if (onlyWords && this.telling) return this.askOnTap();
           if (onlyWords && performance.now() < this.hearFrom) return;
+          const cut = this.telling;
           if (kind !== q.target) {
             lastWrong = obj;
             this.wrong(kind, { obj, said: SPACE_FACTS[kind].slice(0, 1) });
+            if (cut) this.learn.promptStarted(); // (the question is said for the first time, after the name)
             return;
           }
           solved = true;

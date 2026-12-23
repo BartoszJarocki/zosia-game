@@ -456,6 +456,23 @@ test('where every line about the place gives the next answer away, she hears non
   stop(s);
 });
 
+test('her answer is timed from the start of the question, not from the fact before it', async () => {
+  for (const [level, first, next, during] of [[2, 'mars', 'saturn', 'nothing'], [4, 'saturn', 'mars', 'a tap'], [6, 'space:venus', 'space:mars', 'a wrong tap']]) {
+    const { s, round } = await whileTelling(level, first, next);
+    const wrong = s.choices.find((o) => o.userData.place !== s.last);
+    later(4000); // (the fact)
+    if (during === 'nothing') { globalThis.__cut(); await toQuestion(); }
+    else await wrong.userData.onTap();
+    later(900); // (the question is still being said)
+    globalThis.__held = false;
+    await s.choices.find((o) => o.userData.place === s.last).userData.onTap();
+    await round;
+    const ms = s.answers.at(-1).latencyMs;
+    assert.ok(ms >= 900 && ms < 1900, `${during} during the fact: ${ms} ms`);
+    stop(s);
+  }
+});
+
 test('the place she has just answered is not asked about again as her visit', async () => {
   startSession();
   getSession().visited = { mars: 1 };

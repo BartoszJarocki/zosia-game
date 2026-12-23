@@ -29,6 +29,11 @@ export class QuestionTracker {
     return this.q;
   }
 
+  /** The question's line starts now, after something else was said: an answer given while it is said counts from here. */
+  promptStarted() {
+    if (this.q && this.q.promptEndAt === null) this.q.openedAt = this.now();
+  }
+
   /** The spoken question finished: latency is measured from here (only the first time counts). */
   promptEnded() {
     if (this.q && this.q.promptEndAt === null) this.q.promptEndAt = this.now();
