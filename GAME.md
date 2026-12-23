@@ -683,9 +683,11 @@ fills with soft colour and Chase names it. The speech bubble shows the numbers s
 She looks through a round brass eyepiece and taps a floating place. First she matches a picture,
 then finds a place by name or by a feature. The place hops with sparkles: "Tak! To jest Saturn."
 Chase then says one fact about it ("Pierścienie tworzą kawałki lodu i skał."), while the next places
-are already up, and asks the next question after it. She need not wait: a tap counts at once. A wrong
-tap says what she touched ("To jest Mars.") and asks again. The last question's fact comes before the
-ending.
+are already up, and asks the next question after it. Where the question is only said (a name or a
+feature), a tap on a place before it starts is no answer: the place ticks and bounces, the fact stops
+and the question comes at once. A tap on the speech bubble brings it too. Where a picture or the road
+shows the question, a tap counts at once. A wrong tap says what she touched ("To jest Mars.") and asks
+again. The last question's fact comes before the ending.
 
 From level 2 the last question of a run is about a place she has visited since the game was opened
 this time: one the Telescope has not asked about yet, if there is one. It asks what is special there
