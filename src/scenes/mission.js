@@ -303,9 +303,9 @@ export class Mission extends Stage {
     const aid = this.aid;
     this.speaking = true;
     const speak = () => {
-      const heard = say(segments);
-      if (this.unheard) heard.then((whole) => { if (whole) this.noteHeard(segments); });
-      return heard;
+      const spoken = say(segments);
+      spoken.then((heard) => this.noteHeard(heard));
+      return spoken;
     };
     const line = aid?.after
       ? aid.after.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? speak() : undefined))
@@ -341,10 +341,13 @@ export class Mission extends Stage {
     await ready;
     if (this.alive && !this.leaving) await this.say(words);
   }
-  /** A line was said to its end: an opening in it counts as heard. */
-  noteHeard(segments) {
-    const said = [segments].flat(), due = this.unheard;
-    if (!due || !due.words.every((w) => said.includes(w))) return;
+  /**
+   * These segments were said to their end (of a line said whole, or cut after them). An opening all of whose words
+   * are among them counts as heard, also when the question said after it in the same line was cut.
+   */
+  noteHeard(heard = []) {
+    const due = this.unheard;
+    if (!due || !due.words.every((w) => heard.includes(w))) return;
     this.unheard = null;
     noteOpening(due.id);
   }

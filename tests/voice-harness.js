@@ -25,14 +25,16 @@ export const voice = globalThis.__voice = {
   now: null,
   say(segments) {
     this.stop();
-    const line = { text: [segments].flat().filter(Boolean).join(' '), cut: false };
+    const parts = [segments].flat().filter(Boolean);
+    // (heard: how many of its segments were said to their end before it was cut)
+    const line = { parts, text: parts.join(' '), cut: false, heard: 0 };
     const ended = new Promise((end) => { line.end = end; });
     this.lines.push(line);
     this.now = line;
     return ended;
   },
-  stop() { const line = this.now; if (!line) return; this.now = null; line.cut = true; line.end(false); },
-  finish() { const line = this.now; this.now = null; line.end(true); },
+  stop() { const line = this.now; if (!line) return; this.now = null; line.cut = true; line.end(line.parts.slice(0, line.heard)); },
+  finish() { const line = this.now; this.now = null; line.end(line.parts); },
 };
 
 const engine = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8');
