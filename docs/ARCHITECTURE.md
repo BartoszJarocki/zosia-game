@@ -158,7 +158,8 @@ Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap, wh
   `ready` (a rocket landing). What she has heard is on the session (`heardOpening` / `noteOpening`), noted by
   `Mission.noteHeard` with the segments `say()` says it played to their end: a story cut by a newer line, by leaving
   or by the app being put away does not count, a question cut after it does not matter. So `full` holds the story
-  only, not the question said in the same line. `this.keepWhole(talk)` makes every later line wait for `talk`. Use `variant` where the same place asks a new kind of question (`cones:dots`).
+  only, not the question said in the same line. `this.keepWhole(talk)` makes every later line wait for `talk`. Use
+  `variant` where the same place asks a new kind of question (`cones:dots`).
 - **What follows a line:** `this.say` resolves to true only if nothing newer was asked for. A clue in several lines
   checks that, so it does not talk over a newer "no". A question after a clue that first shows something (the hops,
   the flashes) is asked only if nothing newer was asked for since (`stillNewest()`): `this.speaking` alone misses a
