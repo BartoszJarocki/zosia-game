@@ -110,7 +110,7 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 
 ## Reusable helpers worth keeping
 
-`animate(ms, fn, ease)`, `wait`, `hop` (squash & stretch), `wiggle`, `Mission.success/hint/jumpTo/dropIn`,
+`animate(ms, fn, ease)`, `wait`, `hop` (squash & stretch; it ends where the thing has been moved to meanwhile), `wiggle`, `Mission.success/hint/jumpTo/dropIn`,
 `sparkle/fireworks/dust`, `ui.bubble` modes (big, dots, word+at, seq, passthrough), `pickTarget`, `distractors`
 (lookalike-aware), `numberChoices` (±1 neighbours), `parseGame` (pure, testable).
 
