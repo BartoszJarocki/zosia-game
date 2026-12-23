@@ -307,14 +307,21 @@ export class Mission extends Stage {
       spoken.then((heard) => this.noteHeard(heard));
       return spoken;
     };
-    const line = aid?.after
-      ? aid.after.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? speak() : undefined))
+    const first = this.keep || aid?.after;
+    const line = first
+      ? first.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? speak() : undefined))
       : speak();
     return (this.lastLine = line.then(() => {
       const newest = token === this.sayToken;
       if (newest) this.speaking = false;
       return newest;
     }));
+  }
+  /** talk (the praise for her last answer) is heard to its end: whatever is to be said meanwhile waits, a "no" too. */
+  keepWhole(talk) {
+    if (!talk) return;
+    this.keep = talk;
+    talk.then(() => { if (this.keep === talk) this.keep = null; });
   }
   /**
    * Take this as a line is asked for, and call it after what comes between (the hops, the flashes): false once

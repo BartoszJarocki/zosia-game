@@ -159,6 +159,17 @@ export class CometMission extends Mission {
     else if (!on && c.userData.onTap) this.untap(c);
   }
 
+  /** It grows for a moment and settles back (its place is glide's, so its size is what moves). */
+  bounce(c) {
+    animate(260, (t) => c.scale.setScalar(1 + Math.sin(t * Math.PI) * 0.18), ease.linear);
+  }
+
+  /** The letter is heard: what she taps from now on is an answer. */
+  noteHeard(heard = []) {
+    super.noteHeard(heard);
+    if (heard.some((line) => this.letterLines?.includes(line))) this.knows = true;
+  }
+
   catchComet(c) {
     sfx.pop();
     const to = this.net.getWorldPosition(new THREE.Vector3());
@@ -182,6 +193,9 @@ export class CometMission extends Mission {
       this.phase = 'catch';
       this.speedK = 1;
       let popped = 0, done = false, lastWrong = null, help = 0;
+      this.letterLines = [...T.cometAsk(target), ...T.letterLike(target)]; // (either one tells her the letter)
+      this.knows = !named; // she can tell which letter: it is on screen, or she has heard it
+      this.keepWhole(this.talk); // (the praise for the last letter, said while these comets come)
 
       const letters = cometLetters({ ...this.L, alphabet: ALL_LETTERS }, target, pool);
       const plan = cometPlan(this.L);
@@ -204,6 +218,7 @@ export class CometMission extends Mission {
 
       const tap = async (c) => {
         if (done || c.userData.popped) return;
+        if (!this.knows) { sfx.tick(); this.bounce(c); return; } // (not an answer: she cannot know yet what to catch)
         this.poke();
         if (c.userData.letter !== target) {
           lastWrong = c;
@@ -216,6 +231,7 @@ export class CometMission extends Mission {
         this.comets = this.comets.filter((x) => x !== c);
         this.catchComet(c);
         popped++;
+        this.knows = true;
         const unasked = this.aid?.queued;
         this.correct(target);
         if (popped < this.L.targets) {
@@ -265,6 +281,7 @@ export class CometMission extends Mission {
         },
         reveal: () => {
           help = 3;
+          this.knows = true;
           if (named) bubble(letter, emoji);
           this.comets.filter((x) => x.userData.letter === target).forEach((x) => {
             this.hint(x, () => done || x.userData.popped);
