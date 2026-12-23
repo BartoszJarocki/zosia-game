@@ -123,6 +123,7 @@ export class JupiterMission extends Mission {
     this.plan ||= jupiterRounds(this.L, this.random);
     if (r === 0) await this.greet(T.jupiterStart(), this.landed);
     if (!this.alive) return;
+    this.chase.visible = true; // (on a repeat visit he is at his window while the rocket is still landing)
     const task = this.windingDown && r === this.rounds - 1 ? this.plan.at(-1) : this.plan[r];
     this.task = task;
     await (task === 'stripes' ? this.stripesRound() : this.sizeRound());
