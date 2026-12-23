@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { moments } from './moments.js';
 
 const noop = () => {};
 globalThis.window = { addEventListener: noop, removeEventListener: noop };
@@ -149,7 +150,8 @@ test('too few toots get "Za mało!" and the name again, not the clap, then a fre
   stop(s);
 });
 
-test('a second wrong boat tap shows the horn to toot, not the pieces', async () => {
+test('a second wrong boat tap shows the horn to toot, not the pieces', async (t) => {
+  const moment = moments(t);
   const s = await scene(2);
   s.pick = () => 'FOKA';
   const round = s.round(0);
@@ -157,6 +159,7 @@ test('a second wrong boat tap shows the horn to toot, not the pieces', async () 
   await choice(s, 'done').userData.onTap();
   await until(() => s.phase === 'asking');
   const before = globalThis.__lines.length;
+  moment();
   await choice(s, 'done').userData.onTap();
   await until(() => globalThis.__lines.length > before + 1);
   assert.ok(globalThis.__lines.slice(before).includes('Dotknij rogu i zatrąb raz na każdy kawałek!'));
@@ -215,7 +218,7 @@ const spoken = () => { const from = globalThis.__lines.length; return () => glob
 /** Hold every line the scene says until let go, so a test can tap while Chase is clapping. */
 const holdLines = (s) => {
   const held = [], say = s.say.bind(s);
-  s.say = (segments) => { say(segments); return new Promise((resolve) => held.push(resolve)); };
+  s.say = (segments) => { const line = say(segments); return new Promise((resolve) => held.push(() => resolve(line))); };
   return () => held.splice(0).forEach((go) => go());
 };
 

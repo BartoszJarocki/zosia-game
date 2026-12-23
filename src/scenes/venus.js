@@ -262,12 +262,11 @@ export class VenusMission extends Mission {
 
       ui.bubble({ big: '?', pic: '☁️', onTap: () => this.replay() });
       this.phase = 'opening';
-      (async () => {
+      const opened = (async () => {
         if (this.L.reveal === 'full') await this.openClouds(850);
-        if (!this.alive) return;
         this.phase = 'asking';
-        this.askAfter(this.talk, T.venusAsk());
       })();
+      this.askAfter(Promise.all([opened, this.talk]), T.venusAsk());
     });
   }
 

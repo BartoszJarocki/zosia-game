@@ -336,11 +336,8 @@ class LetterTrain extends Mission {
 
       this.glowAt(idx);
       this.bubbleFor(idx);
-      wait(r === 0 ? 1200 : 200).then(() => {
-        if (!this.alive) return;
-        const first = { word: T.wordStart(this.word), missing: T.missingAsk(this.word, this.fill.length) }[this.mode] || T.spellStart(this.word);
-        this.askAfter(this.talk, r === 0 ? first : next);
-      });
+      const first = { word: T.wordStart(this.word), missing: T.missingAsk(this.word, this.fill.length) }[this.mode] || T.spellStart(this.word);
+      this.askAfter(Promise.all([wait(r === 0 ? 1200 : 200), this.talk]), r === 0 ? first : next);
     });
   }
 
@@ -697,7 +694,7 @@ class SyllableTrain extends Mission {
     this.blocks.forEach((b) => { if (b.userData.choice) this.tappable(b, onTap); });
 
     this.bubbleFor();
-    (first && r === 0 ? wait(900) : Promise.resolve()).then(() => { if (this.alive) this.askAfter(this.talk, line()); });
+    this.askAfter(first && r === 0 ? wait(900) : this.talk, line());
   }
 
   /** A wrong block tries the empty wagon, shakes its head there and hops back to the grass: what is on the train stays. */

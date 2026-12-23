@@ -362,7 +362,7 @@ export class PortMission extends Mission {
     if (!this.alive || closed()) return;
     if (this.step === 'demo') this.step = 'toot';
     this.boats[0]?.userData.board.userData.blocks.slice(0, this.count).forEach((b) => this.light(b)); // (her toots during the clap)
-    if (!this.count) this.ask(this.prompt);
+    if (!this.count && !this.speaking) this.ask(this.prompt); // (a "no" that ended the clap has asked again)
   }
 
   /** She tooted and paused: "Gotowe? Dotknij łódki!" once, and the boat hops to show what to touch. */
@@ -561,6 +561,7 @@ export class PortMission extends Mission {
     this.resolveRound = null;
   }
 
+  /** Chase claps the name, a syllable a line. A newer line ends it, or stopped(). */
   async clapSyllables(word, { merge = false, stopped = () => false } = {}) {
     const boat = this.boats.find((b) => b.userData.boatName === word);
     const board = boat?.userData.board;
@@ -571,8 +572,9 @@ export class PortMission extends Mission {
       if (stopped()) break;
       this.light(blocks[i]);
       sfx.toot();
-      await this.say(T.syllable(syllable));
+      const newest = await this.say(T.syllable(syllable));
       if (!this.alive) return;
+      if (!newest) break;
     }
     this.unlight(boat);
     if (merge) this.mergeBoard(board);

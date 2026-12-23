@@ -103,8 +103,13 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
   tappable within 14% of the screen (projected position + `userData.tapHeight`) is chosen. **Taps that hit nothing are
   currently ignored** (no signal).
 - HTML: overlay in `#ui` (`:where(#ui > *)` catches taps by default; the top bar and passthrough bubbles let them through).
-  Elevator panel buttons (`ui.liftPanel`), home/again buttons, the bubble (tap = repeat the question).
-- Drag and drop since Phase 13 (`stage.draggable`). No multi-touch handling (every pointerdown is a tap or a drag).
+  Elevator panel buttons (`ui.liftPanel`), home/again buttons (the celebration's ignore the first 1.5 s), the bubble
+  (tap = repeat the question; only a bounce while a line is being said or the question still waits its turn,
+  `Mission.replay`; see-through, only the speaker's 88 px square).
+- Drag and drop since Phase 13 (`stage.draggable`). One drag at a time: while a finger holds one, a pointerdown on
+  another draggable runs its `onTap`, unless the first finger has moved past `TAP_PX` (then the second is a palm).
+  A still finger held for more than `REST_MS` gets no `onTap` when it lifts if another tapped meanwhile, however
+  short the overlap (`tappedBeside`).
 
 ## Reusable helpers worth keeping
 
@@ -123,7 +128,7 @@ Item prefixes in use: `L:` letters (Kitty Park, Balloon Hill, Name Train), `N:` 
 ```
 scene ── question(skill, item) / correct(chosen) / wrong(chosen) / helped(level) ──▶ Mission base
 engine tap that hits nothing ── onMissTap() ──────────────────────────────────────▶ Mission base
-Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap → replay (help 1) │ hint() → help 3
+Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap, when quiet → replay (help 1) │ hint() → help 3
                                        ▼
                         QuestionTracker (src/learning/question.js)
                         first try · attempt · latency · help level · overTap detection
@@ -136,6 +141,23 @@ Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap →
 - **firstTry** = solved with no wrong choice before it. Miss taps and timeouts are recorded but don't cost the first try.
 - **Help levels:** 1 question repeated (short prompt, retry line or bubble tap) · 2 clue (hint / simplify)
   · 3 answer revealed (pulse). See *Unified help* below.
+- **A "no" is not restarted:** `aid.no` is the "no" she is hearing. A wrong answer that would say the same within
+  1.5 s runs the help step but only says what the step itself adds (`runAssist(action, [], { repeat: false })`).
+  "The same" compares the scene's own words (`said`); two general ones always match. A "no" that has ended or was
+  cut off, or other words, never hold one back. The step's words wait for the "no" (`holdWords`):
+  `Mission.say` starts them when that line ends, unless a newer line, a right answer or leaving has dropped them.
+  Her next tap (`poke()`) ends the wait. A scene says what she counts through `this.say`, so her count drops a
+  waiting clue instead of being talked over by it. Comet Catch does not yet: it says her counts with the plain
+  `say()`, so a clue or a bubble tap can still cut them.
+- **A question that waits:** `askAfter(talk, question)` opens it for her taps and says it when `talk` is over
+  (`aid.queued` until then). A wrong answer before that says the "no" and this question in one line, and it then
+  counts as asked. The Treat House's "Za mało!" (`help: false`) says only itself, and the question follows later.
+  So call `askAfter` in the same step as `question()`, with any delay inside `talk`
+  (`Promise.all([wait(500), this.talk])`): before `askAfter` a "no" can only end with the short prompt.
+- **What follows a line:** `this.say` resolves to true only if nothing newer was asked for. A clue in several lines
+  checks that, so it does not talk over a newer "no". A question after a clue that first shows something (the hops,
+  the flashes) is asked only if nothing newer was asked for since (`stillNewest()`): `this.speaking` alone misses a
+  line that came and ended meanwhile. Mercury's clue does not check yet: it speaks once the dust is off the craters.
 - **overTap:** 3+ taps within 1.2 s (the burst's wrong taps still count as attempts).
 - Events live in memory only (last 200), on `window.__pup.learning`; `?learnlog` prints them to the console.
   The legacy `items` stats and mission levels are unchanged and still drive the game.
@@ -218,7 +240,8 @@ answers slower than her first 4 in the same mission (median, so one long pause d
 many taps, a Kitty Park answer one) · random-tap bursts · silences (timeouts) · replays · more help than in the
 session's first 4 answers (the help ladder is the same in every mission).
 Weighted sum → `ok` (≥ 0.6) · `tired` · `finish` (< 0.35); thresholds in `CONFIG.attention`.
-Nothing is judged before 5 answers. A bubble tap counts as a replay only while a question is open.
+Nothing is judged before 5 answers. A bubble tap counts as a replay only when it says the question again, not
+when it only bounces.
 
 Checked by `Mission.checkAttention()` between rounds (always right after a success):
 - **tired** → no new items (`TIRED_MIX`), and the session's finale comes after this mission (`shorten`).

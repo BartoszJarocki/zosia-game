@@ -21,6 +21,7 @@ const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k), setItem: (k, v) => saved.set(k, v) };
 globalThis.__lines = [];
 globalThis.__sfx = [];
+globalThis.__shakes = [];
 
 const engine = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8');
 const stage = engine.slice(engine.indexOf('export class Stage'), engine.indexOf('\nlet current'));
@@ -34,11 +35,11 @@ registerHooks({ load(url, context, next) {
     export const animate = async (ms, fn) => { for (const t of [0, 0.25, 0.5, 0.75, 1]) fn(t); };
     export const wait = () => new Promise(setImmediate);
     export const hop = async () => {};
-    export const shakeNo = () => {};
+    export const shakeNo = (o) => { globalThis.__shakes.push(o); };
     export const addSkyAndLights = () => {};
     ${stage}`;
   if (url.endsWith('/src/world/portrait.js')) source = `export const portrait = () => ({ texture: null, dispose: () => {} });`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { globalThis.__lines.push(...[s].flat()); };
+  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { globalThis.__lines.push(...[s].flat()); await globalThis.__saying; };
     export const hush = () => {}; export const sfx = new Proxy({}, { get: (_, k) => () => { globalThis.__sfx.push(k); } });`;
   if (url.endsWith('/src/ui.js')) source = `
     const earned = {};
@@ -299,3 +300,29 @@ for (const place of PLACES) {
     s.alive = false; s.exit?.();
   });
 }
+
+test('wrong taps in a hurry each get the sound and the shake, and the "no" she is hearing is not started again within 1.5 s', async (t) => {
+  let now = 100_000;
+  t.mock.method(performance, 'now', () => now);
+  const s = await PLACES.find((p) => p.name === "Venus's Clouds (part)").open();
+  globalThis.__saying = new Promise(() => {}); // (every line from here goes on being said)
+  t.after(() => { globalThis.__saying = null; });
+  const tile = () => choices(s).find((o) => o.userData.choice !== s.last && !o.userData.gone);
+  const wrongAt = async (ms) => {
+    now = 100_000 + ms;
+    const from = { lines: globalThis.__lines.length, sfx: globalThis.__sfx.length, shakes: globalThis.__shakes.length };
+    const tapped = tile();
+    await tap(tapped);
+    await settle(s, 3);
+    return {
+      noSaid: globalThis.__lines.slice(from.lines).filter((l) => /^Nie\b/.test(l)).length,
+      noSounded: globalThis.__sfx.slice(from.sfx).filter((x) => x === 'no').length,
+      shook: globalThis.__shakes.slice(from.shakes).includes(tapped),
+    };
+  };
+  assert.deepEqual(await wrongAt(0), { noSaid: 1, noSounded: 1, shook: true });
+  assert.deepEqual(await wrongAt(400), { noSaid: 0, noSounded: 1, shook: true });
+  assert.equal(help(s), 2, 'the second wrong tap still brings the next step of help');
+  assert.deepEqual(await wrongAt(1600), { noSaid: 1, noSounded: 1, shook: true });
+  s.alive = false; s.exit?.();
+});

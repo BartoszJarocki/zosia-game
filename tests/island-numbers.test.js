@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { moments } from './moments.js';
 
 // The island's number places (Cone Road, River, Treat House, Picnic, Garage, Lookout): small bugs she met, as she meets them.
 const noop = () => {};
@@ -112,7 +113,8 @@ test('Lookout, find the floor by its kitten: the kitten still waits beside the s
   void ride;
 });
 
-test('Garage door: a shape counts where she drops it', async () => {
+test('Garage door: a shape counts where she drops it', async (t) => {
+  const moment = moments(t);
   CONFIG.level = 2; // a hole for each shape
   const s = new GarageMission({});
   s.build(); s.collect();
@@ -133,6 +135,7 @@ test('Garage door: a shape counts where she drops it', async () => {
   assert.ok(globalThis.__shakes.every((d) => d < 0.01), 'the piece floats back to its place first and shakes its head there');
   const said = lines.length;
 
+  moment();
   drop(other, holeX(other));
   assert.equal(wrong(), 2, 'a piece that fits its own hole but is not the one asked for is wrong too');
   assert.ok(lines.slice(said).some((l) => /^Nie, to /.test(l)), 'and it is named: "Nie, to …"');
