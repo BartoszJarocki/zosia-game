@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseGame } from '../../src/levels/parse.js';
 import { EASIER } from '../../src/levels/easier.js';
-import { itemsFor, questionFor, roadOf, SPACE_PLACES, PLANETS } from '../../src/levels/telescope.js';
-import { allSegments, T } from '../../src/lang/pl.js';
+import { itemsFor, questionFor, visitQuestion, roadOf, SPACE_PLACES, PLANETS } from '../../src/levels/telescope.js';
+import { allSegments, T, SPACE_FACTS } from '../../src/lang/pl.js';
 import { makeEvent } from '../../src/learning/events.js';
 
 const md = readFileSync(new URL('../../GAME.md', import.meta.url), 'utf8');
@@ -15,6 +15,8 @@ const rng = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 429496
 const featureAnswers = {
   saturn: ['saturn', 'uranus'], mars: ['mars', 'jupiter', 'sun'], earth: ['earth'],
   jupiter: ['jupiter'], comet: ['comet'], pluto: ['pluto'], sun: ['sun', 'comet', 'blackhole'],
+  venus: ['venus', 'sun', 'blackhole'], uranus: ['uranus', 'saturn', 'pluto'],
+  neptune: ['neptune', 'pluto', 'comet', 'blackhole'], moon: ['moon', 'earth'], // (earth: the question names it)
 };
 
 test('all telescope levels parse with literal pools and settings', () => {
@@ -71,7 +73,7 @@ test('schema rejects unknown places, unsupported features, duplicate and ambiguo
   for (const [pool, ask, error] of [
     ['earth, letters, sun', 'name', 'not one of'],
     ['earth, telescope, sun', 'name', 'not one of'],
-    ['earth, moon, sun', 'feature', 'feature pool'],
+    ['earth, mercury, sun', 'feature', 'feature pool'],
     ['saturn, uranus, sun', 'feature', 'unambiguous choices for saturn'],
     ['mars, jupiter, sun', 'feature', 'unambiguous choices for mars'],
     ['sun, comet, blackhole', 'feature', 'unambiguous choices for sun'],
@@ -110,6 +112,73 @@ test('every telescope sentence reaches allSegments, with nominatives and locativ
     'Która planeta jest największa?', 'Co ma długi ogon?', 'Co ma jasne serduszko?', 'Co świeci i grzeje?',
     'Poszukaj z mamą w książeczce planety z pierścieniami!'];
   for (const line of lines) assert.ok(segments.includes(line), line);
+});
+
+const rows = levels.flatMap((l) => [l, { ...EASIER.telescope(l), assist: true }]); // (every level, and its gentler run)
+const only = (kind) => ({ [kind]: 1 });
+
+test('after a visit the last question is about that place, with one right answer at every level', () => {
+  for (const level of rows.filter((l) => l.ask !== 'match')) for (const kind of SPACE_PLACES) for (let i = 0; i < 100; i++) {
+    const q = visitQuestion(level, only(kind), {}, rng);
+    assert.deepEqual([q.target, q.item, q.skill], [kind, kind, 'space']);
+    assert.equal(q.options.length, level.choices);
+    assert.equal(new Set(q.options).size, level.choices);
+    assert.ok(q.options.every((k) => k === kind || level.pool.includes(k)));
+    assert.deepEqual(q.options.filter((k) => (q.ask === 'feature' ? featureAnswers[kind] : [kind]).includes(k)), [kind]);
+  }
+});
+
+test('it asks what is special there, or the name where there is nothing to ask and in a gentler run', () => {
+  const asks = (level, kind) => visitQuestion(level, only(kind), {}, rng).ask;
+  for (const kind of SPACE_PLACES) {
+    const plain = ['mercury', 'blackhole'].includes(kind) ? 'name' : 'feature';
+    for (const level of levels.slice(1)) assert.equal(asks(level, kind), plain, kind);
+    assert.equal(asks({ ...EASIER.telescope(levels[3]), assist: true }, kind), 'name', kind);
+  }
+  assert.deepEqual(['venus', 'uranus', 'neptune', 'moon'].map((kind) => T.telescopeFeature(kind)[0]), [
+    'Która planeta jest najgorętsza?', 'Która planeta leży na boku?', 'Która planeta jest najdalej od Słońca?', 'Co krąży wokół Ziemi?',
+  ]);
+});
+
+test('with no visit, and where a run only matches pictures, nothing is asked about visits', () => {
+  for (const level of levels.slice(1)) {
+    assert.equal(visitQuestion(level), null);
+    assert.equal(visitQuestion(level, {}, {}, rng), null);
+    assert.equal(visitQuestion(level, { stars: 1, lighthouse: 2, telescope: 1 }, {}, rng), null, 'no place the telescope shows');
+  }
+  for (const level of [levels[0], { ...EASIER.telescope(levels[0]), assist: true }, { ...EASIER.telescope(levels[1]), assist: true }]) {
+    assert.equal(level.ask, 'match');
+    assert.equal(visitQuestion(level, only('uranus'), {}, rng), null);
+  }
+});
+
+test('of several places, one she has not been asked about, and any of them once she has been asked about all', () => {
+  const visited = { mars: 1, uranus: 2, moon: 1 };
+  const targets = (asked) => new Set(Array.from({ length: 200 }, () => visitQuestion(levels[1], visited, asked, rng).target));
+  assert.deepEqual([...targets({})].sort(), ['mars', 'moon', 'uranus']);
+  assert.deepEqual([...targets({ mars: true, moon: true })], ['uranus']);
+  assert.deepEqual([...targets({ mars: true, moon: true, uranus: true })].sort(), ['mars', 'moon', 'uranus']);
+});
+
+test('the fact after a right answer is a recorded one about that place, and not the question said back', () => {
+  const lines = allSegments(parsed.levels, parsed.letterSets.ALL);
+  assert.deepEqual(Object.fromEntries(SPACE_PLACES.map((kind) => [kind, T.telescopeFact(kind)])), {
+    sun: ['Wokół Słońca krąży osiem planet.'], // (the first: "daje nam światło i ciepło", the question again)
+    mercury: ['Merkury to najmniejsza planeta i jest najbliżej Słońca.'], // (the first points at craters she no longer sees)
+    venus: ['Gazy wokół Wenus trzymają ciepło jak kołdra.'], // (why it is the hottest)
+    earth: ['Dzięki światłu Słońca na Ziemi rosną drzewa.'], // (the Moon's line would answer the moon's question)
+    moon: ['Na Księżycu są kratery, tak jak na Merkurym.'],
+    mars: ['To rdza w pyle barwi Marsa na czerwono.'],
+    jupiter: ['Te kolorowe paski na Jowiszu to chmury.'],
+    saturn: ['Pierścienie tworzą kawałki lodu i skał.'], // (the first: "ma wielkie pierścienie")
+    uranus: ['Uran też ma pierścienie, ale są bardzo cienkie.'], // (the first: "kręci się na boku")
+    neptune: ['Na Neptunie wieją silniejsze wiatry niż na Ziemi!'], // (the first: "najdalej od Słońca")
+    pluto: ['Pluton to planeta karłowata.'],
+    blackhole: ['Z czarnej dziury nie wydostaje się nawet światło.'],
+    comet: [SPACE_FACTS.comet[2]], // (the second fact: the first needs the Sun in view)
+  });
+  for (const kind of SPACE_PLACES) assert.ok(lines.includes(T.telescopeFact(kind)[0]), kind);
+  for (const kind of ['venus', 'uranus', 'neptune', 'moon']) assert.ok(lines.includes(T.telescopeFeature(kind)[0]), kind);
 });
 
 test('recognition is a valid learning event, separate from order', () => {

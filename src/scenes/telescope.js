@@ -3,7 +3,8 @@ import { hop, animate, ease } from '../engine.js';
 import { sfx } from '../audio.js';
 import * as ui from '../ui.js';
 import { T, SPACE_FACTS } from '../lang/pl.js';
-import { itemsFor, questionFor, roadOf } from '../levels/telescope.js';
+import { itemsFor, questionFor, roadOf, visitQuestion } from '../levels/telescope.js';
+import { getSession } from '../session/session.js';
 import { glyphTexture } from '../textures.js';
 import { starField } from '../world/space-art.js';
 import { makeSpacePlace } from './space.js';
@@ -127,11 +128,25 @@ export class TelescopeMission extends Mission {
 
   doneLine() { return T.telescopeDone(); }
 
+  /** The fact about her last answer goes before the next question, once: asked again, the question comes alone. */
+  ask(segments) {
+    const fact = this.fact ?? [];
+    this.fact = null;
+    super.ask([...fact, ...segments]);
+    this.prompt = segments;
+  }
+
+  /** With no question left, the fact goes before the ending, so the celebration does not wait for it. */
+  ending(run) { return [...(this.fact ?? []), ...super.ending(run)]; }
+
   round(r) {
     return new Promise((resolve) => {
-      const ask = this.L.ask;
+      const session = getSession();
+      const recall = r === this.rounds - 1 ? visitQuestion(this.L, session.visited, session.asked) : null;
+      const ask = recall?.ask ?? this.L.ask;
       const skill = ask === 'order' ? 'sequence' : 'space';
-      const q = questionFor(this.L, this.pick(skill, itemsFor(this.L)));
+      const q = recall ?? questionFor(this.L, this.pick(skill, itemsFor(this.L)));
+      (session.asked ||= {})[q.target] = true;
       this.last = q.target;
       let solved = false, lastWrong = null;
       const prompt = ask === 'match' ? T.telescopeMatch() : ask === 'feature' ? T.telescopeFeature(q.target)
@@ -150,7 +165,7 @@ export class TelescopeMission extends Mission {
           this.poke();
           if (kind !== q.target) {
             lastWrong = obj;
-            this.wrong(kind, { obj });
+            this.wrong(kind, { obj, said: SPACE_FACTS[kind].slice(0, 1) });
             return;
           }
           solved = true;
@@ -161,6 +176,7 @@ export class TelescopeMission extends Mission {
           this.success(obj.position.clone(), { big: true });
           await Promise.all([road ? road.fill(obj) : hop(obj, 0.5, 600), this.say(T.telescopeRight(kind))]);
           if (!this.alive) return;
+          this.fact = T.telescopeFact(kind);
           this.choices.forEach((choice) => choice.removeFromParent());
           this.choices = [];
           shown?.removeFromParent();

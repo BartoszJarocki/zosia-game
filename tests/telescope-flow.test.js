@@ -56,7 +56,7 @@ const { Space, checkLayout, ROAD_ORDER } = await import('../src/scenes/space.js'
 const { itemsFor } = await import('../src/levels/telescope.js');
 const { CONFIG } = await import('../src/config.js');
 const { LEVELS } = await import('../src/levels/data.js');
-const { NO } = await import('../src/lang/pl.js');
+const { SPACE_FACTS, T } = await import('../src/lang/pl.js');
 const { PLACES } = await import('../src/places.js');
 const { learning } = await import('../src/learning/events.js');
 const { startSession, getSession } = await import('../src/session/session.js');
@@ -98,8 +98,7 @@ test('a wrong choice uses the base help ladder, removes a foil and reveals the a
   const wrong = s.choices.filter((o) => o.userData.place !== 'earth');
   await wrong[0].userData.onTap();
   assert.equal(s.learn.current.wrong, 1);
-  assert.ok(NO.includes(globalThis.__lines.at(-2)));
-  assert.equal(globalThis.__lines.at(-1), 'Gdzie jest Ziemia?');
+  assert.deepEqual(globalThis.__lines.slice(-2), [SPACE_FACTS[wrong[0].userData.place][0], 'Gdzie jest Ziemia?'], 'what she tapped is named, then the question');
   await wrong[1].userData.onTap();
   await flush();
   assert.equal(s.learn.current.assist, 2);
@@ -248,6 +247,62 @@ test('the road leaves room: the choices stay 120 px wide and apart, below the ro
   }
 });
 
+const answer = async (s, round) => {
+  await s.choices.find((o) => o.userData.place === s.last).userData.onTap();
+  await round;
+};
+
+test('after a visit the last question is about that place, and the fact about her last answer comes before it', async () => {
+  startSession();
+  getSession().visited = { uranus: 1 };
+  const s = scene(2);
+  s.pick = () => 'mars';
+  await answer(s, s.round(2));
+  assert.equal(globalThis.__lines.at(-1), 'Tak! To jest Mars.', 'the fact waits for the next places');
+  s.pick = () => 'jupiter';
+  globalThis.__lines = [];
+  const round = s.round(3); // (level 2 has four rounds)
+  assert.equal(s.last, 'uranus');
+  assert.deepEqual(globalThis.__lines, [...T.telescopeFact('mars'), 'Która planeta leży na boku?']);
+  assert.equal(s.choices.length, 2);
+  const other = s.choices.find((o) => o.userData.place !== 'uranus');
+  globalThis.__lines = [];
+  await other.userData.onTap();
+  assert.deepEqual(globalThis.__lines, [SPACE_FACTS[other.userData.place][0], 'Która planeta leży na boku?'], 'the fact is not said again');
+  globalThis.__lines = [];
+  s.replay();
+  assert.deepEqual(globalThis.__lines, ['Która planeta leży na boku?']);
+  await answer(s, round);
+  assert.deepEqual(s.answers.map((e) => [e.skill, e.item]), [['space', 'mars'], ['space', 'uranus']]);
+  assert.deepEqual(s.ending({ gained: 0, badgeNew: false }), [...T.telescopeFact('uranus'), 'Brawo! Znasz już kosmos!'], 'the last fact leads the ending');
+  stop(s);
+});
+
+test('on the planet road too the last question is about a visited place, with no road', async () => {
+  startSession();
+  getSession().visited = { moon: 1 };
+  const s = scene(6);
+  const round = s.round(4);
+  assert.equal(s.last, 'moon');
+  assert.deepEqual(globalThis.__lines, ['Co krąży wokół Ziemi?']);
+  assert.equal(roadThings(s).length, 0);
+  await answer(s, round);
+  assert.deepEqual(s.answers.map((e) => [e.skill, e.item]), [['space', 'moon']]);
+  stop(s);
+});
+
+test('a place she visited but was already asked about gives way to one she was not', async () => {
+  startSession();
+  getSession().visited = { mars: 1, saturn: 1 };
+  const s = scene(2);
+  s.pick = () => 'saturn';
+  await answer(s, s.round(1));
+  const round = s.round(3);
+  assert.equal(s.last, 'mars');
+  await answer(s, round);
+  stop(s);
+});
+
 test('every telescope level completes with the real picker, progress, session and base celebration', async () => {
   for (let level = 1; level <= 6; level++) {
     CONFIG.level = level;
@@ -269,7 +324,8 @@ test('every telescope level completes with the real picker, progress, session an
     assert.equal(events.filter((e) => e.correct).length, LEVELS.telescope[level - 1].rounds);
     assert.ok(events.every((e) => e.skill === (level === 6 ? 'sequence' : 'space')));
     assert.equal(getSession().missionsCompleted, 1);
-    assert.equal(globalThis.__lines.includes('Brawo! Znasz już kosmos!'), true);
+    const end = globalThis.__lines.lastIndexOf('Brawo! Znasz już kosmos!'); // (the lines of earlier levels are still in the list)
+    assert.equal(globalThis.__lines[end - 1], T.telescopeFact(s.last)[0], 'the last answer has its fact too');
     globalThis.__celebration.onAgain();
     assert.deepEqual(again, ['telescope']);
     globalThis.__celebration.onHome();
