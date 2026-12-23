@@ -2,6 +2,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 
 const noop = () => {};
 globalThis.window = { addEventListener: noop, removeEventListener: noop, innerWidth: 1180, innerHeight: 820 };
@@ -61,7 +62,7 @@ const { Hub } = await import('../src/scenes/hub.js');
 const { LettersMission } = await import('../src/scenes/letters.js');
 const { startSession, getSession, missionDone, dev } = await import('../src/session/session.js');
 const { noteEvent, windDown, ending, nextStep } = await import('../src/session/director.js');
-const { getSessions } = await import('../src/progress.js');
+const { getSessions, recordSession } = await import('../src/progress.js');
 const { T } = await import('../src/lang/pl.js');
 
 const flush = () => new Promise(setImmediate);
@@ -192,4 +193,53 @@ test('a tap on the bubble repeats an open question, and after the answer does no
   const [first, second] = getSession().recentQuestions;
   assert.equal(first.replays, 1);
   assert.equal(second.replays, 0, 'the tap after the answer is not a replay');
+});
+
+test('after one game on the island the paw is by the rocket, or by the harbour once she has been to space', async () => {
+  const offered = () => {
+    const hub = open(new Hub(game()));
+    const paws = Object.keys(hub.markers).filter((k) => hub.markers[k].marker.children.some((o) => o.isSprite));
+    return { hub, paws };
+  };
+  const afterOneGame = () => { startSession(Date.now() + getSessions().count * 1000); missionDone('letters'); };
+
+  recordSession({ id: 1, missions: ['letters'], finale: false }); // a sitting saved before trips were noted
+  afterOneGame();
+  const first = offered();
+  assert.deepEqual(first.paws, ['rocket']);
+  assert.deepEqual(first.hub.invite, [...T.suggest('rocket'), ...T.tapStar()]);
+
+  getSession().launched.push('space'); // she went, and only looked
+  recordSession({ ...getSessions().recent.at(-1), trips: ['space'] });
+  afterOneGame();
+  assert.deepEqual(offered().paws, ['harbour']);
+});
+
+test('the paw by the rocket and by the harbour is whole on the screen, either way up', () => {
+  const look = new THREE.Vector3(0, 2.2, 1.2);
+  for (const [width, height] of [[1366, 1024], [1180, 820], [1024, 1366]]) {
+    Object.assign(globalThis, { innerWidth: width, innerHeight: height });
+    for (const kind of ['rocket', 'harbour']) {
+      const hub = open(new Hub(game()));
+      hub.highlight(hub.markers[kind]);
+      // where the engine puts the island's camera
+      const view = new THREE.PerspectiveCamera(42, width / height, 0.1, 500);
+      const back = new THREE.Vector3(0, 27, 31).sub(look);
+      back.setLength(Math.max(back.length(), (height > width ? 42 : 40) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * view.aspect)));
+      view.position.copy(look).add(back);
+      view.lookAt(look);
+      view.updateMatrixWorld(true);
+      hub.cameraPosition = view.position;
+      const paw = hub.markers[kind].marker.children.find((o) => o.isSprite);
+      for (let t = 0; t < 3; t += 0.1) {
+        hub.update(0.1, t);
+        hub.scene.updateMatrixWorld(true);
+        const centre = paw.getWorldPosition(new THREE.Vector3());
+        const half = paw.getWorldScale(new THREE.Vector3()).x / 2 / (centre.distanceTo(view.position) * Math.tan(THREE.MathUtils.degToRad(21))) * height / 2;
+        const q = centre.project(view), x = (q.x + 1) / 2 * width, y = (1 - q.y) / 2 * height;
+        assert.ok(x - half >= 0 && x + half <= width && y - half >= 0 && y + half <= height, `${kind} at ${width}x${height}: paw ${x.toFixed(0)},${y.toFixed(0)} ±${half.toFixed(0)}`);
+      }
+    }
+  }
+  Object.assign(globalThis, { innerWidth: 1180, innerHeight: 820 });
 });
