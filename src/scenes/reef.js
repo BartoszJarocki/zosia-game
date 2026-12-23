@@ -7,14 +7,14 @@ import { sfx } from '../audio.js';
 import { T } from '../lang/pl.js';
 import { reefPlan, reefChoices, placeAt } from '../levels/reef.js';
 import * as ui from '../ui.js';
+import { factsHeard, noteFactHeard } from '../progress.js';
+import { heardOpening } from '../session/session.js';
 import { Mission } from './mission.js';
 
 const SEEN_MS = 800; // the animal in its place, in view, before the next scene
 const ANIMAL_SCALE = { crab: 1.85, starfish: 1.45, fish: 1.75, octopus: 1.75 };
 const WAIT_AT = { x: 0, y: 4.7, z: 0.6 }; // the place round: the animal swims here first, above the scene
 const RING = 1.2; // a place round's spot: a bright ring this wide (world units) round where the animal would sit
-
-let factCursor = 0;
 
 /** Small drawn pictures for the bubble, matching the animals in the scene. */
 const ANIMAL_PICTURES = {
@@ -457,8 +457,11 @@ export class ReefMission extends Mission {
   async round(r) {
     this.plan ||= reefPlan(this.L);
     if (r === 0) {
-      const hello = this.opening(T.reefStart(factCursor));
-      if (hello.length) { factCursor++; await this.say(hello); } // (a fact is used up only when it is said)
+      const hello = this.opening(T.reefStart(factsHeard(this.kind)));
+      if (hello.length) {
+        await this.say(hello);
+        if (heardOpening(this.kind)) noteFactHeard(this.kind); // (a fact cut off is told again)
+      }
       if (!this.alive) return;
     }
     const target = this.plan[r] || this.plan.at(-1);
