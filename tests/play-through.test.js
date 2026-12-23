@@ -8,6 +8,7 @@ import { voice, flush, until, heard, said, started, forget } from './voice-harne
 const { CONFIG } = await import('../src/config.js');
 const { T } = await import('../src/lang/pl.js');
 const { startSession, getSession } = await import('../src/session/session.js');
+const { dev, recordMission, resetProgress } = await import('../src/progress.js');
 const { learning } = await import('../src/learning/events.js');
 const { optimizeScene } = await import('../src/fx/optimize.js');
 const { SaturnMission } = await import('../src/scenes/saturn.js');
@@ -177,6 +178,37 @@ test('Comet level 1 shows the letter: taps during the praise are judged, and wha
   await until(() => voice.now, 'the question');
   assert.equal(voice.now.text, said(T.cometAsk(s.last)), 'and then the letter is still said');
 });
+
+/** The round's praises sent to the voice so far. */
+const praises = () => voice.lines.filter((l) => l.text.endsWith(said(T.cometRoundDone())));
+/** A rough run behind her: the next one is the gentler run of this level. */
+function rough(t, level) {
+  dev.setLevel('comet', level);
+  recordMission('comet', { scored: 3, clean: 0 });
+  t.after(resetProgress);
+}
+
+for (const [name, prepare, level] of [['level 1', () => {}, 1], ['a gentler run of level 2', (t) => rough(t, 2), 0]]) {
+  test(`Comet, ${name}: a letter caught whole during the praise before it still gets its own praise`, async (t) => {
+    prepare(t);
+    const s = await toSecondLetter(t, level);
+    const first = voice.now;
+    for (let i = 0; i < s.L.targets; i++) { inReach(s, true).userData.onTap(); await flush(); }
+    for (let i = 0; i < 20; i++) await flush();
+    assert.deepEqual([voice.now === first, first.cut, s.comets.length], [true, false, 0], 'the third comets wait while the second praise does');
+    await heard();
+    await until(() => s.roundIndex === 2 && s.learn.current, 'the third letter');
+    assert.equal(praises().length, 2, 'the second praise comes after the first');
+    const second = voice.now;
+    assert.equal(second, praises()[1]);
+    assert.equal(s.comets.length, s.L.total, 'and the third comets come while it is said');
+    inReach(s, true).userData.onTap();
+    await flush();
+    assert.deepEqual([voice.now === second, second.cut], [true, false], 'her count waits for it');
+    await heard();
+    assert.match(voice.now.text, /Jeden!/);
+  });
+}
 
 /** Jupiter with stripe rows only, asked and ready for the right pot. */
 async function stripes(t, rounds, setup = () => {}) {

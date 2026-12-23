@@ -183,6 +183,7 @@ export class CometMission extends Mission {
 
   async round(r) {
     if (r === 0) await this.greet(T.cometStart());
+    await this.keep; // (she outran her praise and the last one still waits: these comets come as it begins)
     if (!this.alive) return;
     return new Promise((resolve) => {
       const pool = [...this.L.pool];
