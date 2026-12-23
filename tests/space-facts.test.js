@@ -23,8 +23,9 @@ globalThis.location = { search: '' };
 globalThis.innerWidth = 1366;
 globalThis.innerHeight = 1024;
 globalThis.localStorage = { getItem: () => null, setItem: noop };
+let parentReads = false; // the grown-ups' page is open
 const looks = new Set(); // who hears that the page is hidden or shown
-globalThis.document = { hidden: false, addEventListener: (event, fn) => looks.add(fn), removeEventListener: (event, fn) => looks.delete(fn), createElement() {
+globalThis.document = { hidden: false, querySelector: (q) => (q === '.parent-view' && parentReads ? {} : null), addEventListener: (event, fn) => looks.add(fn), removeEventListener: (event, fn) => looks.delete(fn), createElement() {
   const canvas = { width: 0, height: 0 };
   const gradient = () => ({ addColorStop: noop });
   const ctx = new Proxy({ canvas, createRadialGradient: gradient, createLinearGradient: gradient, measureText: () => ({ width: 30 }) }, { get: (o, k) => k in o ? o[k] : noop });
@@ -248,6 +249,19 @@ test('locked on the way to a stop: she lands there and hears its name as always'
   for (let i = 0; i < 200 && !(s.visiting && !s.cameraMove); i++) await play(s, 0.05, 0.05);
   await play(s, 3);
   assert.deepEqual(heard.map((h) => h.line), SPACE_FACTS.comet.slice(0, 2));
+  s.exit();
+});
+
+test("while the grown-ups' page lies over a visit Chase says nothing, not even when the iPad is unlocked", async () => {
+  const s = open();
+  await hear(s, 'mercury', 2);
+  await play(s, 4);
+  parentReads = true;
+  globalThis.__sayLog = [];
+  await away(s, 60);
+  await play(s, 30);
+  parentReads = false;
+  assert.deepEqual(globalThis.__sayLog, []);
   s.exit();
 });
 
