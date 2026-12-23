@@ -212,34 +212,33 @@ function speakTTS(text) {
 
 /**
  * Say one line or a list of segments in order. Interrupts whatever is being said.
- * Resolves when finished (or cut off by a newer line), with the segments that were said to their end.
+ * Resolves when finished (or cut off by a newer line).
  */
 export async function say(segments) {
   const parts = [segments].flat().filter(Boolean);
   globalThis.__sayLog?.push(parts.join(' ')); // tests: what was said (set window.__sayLog = [])
   const token = ++speakToken;
-  const heard = [], done = (text) => { if (token === speakToken) heard.push(text); }; // (a cut part is not heard)
+  const heard = []; // the segments said to their end, which the promise resolves to: one cut off is not among them
   line = new Set(parts.map(keyFor));
   stopVoice();
   await manifestReady;
-  if (document.hidden) { await shown(); if (token !== speakToken) return heard; } // (a line asked for while she's away waits for her)
+  if (document.hidden) { await shown(); if (token !== speakToken) return; } // (a line asked for while she's away waits for her)
   for (let i = 0; i < parts.length; i++) {
     const text = parts[i];
     if (token !== speakToken) return heard;
-    if (i > 0) { await new Promise((r) => setTimeout(r, CONFIG.voicePause)); if (token !== speakToken) return heard; }
+    if (i > 0) { heard.push(parts[i - 1]); await new Promise((r) => setTimeout(r, CONFIG.voicePause)); if (token !== speakToken) return heard; }
     const key = keyFor(text);
     if (ctx && clips.has(key)) {
       try {
         const buf = await loadClip(key);
         await playBuffer(buf, token);
-        done(text);
         continue;
       } catch {}
     }
-    if (token !== speakToken) return heard;
+    if (token !== speakToken) return;
     await speakTTS(text);
-    done(text);
   }
+  if (token === speakToken) heard.push(parts.at(-1));
   return heard;
 }
 
