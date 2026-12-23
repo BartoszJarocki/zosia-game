@@ -164,7 +164,9 @@ test('the way home is one glide from wherever the boat is', async () => {
 
 const GEAR = 'Zakładamy kaski!', COUNT = 'Odliczamy! Pięć, cztery, trzy, dwa, jeden!', START = 'Naciśnij START!';
 const NUMBERS = ['Pięć!', 'Cztery!', 'Trzy!', 'Dwa!', 'Jeden!'];
-const LAUNCH = [GEAR, 'W kosmosie nie ma powietrza, dlatego mamy kaski!', 'Wsiadamy do rakiety!', COUNT, START];
+const AIR = 'W kosmosie nie ma powietrza, dlatego mamy kaski!';
+const EARTH = 'To nasza Ziemia!', ROUND = 'Ziemia jest okrągła jak piłka.';
+const LAUNCH = [GEAR, AIR, 'Wsiadamy do rakiety!', COUNT, START];
 
 /** The rocket, the first time in a sitting. */
 const rocket = () => {
@@ -195,8 +197,11 @@ const helmetsOn = (s) => s.helmets.map((h) => h.position.y === 0);
 
 test('left alone, she hears the launch in order and the helmets go on by themselves', async () => {
   const s = rocket();
+  let aboard;
+  globalThis.__held = (line) => { if (line === COUNT) aboard = !s.crew.visible; };
   await toStart();
   assert.deepEqual(lines, LAUNCH);
+  assert.equal(aboard, true, 'the count waits until they are aboard');
   assert.deepEqual(helmetsOn(s), [true, true]);
   s.exit();
 });
@@ -255,20 +260,73 @@ test('tapping wildly skips nothing, says nothing twice and costs no time', async
   s.exit();
 });
 
-test('"Ziemia jest okrągła jak piłka." waits for Earth to come into view, and the map takes taps again after it', async () => {
+test('"Wsiadamy do rakiety!" follows a short line about the air; after a long one she sees the crew in the window and the count comes next', async (t) => {
+  let release, now = 0;
+  t.mock.method(performance, 'now', () => now);
+  for (const [length, after] of [[3000, LAUNCH.slice(2)], [4000, LAUNCH.slice(2)], [4350, [COUNT, START]], [5500, [COUNT, START]]]) {
+    now = 0;
+    const s = rocket();
+    globalThis.__held = (line) => (line === AIR ? new Promise((resolve) => { release = resolve; }) : undefined);
+    await toStart();
+    assert.equal(s.crew.visible, false, `${length}: aboard while the line is still said`);
+    assert.equal(s.rocket.userData.window.material.map, s.portrait.texture, `${length}: and seen in the window`);
+    assert.deepEqual(lines, [GEAR, AIR], `${length}: the line is not cut`);
+    now = length;
+    release();
+    await toStart();
+    assert.deepEqual(lines, [GEAR, AIR, ...after], `${length}`);
+    s.exit();
+  }
+});
+
+test('START waits until the last number she asked for has been heard', async () => {
+  let release;
+  const s = rocket();
+  globalThis.__held = (line) => (line === 'Jeden!' ? new Promise((resolve) => { release = resolve; }) : undefined);
+  await toStart((ms) => { if (ms === 6200 && globalThis.__number === 1) globalThis.__tapNumber(); });
+  assert.equal(globalThis.__start, null);
+  release();
+  await toStart();
+  assert.ok(globalThis.__start);
+  s.exit();
+});
+
+test('after her first tap, each later number gives her a moment to tap it before it says itself', async () => {
+  const s = rocket(), saidAt = {};
+  await toStart((length, k) => {
+    if (length !== 6200) return;
+    const at = k * length;
+    if (lines.at(-1) === COUNT && at > 500) globalThis.__tapNumber(); // she taps the five
+    for (const line of NUMBERS.slice(1)) if (lines.includes(line)) saidAt[line] ??= at;
+  });
+  // the four comes on screen 2.2 s into the count, and each next number a second later
+  NUMBERS.slice(1).forEach((line, i) => {
+    const wait = saidAt[line] - (2200 + i * 1000);
+    assert.ok(wait >= 300 && wait <= 600, `${line} said ${wait.toFixed(0)} ms after it came`);
+  });
+  s.exit();
+});
+
+test('both lines about Earth begin once it is big, the map waits for them, and then takes taps again', async () => {
+  let release;
   const s = rocket();
   await toStart();
   lines.length = 0;
+  globalThis.__held = (line) => (line === ROUND ? new Promise((resolve) => { release = resolve; }) : undefined);
   globalThis.__start();
   await flush();
-  const climb = anims.shift();
-  climb.fn(0.4);
-  await flush();
-  assert.deepEqual(lines, ['Start! Lecimy!', 'To nasza Ziemia!']);
-  climb.fn(0.5);
-  await flush();
-  assert.deepEqual(lines.slice(2), ['Ziemia jest okrągła jak piłka.']);
-  play(climb, 0.5);
+  const climb = anims.shift(), heard = {};
+  for (let k = 0; k <= 100; k++) {
+    climb.fn(k / 100);
+    await flush();
+    for (const line of [EARTH, ROUND]) if (lines.includes(line)) heard[line] ??= { visible: s.launchEarth.visible, size: s.launchEarth.scale.x };
+  }
+  assert.deepEqual(lines, ['Start! Lecimy!', EARTH, ROUND]);
+  for (const line of [EARTH, ROUND]) assert.ok(heard[line].visible && heard[line].size >= 0.5, `${line} at size ${heard[line].size}`);
+  climb.resolve();
+  await settle();
+  assert.equal(s.state, 'launch', 'the last line is still being said');
+  release();
   await settle();
   assert.equal(s.state, 'waiting');
   assert.ok(s.tappables.includes(s.bodies.mars) && !s.tappables.includes(s.girl), 'the stops, not the crew');

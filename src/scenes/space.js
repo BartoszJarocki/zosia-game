@@ -125,12 +125,13 @@ const STROLL = new THREE.Vector3(1.2, 0, 0.4);
 const HOVER = 1.25;       // how high a helmet waits over its head
 const LEAD_MS = 300;      // the paw wipe is nearly open
 const HELMETS_MS = 1500;  // her time to tap the helmets on after "Zakładamy kaski!", before they go on by themselves
-// "W kosmosie nie ma powietrza…" has no clip yet, so the walk to the rocket is timed from the length of its text.
-// Once it is recorded, set AIR_MS to the length of the clip.
-const AIR_MS = 300 + 70 * SPACE_LINES.air[0].length;
-const BOARD_MS = 1400;    // "Wsiadamy do rakiety!"
-const LEAP_MS = 2200;     // the hop aboard
+const WALK_MS = 3000;     // the stroll to the rocket and the hop aboard
+const LEAP_MS = 2200;     // …of which the hop
+// "Wsiadamy do rakiety!" follows an air line no longer than this. After a longer one there is no time for it:
+// START would come more than 3 s later than it did before the air line.
+const BOARD_FITS_MS = 4200;
 const LOOK_MS = 400;      // her time to tap a numeral before it says itself
+const EARTH_BIG = 0.5;    // how much of its full size Earth has when the lines about it begin
 const RINGS = {
   saturn: { tilt: [0.5, 0, -0.32], ring: { inner: 1.3, outer: 2.1, stops: [[0.62, 0.72, '#c9a25e'], [0.72, 0.84, '#f4dc9c'], [0.87, 0.96, '#e3bf78'], [0.96, 1, '#f6e7bf']] } },
   uranus: { tilt: [0.1, 0.65, -1.77], ring: { inner: 1.45, outer: 1.75, stops: [[0.83, 0.88, '#e6fbff'], [0.94, 1, '#e6fbff']] } },
@@ -748,14 +749,21 @@ export class Space extends AreaMap {
     if (!this.alive) return;
     await Promise.all([say(SPACE_LINES.helmets), hop(this.girl, 0.3, 600), hop(this.pup, 0.3, 600)]);
     if (!this.alive) return;
+    const began = performance.now();
     const why = say(SPACE_LINES.air);
     await wait(HELMETS_MS);
     if (!this.alive) return;
     helmetsOn();
-    await Promise.all([why.then(() => this.alive && say(SPACE_LINES.board)), this.walkAboard(AIR_MS + BOARD_MS - HELMETS_MS)]);
+    // (the walk runs under the line, and their faces are in the window as soon as they are aboard)
+    const aboard = this.walkAboard().then(() => {
+      if (!this.alive) return;
+      this.board();
+      this.tappables = [];
+    });
+    await why;
+    if (this.alive && performance.now() - began <= BOARD_FITS_MS) await say(SPACE_LINES.board);
+    await aboard;
     if (!this.alive) return;
-    this.board();
-    this.tappables = [];
     await this.countdown();
     if (!this.alive) return;
     this.offerStart();
@@ -792,9 +800,9 @@ export class Space extends AreaMap {
   }
 
   /** A stroll to the rocket and the hop aboard. */
-  walkAboard(ms) {
-    return animate(ms, (t) => {
-      const at = t * ms, stroll = ease.inOut(Math.min(1, at / (ms - LEAP_MS))), leap = ease.inOut(Math.max(0, at - (ms - LEAP_MS)) / LEAP_MS);
+  walkAboard() {
+    return animate(WALK_MS, (t) => {
+      const at = t * WALK_MS, stroll = ease.inOut(Math.min(1, at / (WALK_MS - LEAP_MS))), leap = ease.inOut(Math.max(0, at - (WALK_MS - LEAP_MS)) / LEAP_MS);
       [this.girl, this.pup].forEach((who, i) => {
         const foot = PAD_SPOTS[i].clone().add(STROLL);
         if (leap) {
@@ -856,11 +864,11 @@ export class Space extends AreaMap {
 
   async liftOff() {
     const go = say(SPACE_LINES.lift);
-    let earthUp;
-    const earthSeen = new Promise((resolve) => { earthUp = resolve; });
-    // (both lines about Earth run while she watches the rocket climb)
-    const told = this.quick ? null : go.then(() => this.alive && say(SPACE_LINES.earth))
-      .then(() => earthSeen).then(() => this.alive && say(SPACE_LINES.round));
+    let seeEarth;
+    const earthBig = new Promise((resolve) => { seeEarth = resolve; });
+    // (both lines about Earth are said while it is big on the screen, the rocket still climbing)
+    const told = this.quick ? null : go.then(() => earthBig).then(() => this.alive && say(SPACE_LINES.earth))
+      .then(() => this.alive && say(SPACE_LINES.round));
     sfx.whoosh();
     this.rocket.userData.flame.visible = true;
     const blue = new THREE.Color('#9cddff'), violet = new THREE.Color('#101944');
@@ -870,8 +878,9 @@ export class Space extends AreaMap {
       this.view.look.lerpVectors(PAD_VIEW.look, new THREE.Vector3(-1, 27, 0), t);
       this.view.pos.lerpVectors(PAD_VIEW.pos, new THREE.Vector3(0, 33, 22), t);
       this.launchEarth.visible = t > 0.45;
-      if (this.launchEarth.visible) earthUp();
-      this.launchEarth.scale.setScalar(Math.max(0.01, (t - 0.45) / 0.55));
+      const size = Math.max(0.01, (t - 0.45) / 0.55);
+      if (size >= EARTH_BIG) seeEarth();
+      this.launchEarth.scale.setScalar(size);
     }, ease.inOut);
     if (!this.alive) return;
     if (!this.quick) {
