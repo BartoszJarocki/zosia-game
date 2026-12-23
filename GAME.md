@@ -62,7 +62,7 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    and a house marks the way home.
    - On the [Kosmos map](docs/space/kosmos.jpg), tap a picture or its name to fly closer. Held upright, the map
      is a tall road that winds up the screen, from the Sun at the bottom to the stars at the top, with the stops in
-     the same order and much bigger. She can turn the iPad at any moment: the map takes the new shape, the rocket
+     the same order and much bigger. Past Neptune it is a line of big dots. She can turn the iPad at any moment: the map takes the new shape, the rocket
      stays at its stop, and a flight goes on to where she sent it. A close-up stays as it is, and the map behind it
      has the new shape when she goes back.
      Each of the 14 stops has three spoken facts. Where a fact can be shown, she sees it while Chase says it:
