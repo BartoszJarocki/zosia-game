@@ -169,11 +169,24 @@ export function suggestNext(s, kinds, rng = Math.random) {
   return cands.length ? cands[Math.floor(rng() * cands.length)] : null;
 }
 
+/**
+ * The second suggestion of a sitting is a trip, so that she finds the games in space and at sea: the rocket, or the
+ * harbour when her last sitting went to space. Null at any other time, once she has been on a trip in this sitting,
+ * and when she seems tired. saved: the sittings on this device (progress.sessions.recent), this one among them.
+ */
+export function suggestTrip(s, saved = []) {
+  if (nextStep(s) !== 'mission' || s.missionsCompleted !== 1) return null;
+  if (s.launched?.length || (s.attention && s.attention.state !== 'ok')) return null;
+  const last = saved.findLast((x) => x.id !== s.id);
+  const wasInSpace = last?.trips?.includes('space') || last?.missions?.some((kind) => PLACES[kind]?.area === 'space');
+  return wasInSpace ? 'harbour' : 'rocket';
+}
+
 /** What gets saved about a session (progress.sessions.recent). */
 export function summary(s) {
   const changes = Object.values(s.changes || {})
     .filter((c) => Math.abs(c.to - c.from) >= 0.01)
     .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from))
     .slice(0, 10);
-  return { id: s.id, startedAt: s.startedAt, endedAt: s.lastActiveAt, missions: [...s.completed], finale: s.finaleDone, ...(s.endedEarly ? { early: true } : {}), ...(changes.length ? { changes } : {}) };
+  return { id: s.id, startedAt: s.startedAt, endedAt: s.lastActiveAt, missions: [...s.completed], finale: s.finaleDone, ...(s.endedEarly ? { early: true } : {}), ...(s.launched?.length ? { trips: [...s.launched] } : {}), ...(changes.length ? { changes } : {}) };
 }

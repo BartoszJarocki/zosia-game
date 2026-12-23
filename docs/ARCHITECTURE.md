@@ -204,12 +204,17 @@ start button ─▶ startSession()            src/session/session.js (live state
 learning events ─▶ noteEvent()             recent latency / help / errors (for Phase 6 fatigue checks)
 Mission.finish() ─▶ missionDone(kind) ─▶ progress.recordSession(summary)   (saved: sessions.count, recent ≤ 30)
 Hub.enter() ─▶ nextStep() / suggestNext()  'mission' → suggest a place · 'finale' → the Lookout · 'free' → nothing
+             └▶ suggestTrip()              the second suggestion: the rocket or the harbour
+Space.startLaunch() ─▶ progress.recordSession(summary)   (a session already saved learns of the trip at once)
 ```
 
 - A session = `CONFIG.session.missions` (2) regular missions → the Lookout as finale → free play. A break of
   `newAfterMinutes` (15) starts a new one. The Lookout played early is an ordinary mission.
 - Suggestions alternate letter and number games and prefer places not played yet this session. The suggested
   place's star grows and sparkles; nothing is ever locked. Hub nudges when she is quiet: at most 2 per visit, none in free play.
+- After the first mission the suggestion is a trip (`suggestTrip`): the rocket, or the harbour when the session
+  saved before this one went to space (`trips`, or a space game in `missions`; an old save has only the latter).
+  No trip once she has been on one in this session (`launched`), or while `attention` is not `ok`.
 - Mission lengths come from GAME.md (`rounds`), following the brief: Kitty Park 4, Balloon Hill 2–3, Name Train 1 word,
   Cone Road 3, River 1–2 crossings, Treat House 3, Lookout 1–2 trips. A "good run" is now ≥ 65% first try (2 of 3).
 
