@@ -613,3 +613,18 @@ for (const [place, Scene, level, shows, newer] of [
     assert.deepEqual(started(after), []);
   });
 }
+
+test('on the syllable train, a wrong tap before the first question is asked gets the "no" and the whole question, once', async (t) => {
+  const s = await mission(t, NameMission, 10);
+  globalThis.__held = true; // the pause before the first question, ended below
+  s.round(0);
+  await flush();
+  const lines = voice.lines.length;
+  await tapWrong('choice')(s);
+  globalThis.__held = false;
+  globalThis.__waits.splice(0).forEach((end) => end());
+  await flush();
+  await hearAll();
+  assert.deepEqual([spoken(lines).length, voice.lines[lines].cut], [1, false], spoken(lines).join(' | '));
+  assert.ok(voice.lines[lines].text.endsWith(said(s.prompt)), voice.lines[lines].text);
+});
