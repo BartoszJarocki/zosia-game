@@ -41,7 +41,7 @@ registerHooks({ load(url, context, next) {
     export const shakeNo = (obj) => { globalThis.__shakes.push(obj); };
     export const addSkyAndLights = () => {};
     ${stage}`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => {
+  if (url.endsWith('/src/audio.js')) source = `export const preload = async () => {}, atHand = () => true; export const say = async (s) => {
     globalThis.__lines.push(...[s].flat());
     if ([s].flat().includes(globalThis.__holdLine)) await new Promise((r) => { globalThis.__finishLine = r; });
   };

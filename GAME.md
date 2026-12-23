@@ -61,8 +61,8 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    powietrza, dlatego mamy kaski!". "Wsiadamy do rakiety!" follows when that line took no more than about 4 s; after
    a longer one it is left out, so that START is not late. In the countdown, left alone, one line counts from five to
    one. She can tap a numeral to hear it: the long line stops there, and from then on each number is said on its own,
-   under her finger or by itself (so a number the long line has just said is said again for her tap). Once the rocket
-   is up and Earth is big on the screen: "To nasza Ziemia!" and "Ziemia jest okrągła jak piłka." Tapping a helmet
+   under her finger or by itself (so a number the long line has just said is said again for her tap). If the numbers'
+   recordings have not loaded yet, a tap only bounces the numeral and the long line goes on. Once the rocket is up and Earth is big on the screen: "To nasza Ziemia!" and "Ziemia jest okrągła jak piłka." Tapping a helmet
    does not change the time. Once she has tapped a numeral, START waits until the last number has been said, which
    can be about a second more. A later trip in the same session is a short drive, the crew
    already aboard, START at once, and a short lift-off: about 6 s from the tap on the island to the map. A flight

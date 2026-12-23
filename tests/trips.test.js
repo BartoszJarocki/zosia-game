@@ -21,6 +21,7 @@ const saved = new Map();
 globalThis.localStorage = { getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value) };
 const anims = (globalThis.__anims = []);
 const lines = (globalThis.__lines = []);
+const inMemory = (globalThis.__memory = new Set()); // recordings loaded so far
 const engine = readFileSync(root + '/src/engine.js', 'utf8');
 const base = engine.slice(engine.indexOf('export class Stage'), engine.indexOf('\nlet current'));
 registerHooks({ load(url, context, next) {
@@ -33,7 +34,7 @@ registerHooks({ load(url, context, next) {
     export const animate = (ms, fn) => new Promise((resolve) => globalThis.__anims.push({ ms, fn, resolve }));
     export const hop = async () => {}; export const wait = async () => {};
     ${base}`;
-  if (url.endsWith('/src/audio.js')) source = 'export const say = (s) => { globalThis.__lines.push(...[s].flat()); return globalThis.__held?.([s].flat()[0]) ?? Promise.resolve(); }; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });';
+  if (url.endsWith('/src/audio.js')) source = 'export const say = (s) => { globalThis.__lines.push(...[s].flat()); return globalThis.__held?.([s].flat()[0]) ?? Promise.resolve(); }; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} }); export const preload = async (s) => { if (!globalThis.__noClips) for (const x of s.flat()) globalThis.__memory.add(x); }; export const atHand = (s) => [s].flat().every((x) => globalThis.__memory.has(x));';
   if (url.endsWith('/src/ui.js')) source = `export const badges = { get: () => ({}) }; export const spaceHud = () => {};
     export const launchHud = ({ onNumber } = {}) => { globalThis.__tapNumber = onNumber; return { number(n) { globalThis.__number = n; }, start(fn) { globalThis.__start = fn; }, remove() {} }; };
     export const boatHud = () => ({ start(fn) { globalThis.__start = fn; }, remove() {} });`;
@@ -169,11 +170,13 @@ const EARTH = 'To nasza Ziemia!', ROUND = 'Ziemia jest okrągła jak piłka.';
 const LAUNCH = [GEAR, AIR, 'Wsiadamy do rakiety!', COUNT, START];
 
 /** The rocket, the first time in a sitting. */
-const rocket = () => {
+const rocket = ({ stored = true } = {}) => {
   globalThis.__session.launched = [];
   lines.length = 0;
   anims.length = 0;
+  inMemory.clear();
   globalThis.__start = globalThis.__held = null;
+  globalThis.__noClips = !stored;
   const s = new Space({ hub() {} }, { launch: true });
   s.enter();
   return s;
@@ -240,6 +243,32 @@ test('a numeral she taps is said, and every number after it once: under her tap 
       tapped = globalThis.__number;
       globalThis.__tapNumber();
       globalThis.__tapNumber();
+    });
+    assert.deepEqual(lines, [...LAUNCH.slice(0, -1), ...heard, START], how);
+    s.exit();
+  }
+});
+
+test('the first launch of a sitting loads the five numbers as it begins', async () => {
+  let ready;
+  const s = rocket();
+  globalThis.__held = (line) => { if (line === GEAR) ready = NUMBERS.filter((n) => inMemory.has(n)); };
+  await toStart();
+  assert.deepEqual(ready, NUMBERS);
+  s.exit();
+});
+
+test('while a number is still loading a tap leaves the long line alone; once they are there, a tap says it', async () => {
+  for (const [how, arrive, heard] of [
+    ['they never come', () => {}, []],
+    ['all but the last one', () => NUMBERS.slice(0, -1).forEach((n) => inMemory.add(n)), []],
+    ['they come by the three', () => NUMBERS.forEach((n) => inMemory.add(n)), NUMBERS.slice(2)],
+  ]) {
+    const s = rocket({ stored: false });
+    await toStart((ms) => {
+      if (ms !== 6200) return;
+      if (globalThis.__number === 3) arrive();
+      if ([5, 3].includes(globalThis.__number)) globalThis.__tapNumber();
     });
     assert.deepEqual(lines, [...LAUNCH.slice(0, -1), ...heard, START], how);
     s.exit();

@@ -45,7 +45,7 @@ registerHooks({ load(url, context, next) {
     }
     ${stage}`;
   if (url.endsWith('/src/world/portrait.js')) source = `export const portrait = () => ({ texture: null, dispose: () => {} });`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { globalThis.__lines.push(...[s].flat()); };
+  if (url.endsWith('/src/audio.js')) source = `export const preload = async () => {}, atHand = () => true; export const say = async (s) => { globalThis.__lines.push(...[s].flat()); };
     export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `
     export const badges = { get: () => ({}), add: (kind) => ({ [kind]: 1 }) };

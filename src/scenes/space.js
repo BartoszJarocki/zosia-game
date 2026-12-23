@@ -8,7 +8,7 @@ import { makeRocket, makeLaunchPad } from '../world/rocket.js';
 import { FACT_SHOWS } from '../world/space-facts.js';
 import { sparkle } from '../fx/particles.js';
 import { bakeInside } from '../fx/optimize.js';
-import { say, sfx, hush, unlockAudio } from '../audio.js';
+import { say, sfx, hush, unlockAudio, preload, atHand } from '../audio.js';
 import { T, SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS } from '../lang/pl.js';
 import { PLANETS } from '../levels/telescope.js';
 import { PLACES, placesIn } from '../places.js';
@@ -131,6 +131,7 @@ const LEAP_MS = 2200;     // …of which the hop
 // START would come more than 3 s later than it did before the air line.
 const BOARD_FITS_MS = 4200;
 const LOOK_MS = 400;      // her time to tap a numeral before it says itself
+const COUNT = [5, 4, 3, 2, 1];
 const EARTH_BIG = 0.5;    // how much of its full size Earth has when the lines about it begin
 const RINGS = {
   saturn: { tilt: [0.5, 0, -0.32], ring: { inner: 1.3, outer: 2.1, stops: [[0.62, 0.72, '#c9a25e'], [0.72, 0.84, '#f4dc9c'], [0.87, 0.96, '#e3bf78'], [0.96, 1, '#f6e7bf']] } },
@@ -744,6 +745,7 @@ export class Space extends AreaMap {
     // (the map's stops lie unseen round the pad, and one of them would take a tap meant for a helmet)
     this.mapTaps = this.tappables;
     this.tappables = [];
+    preload(COUNT.flatMap((n) => T.number(n))); // (for a tap in the countdown, also before the app has stored them)
     const helmetsOn = this.offerHelmets();
     await wait(LEAD_MS);
     if (!this.alive) return;
@@ -820,7 +822,8 @@ export class Space extends AreaMap {
 
   /**
    * Five to one. Left alone, one line counts them all. Once she taps a numeral, that line stops and each number from
-   * then on is said on its own, once: under her finger, or by itself if she only looks.
+   * then on is said on its own, once: under her finger, or by itself if she only looks. Until those numbers are in
+   * memory a tap leaves the line alone.
    */
   async countdown() {
     let numeral = 0, since = 0, hers = false, talk = say(SPACE_LINES.countdown);
@@ -828,6 +831,8 @@ export class Space extends AreaMap {
     const tell = () => { said.add(numeral); talk = say(T.number(numeral)); };
     this.onNumber = () => {
       if (!numeral || said.has(numeral)) return;
+      // (numbers still loading would cut each other off: the long line goes on instead)
+      if (!hers && !atHand(COUNT.slice(-numeral).flatMap((n) => T.number(n)))) return;
       hers = true;
       tell();
     };

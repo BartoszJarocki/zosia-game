@@ -24,7 +24,7 @@ class Speaker {
 globalThis.window = { AudioContext: Speaker, addEventListener() {} };
 globalThis.document = { hidden: false, addEventListener() {} };
 
-const { say, preload, unlockAudio } = await import('../src/audio.js');
+const { say, preload, unlockAudio, atHand } = await import('../src/audio.js');
 unlockAudio();
 
 /** Waits for the next recording to start and returns how to end it. */
@@ -132,4 +132,22 @@ test('a clip that never comes does not hold the game: the device voice says the 
   await flush();
   assert.equal(ended, true);
   assert.deepEqual(spoken, [never]);
+});
+
+test('a line is at hand once its recording has loaded, or when it has none', async () => {
+  const [, , , , , , , slow, broken] = lines('c');
+  assert.equal(atHand('no recording'), true);
+  held = new Promise(() => {});
+  await preload([slow]);
+  assert.equal(atHand(slow), false, 'still loading');
+  held = null;
+  online = false;
+  await preload([broken]);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(atHand(broken), false, 'the load failed');
+  online = true;
+  await preload([broken]);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(atHand([broken]), true);
+  assert.equal(atHand([broken, slow]), false);
 });

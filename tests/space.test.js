@@ -14,7 +14,7 @@ const boundary = registerHooks({
   load(url, context, next) {
     const sources = {
       '/src/engine.js': 'export class Stage {} export const animate = () => Promise.resolve(); export const ease = {}; export const hop = () => {}; export const wait = () => {}; export const camera = {}; export const renderer = {};',
-      '/src/audio.js': 'export const say = () => Promise.resolve(); export const sfx = {}; export const hush = () => {}; export const unlockAudio = () => {};',
+      '/src/audio.js': 'export const say = () => Promise.resolve(); export const sfx = {}; export const hush = () => {}; export const unlockAudio = () => {}; export const preload = async () => {}, atHand = () => true;',
       '/src/ui.js': 'export const spaceHud = () => {}; export const launchHud = () => {};',
       '/src/session/session.js': 'export const getSession = () => ({}); export const checkAttention = () => "ok";',
       '/src/progress.js': 'export const getVisited = () => ({}); export const recordVisit = () => {}; export const recordTrip = () => {};',
