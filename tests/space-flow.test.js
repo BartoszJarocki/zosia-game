@@ -11,7 +11,7 @@ globalThis.window = { addEventListener: noop, removeEventListener: noop };
 globalThis.location = { search: '' };
 globalThis.innerWidth = 1180;
 globalThis.innerHeight = 820;
-globalThis.document = { createElement() {
+globalThis.document = { querySelector: () => null, createElement() {
   const canvas = { width: 0, height: 0 };
   const ctx = new Proxy({ canvas, createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }), measureText: () => ({ width: 30 }) }, { get: (o, k) => k in o ? o[k] : noop });
   canvas.getContext = () => ctx;

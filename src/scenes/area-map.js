@@ -62,6 +62,9 @@ export function makeHome({ wall = '#fde68a', at = [0, 0, 0], scale = 1 } = {}) {
   return g;
 }
 
+/** The grown-ups' page lies over the map. Nobody speaks until it closes, and closing it opens the map anew (main.js). */
+const parentReads = () => !!document.querySelector('.parent-view');
+
 const copyView = (view) => ({ pos: view.pos.clone(), look: view.look.clone(), minWidth: view.minWidth });
 
 /** Fit a map's world points on screen, with the same margin at every iPad size. */
@@ -290,7 +293,9 @@ export class AreaMap extends Stage {
     this.showHud();
     this.activity();
     const intro = lines.slice(0, 2);
-    say(first ? [...intro, ...this.lines.more] : intro);
+    say(first ? [...intro, ...this.lines.more] : intro, (i) => {
+      if (i === this.factIndex && !this.cameraMove) this.showFact(); // (not on the way back to the map)
+    });
   }
 
   fact() {
@@ -300,6 +305,13 @@ export class AreaMap extends Stage {
     this.activity();
     this.react();
     say(lines[this.factIndex]);
+  }
+
+  /** The fact and its picture again, from the beginning. */
+  replay() {
+    this.activity();
+    this.showFact();
+    say(this.facts[this.visiting][this.factIndex]);
   }
 
   showMap() {
@@ -398,6 +410,7 @@ export class AreaMap extends Stage {
     }
     if (this.state === 'waiting') this.updateSuggestion(t);
     this.animateWorld(dt, t, now);
+    if (parentReads()) this.idleAt = this.inviteAt = this.nudgeAt = null;
     if (this.inviteAt && now >= this.inviteAt) { this.inviteAt = null; say(this.lines.startAgain); }
     if (this.idleAt && now >= this.idleAt) this.backToMap();
     if (this.nudgeAt && now >= this.nudgeAt && this.state === 'waiting') {
@@ -410,6 +423,7 @@ export class AreaMap extends Stage {
     if (this.idleAt) this.idleAt += ms;
     if (this.inviteAt) this.inviteAt += ms;
     if (this.nudgeAt) this.nudgeAt += ms;
+    if (this.state === 'visiting' && !this.cameraMove && !parentReads()) this.replay();
   }
 
   exit() {
@@ -444,6 +458,8 @@ export class AreaMap extends Stage {
   resetVehicleLook() {}
 
   showHud() {}
+
+  showFact() {}
 
   react() {}
 

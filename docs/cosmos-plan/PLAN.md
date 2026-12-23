@@ -420,7 +420,7 @@ Her iPad is a first 12.9 inch iPad Pro, with an A9X chip and iPadOS 16.7 at most
 
 ## Show every space fact while Chase says it (`orbit`)
 
-**Depends on.** `pace`.
+**Depends on.** `sky`, which put the colours and craters of Mercury and the Moon in one place in `src/world/space-art.js`: the new crater is painted by that code. The planets themselves are the map's own. It shares no scene with `pace`.
 
 **Files.**
 
