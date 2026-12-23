@@ -636,3 +636,19 @@ test('held upright, in every shape of window, no stop and no badge is under the 
     s.exit();
   }
 });
+
+test('held upright, no name is printed over another stop', () => {
+  for (const [width, height] of [[1024, 1366], [820, 1180], [678, 1024]]) {
+    const s = wideMap();
+    s.enter(); s.collect(); turn(s, width, height); frame(s);
+    const font = 0.024 * width; // (.space-name held upright)
+    const names = globalThis.__hud.labels.map((l) => ({ ...l, x: l.x / 100 * width, y: l.y / 100 * height }));
+    for (const [kind, body] of Object.entries(s.bodies)) {
+      drawn(body, (x, y) => {
+        const over = names.find((n) => n.kind !== kind && Math.abs(x - n.x) < 1.5 * font && Math.abs(y - n.y) < 0.5 * font);
+        assert.ok(!over, `${width}x${height}: the name of ${over?.kind} is over ${kind}`);
+      });
+    }
+    s.exit();
+  }
+});

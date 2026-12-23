@@ -148,16 +148,16 @@ const UPRIGHT = {
   pluto: { at: [-10, 10], park: [-4, 0] },
   blackhole: { at: [-9.5, 19], park: [-2.4, 3.2] },
   comet: { at: [0.5, 18.5], park: [-3.4, 0] },
-  stars: { at: [10, 18], park: [4.4, 0] },
+  stars: { at: [10, 18], park: [4.4, 0], lift: 1 }, // (its name would otherwise lie on the ring of Uranus)
 };
 
 /** One table for each shape of screen, with the same stops in the same order, each as big in both. */
 export const LAYOUTS = {
   landscape: LANDSCAPE,
-  portrait: Object.fromEntries(Object.entries(UPRIGHT).map(([kind, { at: [right, up], park }]) => {
+  portrait: Object.fromEntries(Object.entries(UPRIGHT).map(([kind, { at: [right, up], park, lift = 0 }]) => {
     const { r, far } = LANDSCAPE[kind];
     // Rows are close, so the clear ground round a stop, its room on screen and the height of its star follow its ball, not its ring or glow.
-    return [kind, { r, far, disc: r, room: 1.45 * r, star: r + 1.2, park, at: [right, MAP_UP.y * up, MAP_UP.z * up] }];
+    return [kind, { r, far, disc: r, room: 1.45 * r, star: r + 1.2, park, lift, at: [right, MAP_UP.y * up, MAP_UP.z * up] }];
   })),
 };
 export const layoutFor = (width, height) => (width > height ? LAYOUTS.landscape : LAYOUTS.portrait);
@@ -176,7 +176,7 @@ const starPosition = (kind, layout) => bodyPosition(kind, layout).addScaledVecto
 
 function labelPosition(kind, layout) {
   const edge = kind === 'uranus' ? footprint(kind) : Math.max(2.4, layout[kind].r * 1.15);
-  return bodyPosition(kind, layout).addScaledVector(MAP_UP, -edge - 0.96);
+  return bodyPosition(kind, layout).addScaledVector(MAP_UP, (layout[kind].lift || 0) - edge - 0.96);
 }
 
 function mapLabels(view, layout) {
