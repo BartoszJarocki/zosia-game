@@ -23,13 +23,44 @@ const TAIL = 2.8, GLOW = 1.05, LABEL = 0.6, NEAR = 0.3, SWAY = 0.3;
 const OUT_LEFT = TAIL + SWAY, OUT_RIGHT = GLOW + SWAY, READ = LABEL + NEAR + SWAY;
 const RAMP = 1.2, SURGE = 6;
 const smooth = (t) => t * t * (3 - 2 * t);
+// How far beyond its readable part a comet is after so much flying at the level's speed, every STEP of it.
+const STEP = 0.002, BEYOND = [0];
+while (BEYOND.at(-1) < OUT_LEFT + READ) BEYOND.push(BEYOND.at(-1) + STEP * (1 + SURGE * smooth(Math.min(1, BEYOND.at(-1) / RAMP))));
+const beyond = (flown) => {
+  const i = Math.min(BEYOND.length - 2, Math.floor(flown / STEP));
+  return BEYOND[i] + (BEYOND[i + 1] - BEYOND[i]) * (flown / STEP - i);
+};
+const flownTo = (far) => {
+  const i = BEYOND.findIndex((b) => b >= far);
+  return STEP * (i - (BEYOND[i] - far) / (BEYOND[i] - BEYOND[i - 1]));
+};
+const COMING = flownTo(OUT_RIGHT + READ), GOING = flownTo(OUT_LEFT + READ);
+
+/**
+ * A lane's way across a screen that reaches `edge`, from beyond the right edge to past the left one: how long it is,
+ * counted as flying at the level's speed, and where a comet is a given part (0 to 1) of the way along.
+ */
+function way(edge) {
+  const half = edge - READ, long = COMING + 2 * half + GOING;
+  return {
+    long,
+    at(part) {
+      const d = part * long;
+      if (d < COMING) return half + beyond(COMING - d);
+      if (d < COMING + 2 * half) return half - (d - COMING);
+      return -half - beyond(d - COMING - 2 * half);
+    },
+  };
+}
+
 // Two limits for a clip that never comes. Both are well over what is heard in a normal round: the praise is 4.5 s at
 // most and the letter after it 2.3 s.
 const DEAF_MAX_S = 10; // from the comets coming: after this they can be caught, heard or not
 const PRAISE_MAX_MS = 10000; // after this the praise holds back nothing
 // Four lanes, all below the speech bubble (it fills the top left, down to a third of the screen: a lane above these
 // passed under it, hid the comet and sent a tap on it to the bubble), clear of the rocket below them.
-// A comet is 1.16 tall, so 1.25 apart never touches.
+// A comet is 1.16 tall and the lanes are 1.25 apart, less what their bob and the camera's tilt take: two comets side by
+// side in neighbouring lanes would just meet, so glide also keeps them apart along the way.
 const LANES = [1.65, 2.9, 4.15, 5.4];
 
 function tailTexture() {
@@ -145,12 +176,15 @@ export class CometMission extends Mission {
   glide(dt, t) {
     if (!this.comets.length) return;
     this.waited += dt;
-    const edges = this.edges();
+    const edges = this.edges(), ways = edges.map(way);
+    // One clock for all: each comet stays the same part of its way ahead of the next, so the gaps the plan set last as
+    // long as the round (flown one by one they drifted, and heads met). The ways differ by a few percent in length, so
+    // the lanes' speeds do too.
+    const long = ways.reduce((sum, w) => sum + w.long, 0) / ways.length;
+    this.flown = (this.flown + this.pace * this.speedK * dt / long) % 1;
     for (const c of this.comets) {
-      const d = c.userData, edge = edges[d.lane], x = c.position.x;
-      const out = Math.max(0, Math.abs(x) - (edge - READ));
-      c.position.x -= this.pace * this.speedK * (1 + SURGE * smooth(Math.min(1, out / RAMP))) * dt;
-      if (c.position.x < -edge - OUT_LEFT) c.position.x = edge + OUT_RIGHT; // (gone off the left: in from the right)
+      const d = c.userData, edge = edges[d.lane];
+      c.position.x = ways[d.lane].at((this.flown + d.part) % 1); // (gone off the left: in from the right)
       c.position.y = LANES[d.lane] + Math.sin(t * 0.9 + d.phase) * 0.06;
       c.rotation.z = Math.sin(t * 1.1 + d.phase) * 0.05 + Math.sin(t * 18) * 0.2 * d.wobble;
       d.wobble = Math.max(0, d.wobble - dt * 2.5);
@@ -205,6 +239,7 @@ export class CometMission extends Mission {
       this.phase = 'catch';
       this.speedK = 1;
       this.waited = 0; // seconds of flying since these comets came
+      this.flown = 0; // how far round they have all flown, as a part of their way
       let popped = 0, done = false, lastWrong = null, help = 0;
       this.letterLines = [...T.cometAsk(target), ...T.letterLike(target)]; // (either one tells her the letter)
       this.knows = !named; // she can tell which letter: it is on screen, or she has heard it
@@ -270,10 +305,10 @@ export class CometMission extends Mission {
 
       const edges = this.edges();
       const rest = letters.map((l, i) => {
-        const { lane, phase } = plan.comets[i], edge = edges[lane], from = -edge - OUT_LEFT;
+        const { lane, phase } = plan.comets[i], edge = edges[lane];
         const c = makeComet(l, this.tailMap, this.haloMap);
-        Object.assign(c.userData, { letter: l, lane, phase: Math.random() * 6, tapHeight: 0, wobble: 0 });
-        c.position.set(from + phase * (2 * edge + OUT_LEFT + OUT_RIGHT), LANES[lane], 0);
+        Object.assign(c.userData, { letter: l, lane, part: phase, phase: Math.random() * 6, tapHeight: 0, wobble: 0 });
+        c.position.set(way(edge).at(phase), LANES[lane], 0);
         this.scene.add(c);
         this.catchable(c, Math.abs(c.position.x) <= edge - READ);
         return c;
