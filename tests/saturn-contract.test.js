@@ -40,7 +40,8 @@ registerHooks({ load(url, context, next) {
     export const setRounds = () => {}; export const nudgeBubble = () => {};
     export const missionHud = opts => { globalThis.__saturnHud = opts; };
     export const celebrate = opts => { globalThis.__saturnCelebration = opts; globalThis.__saturnScene.alive = false; };`;
-  if (url.endsWith('/src/session/session.js')) source = `export const checkAttention = () => 'ok';
+  if (url.endsWith('/src/session/session.js')) source = `export const heardOpening = () => false; export const noteOpening = () => {};
+    export const checkAttention = () => 'ok';
     export const replayed = () => {}; export const missionDone = kind => { globalThis.__saturnDone.push(kind); return { finale: false }; };`;
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });

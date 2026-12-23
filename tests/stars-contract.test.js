@@ -41,7 +41,8 @@ registerHooks({ load(url, context, next) {
     export const setRounds = () => {}; export const nudgeBubble = () => {};
     export const missionHud = opts => { globalThis.__starHud = opts; };
     export const celebrate = opts => { globalThis.__starCelebration = opts; };`;
-  if (url.endsWith('/src/session/session.js')) source = `export const checkAttention = () => 'ok';
+  if (url.endsWith('/src/session/session.js')) source = `export const heardOpening = () => false; export const noteOpening = () => {};
+    export const checkAttention = () => 'ok';
     export const replayed = () => {}; export const missionDone = kind => ({ finale: false });`;
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });

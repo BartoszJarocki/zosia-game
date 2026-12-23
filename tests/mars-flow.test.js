@@ -116,7 +116,7 @@ test('the rover starts every round at the same place, never parked in front of a
 test('a wrong rock gets a "no" and the question again, the right one does not glow, and she tries again', async () => {
   const s = await scene(2, 3);
   const round = s.round(0);
-  await until(() => s.learn.isOpen && s.prompt.length);
+  await until(() => s.aid?.queued === false); // (asked)
   const before = globalThis.__lines.length;
   rocks(s).find((o) => o.userData.num === 2).userData.onTap();
   assert.ok(/^Nie/.test(globalThis.__lines[before]), globalThis.__lines.slice(before).join(' '));
@@ -172,7 +172,7 @@ test('a match level shows the numeral and its dots; its clue lights the dots one
 test('a name level shows nothing in the bubble but the rover; the first wrong rock says no and asks again', async () => {
   const s = await scene(3, 3);
   const round = s.round(0);
-  await until(() => s.learn.isOpen && s.prompt.length);
+  await until(() => s.aid?.queued === false); // (asked)
   assert.equal(s.learn.current.skill, 'quantity');
   assert.deepEqual([globalThis.__bubble.big, globalThis.__bubble.dots, globalThis.__bubble.pic], ['', 0, '🚙']);
   const before = globalThis.__lines.length;

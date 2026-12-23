@@ -14,8 +14,11 @@ import { QuestionTracker } from '../learning/question.js';
 import { createAssist, onIdle, onWrong, onActivity, TIMING } from '../learning/assist.js';
 import { levelFor, recordMission, pickItem } from '../progress.js';
 import { scoreRun } from '../progress/levelup.js';
-import { missionDone, replayed, checkAttention } from '../session/session.js';
+import { missionDone, replayed, checkAttention, heardOpening, noteOpening } from '../session/session.js';
 import { onMissionComplete } from '../adventure/rewards.js';
+
+/** She taps faster than a "no" is said: while she hears one, the same is not started again this soon. */
+const NO_AGAIN_MS = 1500;
 
 /** Item mixes (see learning/scheduler.js): tired → nothing new; winding down → something she knows. */
 const TIRED_MIX = { learning: 0.6, familiar: 0.4 };
@@ -109,6 +112,8 @@ export class Mission extends Stage {
     this.windingDown = true;
     this.rounds = r + 2;
     ui.setRounds(this.rounds);
+    await this.talk; // (not over the praise for her last answer)
+    if (!this.alive) return;
     await this.say(T.oneMore());
   }
   /** Can this mission be cut short? (Name Train: the word has to be finished.) */
@@ -198,9 +203,10 @@ export class Mission extends Stage {
    * She picked something else. A clear, kind "no" (a falling tone, the thing she tapped shakes its head and so
    * does Chase, "Nie, to nie ten."), then the question again or the next step of help.
    * said: the scene's own "no" instead ("Nie, to Em.", "Za mało!"); it never names the answer.
-   * feedback:false when the scene answers in words itself.
+   * help:false when those words are the whole answer: no question again, no step of help.
+   * Resolves when the "no" has been said.
    */
-  wrong(chosen, { obj = null, said = null, feedback = true, quiet = false } = {}) {
+  wrong(chosen, { obj = null, said = null, help = true, quiet = false } = {}) {
     this.miss();
     this.learn.wrong({ chosen });
     if (!quiet) { // quiet: it still counts, but the scene answers in its own gentle way (no tone, no head shakes)
@@ -208,11 +214,28 @@ export class Mission extends Stage {
       if (obj) shakeNo(obj);
       if (this.pup) shakeNo(this.pup, { amp: 0.6 });
     }
-    if (!this.aid) return;
-    const action = onWrong(this.aid.state);
-    onActivity(this.aid.state);
-    this.aid.quietFrom = performance.now();
-    if (feedback) this.runAssist(action, said || T.no());
+    const aid = this.aid;
+    if (!aid) return;
+    const action = onWrong(aid.state);
+    onActivity(aid.state);
+    const now = performance.now(), says = said ? said.join(' ') : ''; // (every general "no" says the same)
+    aid.quietFrom = now;
+    if (aid.no?.says === says && now - aid.no.at < NO_AGAIN_MS) { // she is hearing it: the help shows now, its words wait
+      this.holdWords();
+      if (help) this.runAssist(action, [], { repeat: false });
+      return aid.no.line;
+    }
+    aid.after = null; // (a "no" interrupts)
+    const no = aid.no = { says, at: now };
+    no.line = (help ? this.runAssist(action, said || T.no()) : this.say(said)).then(() => { if (aid.no === no) aid.no = null; });
+    return no.line;
+  }
+  /** Lines about this question wait for the one being said to end. */
+  holdWords() {
+    const aid = this.aid, heard = this.lastLine;
+    if (!this.speaking || aid.after) return;
+    aid.after = heard;
+    heard.then(() => { if (aid.after === heard) aid.after = null; });
   }
   /** At levels that mix lookalikes on purpose, a lookalike mix-up gets named: "Nie, to Pe." */
   lookalikeNo(target, chosen) {
@@ -255,30 +278,115 @@ export class Mission extends Stage {
   /**
    * Do one help action: visuals via the scene's hooks, plus a short spoken line (said first).
    * A hook may return segments to say instead of the short prompt, or a promise when it speaks itself.
+   * repeat false: what she is hearing plays on, unless the help has words of its own. Returns the line it says.
+   * A question that still waits to be said (askAfter) is said here in full instead: the short prompt means little before it.
    */
-  runAssist(action, said = []) {
+  runAssist(action, said = [], { repeat = true } = {}) {
     const aid = this.aid;
     if (!aid) return;
     if (action === 'nudge') { ui.nudgeBubble(); if (this.pup && !this.pupRides) hop(this.pup, 0.3); return; }
-    const h = aid.hooks;
-    const short = (typeof h.short === 'function' ? h.short() : h.short) || this.prompt || [];
+    const h = aid.hooks, first = aid.queued;
+    const short = first ? this.prompt : (typeof h.short === 'function' ? h.short() : h.short) || this.prompt || [];
     if (action !== 'retry') this.helped(aid.state.level);
     const step = action === 'simplify' && (this.learn.current?.options ?? 3) <= 2 ? 'hint' : action;
     const out = { hint: h.hint, simplify: h.simplify, reveal: h.reveal }[step]?.(said);
-    if (out && typeof out.then === 'function') return;
-    const plain = action === 'reveal' && h.reveal ? T.here() : short; // the answer pulses: point, don't ask again
-    this.say([...said, ...(Array.isArray(out) ? out : plain)]);
+    if (out && typeof out.then === 'function') return this.lastLine;
+    const own = Array.isArray(out) ? out : action === 'reveal' && h.reveal ? T.here() : null; // the answer pulses: point, don't ask again
+    if (!own && !repeat) return;
+    const line = this.say([...said, ...(own || short)]);
+    if (first && !own) this.questionIn(line);
+    return line;
   }
-  /** Say something (no help fires while speaking). A newer line cuts this one short. */
-  say(segments) {
+  /**
+   * Say something (no help fires while speaking). A newer line cuts this one short. A line that waits its turn
+   * (holdWords) is dropped if a newer one is asked for, she solves the question or she leaves meanwhile.
+   * opts.endMs: the line holds nothing back for longer than this once it is being said (endWithin).
+   * Resolves when it is over: true if nothing newer was asked for, so what belongs after it can be said.
+   */
+  say(segments, opts) {
     const token = (this.sayToken = (this.sayToken || 0) + 1);
+    const aid = this.aid;
     this.speaking = true;
-    return say(segments).then(() => { if (token === this.sayToken) this.speaking = false; });
+    const speak = () => {
+      const spoken = say(segments);
+      spoken.then((heard) => this.noteHeard(heard));
+      return opts?.endMs ? this.endWithin(spoken, opts.endMs) : spoken;
+    };
+    const first = this.keep || aid?.after;
+    const line = first
+      ? first.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? speak() : undefined))
+      : speak();
+    return (this.lastLine = line.then(() => {
+      const newest = token === this.sayToken;
+      if (newest) this.speaking = false;
+      return newest;
+    }));
+  }
+  /** line, or nothing after ms: a clip that hangs while loading never ends. Counted in frames, so time away is not. */
+  endWithin(line, ms) {
+    return new Promise((resolve) => {
+      let left = ms / 1000;
+      const end = (heard) => { off(); resolve(heard); };
+      const off = this.onUpdate((dt) => { if ((left -= dt) <= 0) end(); });
+      line.then(end);
+    });
+  }
+  /** talk (the praise for her last answer) is heard to its end: whatever is to be said meanwhile waits, a "no" too. */
+  keepWhole(talk) {
+    if (!talk) return;
+    this.keep = talk;
+    talk.then(() => { if (this.keep === talk) this.keep = null; });
+  }
+  /**
+   * Take this as a line is asked for, and call it after what comes between (the hops, the flashes): false once
+   * anything newer has been asked for, so what was to follow stays unsaid.
+   */
+  stillNewest() {
+    const mine = this.sayToken;
+    return () => this.sayToken === mine;
+  }
+  /**
+   * A place's opening: all of `full` until she has heard it to the end once this sitting, then `short` (often nothing),
+   * so a repeat visit goes to the question. variant: a place that opens in more than one way (a new kind of question).
+   */
+  opening(full, short = [], variant = '') {
+    const id = variant ? `${this.kind}:${variant}` : this.kind;
+    if (heardOpening(id)) return short;
+    this.unheard = { id, words: full };
+    return full;
+  }
+  /** An opening said on its own before the first round, once `ready` (her rocket has landed). A repeat waits for neither. */
+  async greet(full, ready) {
+    const words = this.opening(full);
+    if (!words.length) return;
+    await ready;
+    if (this.alive && !this.leaving) await this.say(words);
+  }
+  /**
+   * These segments were said to their end (of a line said whole, or cut after them). An opening all of whose words
+   * are among them counts as heard, also when the question said after it in the same line was cut.
+   */
+  noteHeard(heard = []) {
+    const due = this.unheard;
+    if (!due || !due.words.every((w) => heard.includes(w))) return;
+    this.unheard = null;
+    noteOpening(due.id);
   }
   /** Help was shown: 1 question repeated · 2 clue · 3 answer revealed. */
   helped(level) { this.learn.assist(level); }
-  /** She tapped the speech bubble to hear the question again (between questions there is nothing to repeat: the praise plays on). */
-  replay() { if (!this.aid) return; this.helped(1); replayed(); onActivity(this.aid.state); this.ask(this.prompt); }
+  /**
+   * She tapped the speech bubble to hear the question again. Between questions, and while this one still waits to be
+   * said for the first time, there is nothing to repeat: the bubble only bounces.
+   */
+  replay() {
+    if (!this.aid || this.aid.queued || !this.prompt.length) return ui.nudgeBubble();
+    this.unlessSpeaking(() => { this.helped(1); replayed(); onActivity(this.aid.state); this.ask(this.prompt); });
+  }
+  /** A tap on the bubble starts nothing over a line she is hearing (and logs no help): the bubble bounces, so it is felt. */
+  unlessSpeaking(again) {
+    if (this.speaking) ui.nudgeBubble();
+    else again();
+  }
   /** A tap on the game that hit nothing (reported by the engine). Motor slip, not a wrong answer. */
   onMissTap() { this.learn.missTap(); }
   cheer(seconds = 1.5) { this.cheerUntil = performance.now() / 1000 + seconds; }
@@ -316,21 +424,31 @@ export class Mission extends Stage {
   ask(segments) {
     this.prompt = segments;
     const q = this.learn.current;
-    this.say(segments, () => this.learn.current === q).then(() => {
+    this.questionIn(this.say(segments, () => this.learn.current === q));
+  }
+  /** The question is said in this line, alone or after a "no". */
+  questionIn(line) {
+    if (this.aid) this.aid.queued = false;
+    const q = this.learn.current;
+    line.then(() => {
       if (this.learn.current !== q) return;
       this.learn.promptEnded();                         // latency counts from here…
       if (this.aid) this.aid.quietFrom = performance.now(); // …and so does the quiet-time help
     });
   }
-  /** The question is open now, so she can answer at once; it is said when talk (the line for her last answer) ends. */
+  /** The question is open now, so she can answer at once; it is said when talk (the line for her last answer) ends and nothing newer is being said. A "no" that comes first says it (runAssist). */
   askAfter(talk, segments) {
     if (!talk) return this.ask(segments);
     this.prompt = segments;
-    const q = this.learn.current;
-    Promise.resolve(talk).then(() => { if (this.alive && this.learn.current === q) this.ask(segments); });
+    if (this.aid) this.aid.queued = true;
+    const q = this.learn.current, open = () => this.alive && this.learn.current === q;
+    Promise.resolve(talk).then(async () => {
+      while (open() && this.speaking) await this.lastLine; // (a "no" or her own count came over the talk: heard first)
+      if (open() && this.aid?.queued !== false) this.ask(segments);
+    });
   }
-  /** She did something (a tap): the quiet-time help restarts from now. */
-  poke() { if (this.aid) this.aid.quietFrom = performance.now(); }
+  /** She did something (a tap): the quiet-time help restarts from now, and what is said to her next does not wait. */
+  poke() { if (this.aid) { this.aid.quietFrom = performance.now(); this.aid.after = null; } }
   /** The question is over (solved / moving on): no more help for it. */
   stopIdle() { this.aid = null; this.prompt = ''; }
 

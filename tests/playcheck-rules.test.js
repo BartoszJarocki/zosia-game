@@ -57,6 +57,18 @@ test('rule 2 sees a bubble that shows the answer as a picture (Saturn), fair onl
   assert.equal(questionIsHers(r, { pieces: 4, named: true, sizes: 'same', sort: 'kind' }).pass, true);
 });
 
+test('rule 2 does not pass on wrong taps the game never counted, and says how many it could not measure', () => {
+  const quiet = { counted: false, help: 0 };
+  const none = questionIsHers([run('telescope', 'wrong-first', { rounds: [tried(quiet), tried(quiet)] })], { ask: 'name' });
+  assert.equal(none.pass, null);
+  assert.match(none.why, /no wrong tap counted in 2/);
+  const some = questionIsHers([run('telescope', 'wrong-first', { rounds: [tried({ counted: true }), tried(quiet)] })], { ask: 'name' });
+  assert.equal(some.pass, true);
+  assert.match(some.why, /1 wrong taps showed nothing; 1 not measured/);
+  const leak = questionIsHers([run('telescope', 'wrong-first', { rounds: [tried({ counted: false, shown: ['pulsed'] })] })], { ask: 'name' });
+  assert.equal(leak.pass, false);
+});
+
 test('rule 2 passes when one wrong tap leaves the help at "try again" and shows nothing', () => {
   const v = questionIsHers([run('letters', 'wrong-first', { rounds: [tried({}), tried({})] })], { ask: 'name' });
   assert.equal(v.pass, true);
@@ -93,28 +105,30 @@ test('a wrong tap before the Garage question is heard: asking it again does not 
   assert.equal(answerNamed('square', [...after, 'To jest kwadrat.'], heard, T.whereShape('triangle')), true, 'a name the question did not say');
 });
 
-test('rule 4 reports how long on a repeat visit until she can answer, and never fails a run', () => {
-  const v = repeatVisitAnswers([{ ...run('mercury', 'fast'), repeatAnswerMs: 12000 }]);
-  assert.equal(v.pass, null);
-  assert.equal(v.ms, 12000);
-  assert.match(v.why, /she can answer after 12\.0 s/);
-  assert.equal(repeatVisitAnswers([run('mercury', 'mash')]).ms, undefined);
+test('rule 4 fails a repeat visit where she can answer only after 6 s', () => {
+  const after = (ms) => repeatVisitAnswers([{ ...run('mercury', 'fast'), repeatAnswerMs: ms }]);
+  assert.equal(after(12000).pass, false);
+  assert.match(after(12000).why, /she can answer after 12\.0 s/);
+  assert.deepEqual([after(6000).pass, after(6001).pass], [true, false]);
+  assert.equal(repeatVisitAnswers([run('mercury', 'mash')]).pass, null, 'not measured');
 });
 
 test('rule 4 says when she could not answer at all on a repeat visit', () => {
   const v = repeatVisitAnswers([{ ...run('mercury', 'fast'), repeatAnswerMs: null, repeatNoAnswer: true }]);
-  assert.equal(v.pass, null);
+  assert.equal(v.pass, false);
   assert.equal(v.ms, 20000);
   assert.equal(v.why, 'she could not answer within 20 s');
 });
 
-test('rule 5 reports what she watched from the last answer to the celebration, without what she tapped along with', () => {
+test('rule 5 fails an ending she watches for over 8 s, what she tapped along with not counted', () => {
   const rounds = [round({ waitNextMs: 3000 }), round({ waitNextMs: 12000, alongMs: 9000 })];
   const v = watchedAtEnding([{ ...run('lookout', 'fast', { rounds }), celebrated: true }]);
-  assert.equal(v.pass, null);
+  assert.equal(v.pass, true);
   assert.equal(v.ms, 3000);
   assert.match(v.why, /3\.0 s watched, not counting 9\.0 s she tapped along/);
-  assert.equal(watchedAtEnding([{ ...run('lookout', 'fast', { rounds }), celebrated: false }]).ms, undefined, 'no ending was reached');
+  const watched = rounds.map((x) => ({ ...x, alongMs: 0 }));
+  assert.equal(watchedAtEnding([{ ...run('lookout', 'fast', { rounds: watched }), celebrated: true }]).pass, false, 'the same ending watched');
+  assert.equal(watchedAtEnding([{ ...run('lookout', 'fast', { rounds }), celebrated: false }]).pass, null, 'no ending was reached');
 });
 
 test('rule 3 passes when the middle wait is at most 4 s and the longest at most 8 s (the last answer waits for the badge)', () => {
@@ -144,7 +158,7 @@ test('rule 3 reads the fast run only', () => {
   assert.equal(playsMoreThanWatches([run('moon', 'mash', { rounds: waits(2000, 2000, 1000) })]).pass, null);
 });
 
-test('judge gives one verdict per rule; the report rules never fail', () => {
+test('judge gives one verdict per rule', () => {
   const v = judge([{ ...run('cones', 'fast', { rounds: waits(3000, 3000, 60000), taps: [tap('2', 10)] }), celebrated: true, repeatAnswerMs: 60000 }], { bubble: 'dots' });
-  assert.deepEqual(v.map((x) => [x.id, x.pass]), [[1, true], [2, true], [3, true], [4, null], [5, null]]);
+  assert.deepEqual(v.map((x) => [x.id, x.pass]), [[1, true], [2, true], [3, true], [4, false], [5, false]]);
 });

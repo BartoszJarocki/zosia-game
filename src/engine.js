@@ -5,7 +5,7 @@ import { windTime } from './world/nature.js';
 import { disposeScene, optimizeScene } from './fx/optimize.js';
 import { releaseTextures } from './textures.js';
 import { CONFIG } from './config.js';
-import { startDrag } from './input/drag.js';
+import { startDrag, tappedBeside } from './input/drag.js';
 import { strayTarget } from './input/stray.js';
 import { freshTap } from './input/bounce.js';
 import { answer } from './input/answer.js';
@@ -187,7 +187,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     startDrag(target, e, { camera, dom: renderer.domElement, isAlive: () => current?.alive, wake: () => (lastActive = performance.now()), answer: (handle) => answerTap(target, handle) });
     return;
   }
-  if (target) answerTap(target, () => target.userData.onTap(target));
+  if (target) { tappedBeside(); answerTap(target, () => target.userData.onTap(target)); }
   else current.onMissTap?.(); // a tap that hit nothing: missions log it as a motor slip
 });
 

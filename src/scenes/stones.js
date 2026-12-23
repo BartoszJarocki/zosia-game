@@ -130,14 +130,14 @@ export class StonesMission extends Mission {
       const showNumber = () => ui.bubble({ big: String(next), dots: next, pic: next === 1 ? '🪨' : '', onTap: () => this.replay() });
       const askNext = () => {
         // "what comes next?" (after the first stone) tests order; otherwise the numeral
-        this.question(nextMode && next > 1 ? 'sequence' : 'numeral', next, hooks, { options: this.L.choices });
+        this.question(nextMode ? 'sequence' : 'numeral', next, hooks, { options: this.L.choices });
         if (!seqBubble()) {
-          if (next > 1) showNumber(); // (a river's first number is on show from the start)
-          if (next === 1) this.askAfter(this.talk, r === 0 ? (nextMode ? T.riverFirstNext() : T.riverFirst()) : T.riverAgain());
-          else this.askAfter(this.talk, T.riverNext(next));
+          showNumber();
+          this.askAfter(this.talk, T.riverNext(next));
         } else {
           ui.bubble({ seq: [next - 1], onTap: () => this.replay() });
           this.askAfter(this.talk, next === 2 ? T.riverWhatNext() : T.riverOn(next)); // the whole question once a river, then just "A dalej?"
+          if (next > 2) this.prompt = T.riverAfter(next - 1); // (after a "no" she needs the number too: the "no" cut it off)
         }
       };
 
@@ -180,7 +180,7 @@ export class StonesMission extends Mission {
       raise(0);
       showNumber(); // (not the last river's number until the question is asked)
       this.question('numeral', 1, hooks, { options: this.L.choices }); // open now: the first stones can be tapped before the question is spoken
-      wait(900).then(() => { if (this.alive && next === 1 && !busy) askNext(); }); // (unless she already tapped the 1)
+      this.askAfter(Promise.all([wait(900), this.talk]), r === 0 ? this.opening(nextMode ? T.riverFirstNext() : T.riverFirst(), T.riverAgain(), nextMode ? 'next' : '') : T.riverAgain());
     });
   }
 
@@ -284,22 +284,22 @@ export class StonesMission extends Mission {
         hint: (said) => this.countSoFar(stones.slice(0, missing - 1), T.whichFits(), said),
         reveal: () => this.hint(right(), () => solved),
       }, { options: 2 });
-      this.askAfter(Promise.all([wait(900 + n * 110), this.talk]), r === 0 ? T.riverMissing() : T.whichFits());
+      this.askAfter(Promise.all([wait(900 + n * 110), this.talk]), r === 0 ? this.opening(T.riverMissing(), T.whichFits(), 'missing') : T.whichFits());
     });
   }
 
   /**
    * The River's clue: the stones so far sparkle in turn and are counted ("Jeden! Dwa!"), stopping before the one
-   * she needs, then the question (ask). said: the "no" before it, after a wrong stone.
+   * she needs, then the question (ask). said: the "no" before it, after a wrong stone. A newer line ends it.
    */
   async countSoFar(stones, ask, said = []) {
     const q = this.learn.current, still = () => this.alive && this.learn.current === q;
-    if (said.length) await this.say(said);
+    if (said.length && !(await this.say(said))) return;
     for (const [i, s] of stones.entries()) {
       if (!still()) return;
       sparkle(this, s.position.clone().add(new THREE.Vector3(0, 0.4, 0)), { count: 6, size: 0.1, speed: 1.4 });
       sfx.pop();
-      await this.say(T.number(i + 1));
+      if (!(await this.say(T.number(i + 1)))) return;
     }
     if (still()) this.say(ask);
   }

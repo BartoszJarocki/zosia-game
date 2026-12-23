@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { moments } from './moments.js';
 
 // The island's letter places (docs/design/g5a-*.md): Kitty Park and Balloon Hill show the letter only in a `match`
 // row, a drag of the Pup Delivery parcel posts only when the parcel is over a mailbox, a wrong Name Train says whose
@@ -342,13 +343,15 @@ test('Name Train, whose train: a wrong train says whose it is, and the question 
   stop(s);
 });
 
-test('Name Train, whose train: a second wrong train is still told whose it is', async () => {
+test('Name Train, whose train: a second wrong train is still told whose it is', async (t) => {
+  const moment = moments(t);
   const s = await make(NameMission, 3);
   s.round(0);
   await until(s, () => s.aid && s.trains?.length === 3, 'trains');
   const wrongs = s.trains.filter((t) => t.userData.word !== s.last && t.userData.onTap);
   await tap(wrongs[0]);
   globalThis.__lines = [];
+  moment();
   await tap(wrongs[1]);
   await flush();
   assert.ok(globalThis.__lines.some((l) => l === T.whoseIs(s.L.whose[wrongs[1].userData.word])[0]), `heard ${JSON.stringify(globalThis.__lines)}`);

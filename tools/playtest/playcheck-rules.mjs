@@ -1,7 +1,6 @@
 // The play check's rules (docs/IMPROVEMENT-PLAN.md, "Rules every unit keeps"), judged from what the child-like
 // player saw. Pure: judge() takes the summary.json of each run of one level (tools/playtest/kid.mjs) and that
-// level's row from GAME.md, and returns pass or fail per rule with a short reason. A `report` rule only measures:
-// it never passes or fails. Verification tooling.
+// level's row from GAME.md, and returns pass or fail per rule with a short reason. Verification tooling.
 //
 // The parts of a summary the rules read:
 //   plan       'fast' | 'wrong-first' | 'quick' | 'mash' | 'polite'
@@ -12,7 +11,7 @@
 //              soundMs: from the tap to the first sound it started, or null when none started within a second
 //   rounds[]   { q: 'skill:item', bubble, right, answerMs, waitNextMs, alongMs (of the wait, a ride or feast she tapped along with),
 //                quick?: { made, counted, what },
-//                wrongFirst?: { tapped, help, shown: [], closed } }
+//                wrongFirst?: { tapped, counted, help, shown: [], closed } }   counted: false when the game took the tap as no answer
 //              right: the label of the right option when the question opened (null when no option is right by itself)
 import { T, TELESCOPE_NAMES } from '../../src/lang/pl.js';
 import { letterName } from '../../src/config.js';
@@ -20,6 +19,7 @@ import { letterName } from '../../src/config.js';
 export const SOUND_MS = 200;
 export const MIDDLE_WAIT_MS = 4000;
 export const LONGEST_WAIT_MS = 8000;
+export const REPEAT_WAIT_MS = 6000; // (docs/cosmos-plan/PLAN.md, `pace`)
 export const HELP_AFTER_ONE_WRONG = 1; // the shared ladder's "try again"
 export const ANSWER_WAIT_MS = 20000; // how long the player waits for something to answer with
 
@@ -118,6 +118,9 @@ export function questionIsHers(runs, row) {
   const tries = runs.filter((r) => r.plan === 'wrong-first').flatMap((r) => r.rounds.filter((x) => x.wrongFirst));
   const guess = Boolean(PREDICTION[kind]?.when(row ?? {}));
   const gave = tries.filter((x) => x.wrongFirst.help > HELP_AFTER_ONE_WRONG || x.wrongFirst.shown.length || (x.wrongFirst.closed && !guess));
+  // a tap the game did not take as an answer showed nothing because nothing was asked of it: it proves nothing
+  const unmeasured = tries.filter((x) => x.wrongFirst.counted === false && !gave.includes(x)).length;
+  const measured = tries.length - unmeasured, missed = unmeasured ? `; ${unmeasured} not measured (the wrong tap never counted)` : '';
   const why = [];
   if (shown.size) why.push(`bubble shows the answer: ${[...shown.keys()].join(', ')}`);
   if (gave.length) {
@@ -125,12 +128,13 @@ export function questionIsHers(runs, row) {
       const w = x.wrongFirst;
       return [w.help > HELP_AFTER_ONE_WRONG && `help ${w.help}`, ...w.shown, w.closed && 'the game answered'].filter(Boolean).join('+');
     });
-    why.push(`one wrong tap shows it in ${gave.length} of ${tries.length} (${tally(what)})`);
+    why.push(`one wrong tap shows it in ${gave.length} of ${measured} (${tally(what)})`);
   }
-  if (why.length) return verdict(false, why.join('; '));
+  if (why.length) return verdict(false, why.join('; ') + missed);
   if (!tries.length) return verdict(true, 'bubble keeps the answer; no wrong option to try');
-  if (guess) return verdict(true, `bubble keeps the answer; ${tries.length} wrong guesses scored, then shown`);
-  return verdict(true, `bubble keeps the answer; ${tries.length} wrong taps showed nothing`);
+  if (!measured) return notMeasured(`no wrong tap counted in ${unmeasured} rounds`);
+  if (guess) return verdict(true, `bubble keeps the answer; ${measured} wrong guesses scored, then shown${missed}`);
+  return verdict(true, `bubble keeps the answer; ${measured} wrong taps showed nothing${missed}`);
 }
 
 /**
@@ -149,34 +153,34 @@ export function playsMoreThanWatches(runs) {
   return verdict(pass, `middle ${s1(middle)}, longest ${s1(longest)}${along ? `, not counting ${s1(along)} she tapped along` : ''}`);
 }
 
-const reported = (ms, why) => ({ pass: null, ms, why });
+const timed = (ms, limit, why) => ({ pass: ms <= limit, ms, why });
 
-/** 4. On a repeat visit she soon has something to answer with: how long that takes. An open question alone does not count. */
+/** 4. On a repeat visit she soon has something to answer with: at most 6 s. An open question alone does not count. */
 export function repeatVisitAnswers(runs) {
   const fast = runs.find((r) => r.plan === 'fast');
-  if (fast?.repeatNoAnswer) return reported(ANSWER_WAIT_MS, `she could not answer within ${ANSWER_WAIT_MS / 1000} s`);
+  if (fast?.repeatNoAnswer) return timed(ANSWER_WAIT_MS, REPEAT_WAIT_MS, `she could not answer within ${ANSWER_WAIT_MS / 1000} s`);
   const ms = fast?.repeatAnswerMs;
-  return ms == null ? notMeasured('no repeat visit') : reported(ms, `she can answer after ${s1(ms)}`);
+  return ms == null ? notMeasured('no repeat visit') : timed(ms, REPEAT_WAIT_MS, `she can answer after ${s1(ms)}`);
 }
 
-/** 5. The ending: how long she watches from her last right answer to the celebration, taps along not counted. */
+/** 5. The ending: from her last right answer to the celebration she watches at most 8 s, taps along not counted. */
 export function watchedAtEnding(runs) {
   const fast = runs.find((r) => r.plan === 'fast' && r.celebrated);
   const last = fast?.rounds.at(-1);
   if (last?.waitNextMs == null) return notMeasured('no ending');
   const ms = last.waitNextMs - (last.alongMs || 0);
-  return reported(ms, `${s1(ms)} watched${last.alongMs ? `, not counting ${s1(last.alongMs)} she tapped along` : ''}`);
+  return timed(ms, LONGEST_WAIT_MS, `${s1(ms)} watched${last.alongMs ? `, not counting ${s1(last.alongMs)} she tapped along` : ''}`);
 }
 
 export const RULES = [
   { id: 1, name: 'every tap answers', judge: everyTapAnswers },
   { id: 2, name: 'the question is hers', judge: questionIsHers },
   { id: 3, name: 'she plays more than she watches', judge: playsMoreThanWatches },
-  { id: 4, name: 'she can answer on a repeat visit', report: true, judge: repeatVisitAnswers },
-  { id: 5, name: 'watched at the ending', report: true, judge: watchedAtEnding },
+  { id: 4, name: 'she can answer on a repeat visit', judge: repeatVisitAnswers },
+  { id: 5, name: 'watched at the ending', judge: watchedAtEnding },
 ];
 
-/** Every rule's verdict for one level: [{ id, name, pass: true | false | null (not measured, or report only), ms?, why }]. */
+/** Every rule's verdict for one level: [{ id, name, pass: true | false | null (not measured), ms?, why }]. */
 export function judge(runs, row) {
-  return RULES.map(({ id, name, report, judge: rule }) => ({ id, name, report, ...rule(runs, row) }));
+  return RULES.map(({ id, name, judge: rule }) => ({ id, name, ...rule(runs, row) }));
 }

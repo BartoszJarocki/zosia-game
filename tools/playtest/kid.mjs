@@ -24,6 +24,7 @@ import { launch } from './browser.mjs';
 import { VERSION } from '../../src/progress/migrations.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { ANSWER_WAIT_MS, answerNamed, bubbleShowsAnswer } from './playcheck-rules.mjs';
+import { numberQuestions } from './question-names.mjs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
 mkdirSync(process.env.TMPDIR, { recursive: true });
 
@@ -104,6 +105,7 @@ await page.addInitScript(([kind, level, v, resume, targetSpeed, lastAcc]) => {
   window.__epoch0 = Date.now() - (performance.now() - t0); // (learning events carry Date.now())
 }, [kind, level, VERSION, resume, TARGET_SPEED, GENTLE ? 0.2 : 1]); // (the current save version: an older one is migrated and may move the level)
 
+await page.addInitScript(numberQuestions);
 await page.goto(`${BASE}/?q=${process.env.Q || 'high'}`);
 const st = (fn, a) => page.evaluate(fn, a);
 const mark = (text) => st((x) => window.__mark(x), text);
@@ -157,7 +159,7 @@ const tap = async (o, why, aim = 'thing') => {
   await mark(`TAP ${o.label} (${why}) at ${Math.round(o.x)},${Math.round(o.y)}`);
   await page.touchscreen.tap(Math.max(2, Math.min(W - 2, o.x)), Math.max(2, Math.min(H - 2, o.y)));
 };
-const qState = () => st(() => { const s = window.__pup.getStage(); const q = s?.learn?.current; return { kind: s?.kind, open: Boolean(q), along: Boolean(s?.along?.()), id: q ? `${q.skill}:${q.item}:${q.round}:${q.openedAt}` : null, skill: q?.skill, item: q?.item, round: s?.roundIndex, rounds: s?.rounds, speaking: Boolean(s?.speaking), celebrated: Boolean(window.__celebrated), t: window.__T(), opened: q ? Math.round(q.openedAt - window.__t0) : null, bubble: document.querySelector('.bubble')?.innerText.replace(/\s+/g, ' ').trim() }; });
+const qState = () => st(() => { const s = window.__pup.getStage(); const q = s?.learn?.current, n = q ? window.__qid(q) : null; return { kind: s?.kind, open: Boolean(q), along: Boolean(s?.along?.()), n, id: q ? `${q.skill}:${q.item}:${q.round}:${n}` : null, skill: q?.skill, item: q?.item, round: s?.roundIndex, rounds: s?.rounds, speaking: Boolean(s?.speaking), celebrated: Boolean(window.__celebrated), t: window.__T(), opened: q ? Math.round(q.openedAt - window.__t0) : null, bubble: document.querySelector('.bubble')?.innerText.replace(/\s+/g, ' ').trim() }; });
 const waitFor = async (pred, ms, every = 100) => { const end = Date.now() + ms; for (;;) { const s = await qState(); if (pred(s)) return s; if (Date.now() > end) return null; await page.waitForTimeout(every); } };
 const solved = (id) => (s) => s.celebrated || s.id !== id;
 /** How fast the targets fly this round, in units a second before the help ladder slows them: a comet round's pace, or each balloon lane's. */
@@ -295,7 +297,7 @@ const watch = (ids, since) => st(([ids, since]) => {
   return {
     looks, probe,
     help: Math.max(q?.assist ?? 0, s.aid?.state?.level ?? 0),
-    id: q ? `${q.skill}:${q.item}:${q.round}:${q.openedAt}` : null,
+    id: q ? `${q.skill}:${q.item}:${q.round}:${window.__qid(q)}` : null,
     celebrated: Boolean(window.__celebrated),
     right: window.__pup.learning.recent(6).some((e) => e.correct && e.at >= since),
   };
@@ -333,6 +335,7 @@ const watchWrong = async (q, rec, wrong, rights, others, right) => {
   const before = [];
   for (let i = 0; i < 3; i++) { before.push(await watch(ids, 0)); await page.waitForTimeout(150); }
   const question = await st(() => window.__pup.getStage().prompt);
+  const wrongs = () => st((n) => window.__asked[n].wrong, q.n), had = await wrongs();
   const since = await st(() => Date.now()), tWrong = await now();
   await tap(wrong, 'wrong first');
   rec.taps++;
@@ -361,8 +364,9 @@ const watchWrong = async (q, rec, wrong, rights, others, right) => {
   if (p0 && after.some((v) => v.probe?.some((x, i) => Math.abs(x - p0[i]) > 0.15))) shown.push('revealed');
   const help = Math.max(0, ...after.map((v) => v.help));
   const r2 = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
-  const out = { tapped: wrong.label, help, shown, closed, said, prompt, question, change: { right: mine.map(r2), others: theirs.map(r2), samples: after.length } };
-  await mark(`WRONG-FIRST ${wrong.label}: help ${help}${shown.length ? `, shown: ${shown.join(', ')}` : ''}${closed ? ', the game moved on' : ''}`);
+  const counted = (await wrongs()) > had;
+  const out = { tapped: wrong.label, counted, help, shown, closed, said, prompt, question, change: { right: mine.map(r2), others: theirs.map(r2), samples: after.length } };
+  await mark(`WRONG-FIRST ${wrong.label}: ${counted ? '' : 'not counted, '}help ${help}${shown.length ? `, shown: ${shown.join(', ')}` : ''}${closed ? ', the game moved on' : ''}`);
   return out;
 };
 
@@ -457,7 +461,12 @@ for (let r = 0; r < 24; r++) {
       const rights = opts.filter((o) => o.right), wrongs = opts.filter((o) => o.right === false && !o.other);
       if (rights.length && wrongs.length) {
         const wrong = wrongs[Math.floor(Math.random() * wrongs.length)];
-        rec.wrongFirst = await watchWrong(q, rec, wrong, rights, wrongs.filter((o) => o !== wrong), rec.right);
+        const guess = (at) => watchWrong(q, rec, at, rights, wrongs.filter((o) => o !== wrong), rec.right);
+        let seen = await guess(wrong);
+        // a tap can be no answer by design (during the Telescope's fact it only brings the question): if that one
+        // showed nothing either, she taps the wrong one again, now that it is asked
+        if (seen && !seen.counted && !seen.closed && !seen.shown.length && seen.help <= 1) seen = await guess((await options()).find((o) => o.id === wrong.id) || wrong);
+        rec.wrongFirst = seen;
       }
     }
     if (rec.wrongFirst === null) delete rec.wrongFirst;
@@ -514,6 +523,7 @@ for (let r = 0; r < 24; r++) {
     return e ? Math.round(e.at - window.__epoch0) : null;
   }, [q.skill, String(q.item), rec.tOpen])) ?? last.t;
   rec.tSolvedSeen = last.t;
+  rec.tAsked = await st((n) => Math.round(window.__asked[n].openedAt - window.__t0), q.n); // (her time counts from the clock's last start)
   if (plan !== 'polite') { const o = await alongThing(); if (o) await tap(o, 'tap along'); } // (at once: a feast can be short)
   await page.waitForTimeout(500);
   await snap(`r${r + 1}-answered`);
@@ -549,7 +559,7 @@ const alongSpans = timeline.filter((e) => e.type === 'along').reduce((spans, e) 
 const tappedAlong = (span) => allTaps.some((t) => t.label === 'along' && t.t >= span.from && t.t < span.to && allSounds.some((x) => x.t >= t.t && x.at - t.t <= 1000));
 for (let i = 0; i < rounds.length; i++) {
   const a = rounds[i], b = rounds[i + 1];
-  a.answerMs = a.tSolved != null ? a.tSolved - a.tOpen : null;
+  a.answerMs = a.tSolved != null ? a.tSolved - a.tAsked : null;
   a.waitNextMs = a.tSolved != null ? ((b?.tOpen ?? celebratedAt ?? tEnd) - a.tSolved) : null;
   a.waitSeenMs = a.tSolvedSeen != null ? ((b?.tSeen ?? celebratedAt ?? tEnd) - a.tSolvedSeen) : null;
   if (a.waitNextMs != null) {
@@ -585,5 +595,5 @@ const lines = timeline.map((e) => {
 });
 writeFileSync(`${OUT}transcript.txt`, lines.join('\n') + `\n\nerrors: ${JSON.stringify(errors)}\nconsole: ${JSON.stringify(consoleErrors.slice(0, 10))}\n`);
 const quick = rounds.filter((x) => x.quick), wrongs = rounds.filter((x) => x.wrongFirst);
-console.log(`${kind} L${level} ${plan}: ${done ? 'celebrated' : 'NO CELEBRATION'} in ${summary.missionSeconds}s, saved level ${savedLevel}, ${rounds.length} rounds, ignored taps ${rounds.reduce((n, x) => n + (x.ignored || 0), 0)}, silent taps ${silent.length}/${taps.filter((t) => t.aim === 'thing' && t.hit).length}${quick.length ? `, quick counted ${quick.map((x) => `${x.quick.counted}/${x.quick.made}`).join(' ')}` : ''}${wrongs.length ? `, after one wrong: ${wrongs.map((x) => `help ${x.wrongFirst.help}${x.wrongFirst.shown.length ? ` ${x.wrongFirst.shown.join('+')}` : ''}${x.wrongFirst.closed ? ' moved on' : ''}`).join('; ')}` : ''}, stuck ${rounds.some((x) => x.stuck)}${pace.range ? `, target speed ${pace.targetSpeed}${pace.gentler ? ' gentler' : ''} ${pace.range.map((v) => +v.toFixed(3)).join('-')}` : ''}, errors ${errors.length}, fps median ${summary.fps.median}`);
+console.log(`${kind} L${level} ${plan}: ${done ? 'celebrated' : 'NO CELEBRATION'} in ${summary.missionSeconds}s, saved level ${savedLevel}, ${rounds.length} rounds, ignored taps ${rounds.reduce((n, x) => n + (x.ignored || 0), 0)}, silent taps ${silent.length}/${taps.filter((t) => t.aim === 'thing' && t.hit).length}${quick.length ? `, quick counted ${quick.map((x) => `${x.quick.counted}/${x.quick.made}`).join(' ')}` : ''}${wrongs.length ? `, after one wrong: ${wrongs.map((x) => `${x.wrongFirst.counted ? '' : 'not counted, '}help ${x.wrongFirst.help}${x.wrongFirst.shown.length ? ` ${x.wrongFirst.shown.join('+')}` : ''}${x.wrongFirst.closed ? ' moved on' : ''}`).join('; ')}` : ''}, stuck ${rounds.some((x) => x.stuck)}${pace.range ? `, target speed ${pace.targetSpeed}${pace.gentler ? ' gentler' : ''} ${pace.range.map((v) => +v.toFixed(3)).join('-')}` : ''}, errors ${errors.length}, fps median ${summary.fps.median}`);
 await browser.close();

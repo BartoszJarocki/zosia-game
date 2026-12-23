@@ -174,7 +174,7 @@ test('a tap on the bubble repeats an open question, and after the answer does no
   const kitty = open(new LettersMission(game(), 'letters'));
   const asked = async () => {
     await until(() => kitty.learn.current && globalThis.__bubble, 'Kitty Park asks');
-    await until(() => kitty.prompt.length, 'the question is spoken');
+    await until(() => kitty.prompt.length && globalThis.__lines.includes(kitty.prompt.at(-1)), 'the question is spoken');
   };
   const answer = async () => {
     const q = kitty.learn.current;

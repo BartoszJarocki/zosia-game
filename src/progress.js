@@ -60,6 +60,13 @@ export function markDemoSeen(id) {
   save();
 }
 
+/** How many of a place's facts she has heard: they take turns, so each sitting tells the next one. */
+export const factsHeard = (place) => state.facts?.[place] || 0;
+export function noteFactHeard(place) {
+  (state.facts ||= {})[place] = factsHeard(place) + 1;
+  save();
+}
+
 // A mission is saved once she plays it or a grown-up sets its level; until then it follows her age.
 const fresh = (kind) => ({ level: start(kind, state.age), good: 0, lastAcc: 1 });
 const saved = (kind) => state.missions[kind] ?? fresh(kind);
