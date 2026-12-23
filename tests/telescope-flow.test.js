@@ -35,8 +35,11 @@ registerHooks({ load(url, context, next) {
     export const shakeNo = () => {};
     export const addSkyAndLights = () => {};
     ${stage}`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { globalThis.__lines.push(...[s].flat()); };
-    export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
+  // while __held, a line is still being said until a newer one (or hush) cuts it
+  if (url.endsWith('/src/audio.js')) source = `export const hush = () => { globalThis.__cut?.(); globalThis.__cut = null; };
+    export const say = (s) => { globalThis.__lines.push(...[s].flat()); hush();
+      return globalThis.__held ? new Promise((end) => { globalThis.__cut = end; }) : Promise.resolve(); };
+    export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `
     export const spaceHud = () => {}; export const launchHud = () => {};
     const earned = {};
@@ -63,11 +66,14 @@ const { startSession, getSession } = await import('../src/session/session.js');
 const { suggestNext } = await import('../src/session/director.js');
 const { optimizeScene } = await import('../src/fx/optimize.js');
 const flush = () => new Promise(setImmediate);
+/** Past the end of the fact about her last answer and the breath after it: the next question is being asked. */
+const toQuestion = async () => { await flush(); await flush(); };
 const stop = (s) => { s.alive = false; s.exit(); };
 const scene = (level) => {
   CONFIG.level = level;
   globalThis.__lines = [];
   globalThis.__hops = [];
+  globalThis.__held = false;
   const s = new TelescopeMission({});
   s.build(); s.collect(); optimizeScene(s.scene);
   return s;
@@ -248,9 +254,98 @@ test('the road leaves room: the choices stay 120 px wide and apart, below the ro
 });
 
 const answer = async (s, round) => {
+  await toQuestion();
   await s.choices.find((o) => o.userData.place === s.last).userData.onTap();
   await round;
 };
+
+/** Her first round answered, the next one up, and the fact about that answer still being told. */
+async function whileTelling(level, first, next) {
+  const s = scene(level);
+  s.pick = () => first;
+  await answer(s, s.round(0));
+  s.pick = () => next;
+  globalThis.__lines = [];
+  globalThis.__held = true;
+  return { s, round: s.round(1) };
+}
+
+const NAMED_ROUNDS = [[2, 'mars', 'saturn', T.telescopeName('saturn')], [4, 'saturn', 'mars', T.telescopeFeature('mars')]];
+
+test('a tap while the fact is told is no answer: the question comes at once, once, and the next tap counts', async () => {
+  for (const [level, first, next, question] of NAMED_ROUNDS) for (const right of [false, true]) {
+    const { s, round } = await whileTelling(level, first, next);
+    const events = [];
+    const off = learning.subscribe((e) => events.push(e));
+    await s.choices.find((o) => (o.userData.place === next) === right).userData.onTap();
+    assert.deepEqual(globalThis.__lines, [...T.telescopeFact(first), ...question], 'the question is asked at once');
+    await toQuestion();
+    assert.deepEqual(globalThis.__lines, [...T.telescopeFact(first), ...question], 'and only once, with no name and no "no"');
+    assert.deepEqual(events, []);
+    assert.equal(s.answers.length, 1, 'only the round before');
+    assert.equal(s.choices.length, level === 2 ? 2 : 3);
+    globalThis.__held = false;
+    await answer(s, round);
+    assert.deepEqual(s.answers.slice(1).map((e) => [e.item, e.chosen, e.firstTry]), [[next, next, true]]);
+    off(); stop(s);
+  }
+});
+
+test('the second of two quick taps is an answer, and does not start the question again', async () => {
+  for (const [level, first, next, question] of NAMED_ROUNDS) {
+    const { s, round } = await whileTelling(level, first, next);
+    const [wrong, right] = [false, true].map((is) => s.choices.find((o) => (o.userData.place === next) === is));
+    await wrong.userData.onTap();
+    globalThis.__held = false;
+    await right.userData.onTap();
+    await round;
+    await toQuestion();
+    assert.deepEqual(globalThis.__lines, [...T.telescopeFact(first), ...question, ...T.telescopeRight(next)]);
+    assert.deepEqual(s.answers.slice(1).map((e) => e.firstTry), [true]);
+    stop(s);
+  }
+});
+
+test('where a picture or the road shows the question, a tap during the fact is judged at once', async () => {
+  for (const [level, first, next, question] of [[1, 'earth', 'saturn', 'Znajdź taki sam!'], [6, 'space:venus', 'space:mars', 'Co jest po Marsie?']]) {
+    const wrongly = await whileTelling(level, first, next);
+    const wrong = wrongly.s.choices.find((o) => o.userData.place !== wrongly.s.last);
+    const fact = globalThis.__lines[0];
+    await wrong.userData.onTap();
+    assert.equal(wrongly.s.learn.current.wrong, 1);
+    globalThis.__held = false;
+    await toQuestion();
+    assert.deepEqual(globalThis.__lines, [fact, SPACE_FACTS[wrong.userData.place][0], question], 'the question is not said over the answer');
+    stop(wrongly.s);
+
+    const { s, round } = await whileTelling(level, first, next);
+    globalThis.__held = false;
+    await s.choices.find((o) => o.userData.place === s.last).userData.onTap();
+    await round;
+    assert.deepEqual(s.answers.slice(1).map((e) => e.firstTry), [true]);
+    stop(s);
+  }
+});
+
+test('the bubble during the fact brings the question, and a second quick tap does not start it again', async () => {
+  const { s, round } = await whileTelling(2, 'mars', 'saturn');
+  globalThis.__bubble.onTap();
+  globalThis.__bubble.onTap();
+  await toQuestion();
+  assert.deepEqual(globalThis.__lines, [...T.telescopeFact('mars'), 'Gdzie jest Saturn?']);
+  assert.equal(s.learn.current.assist, 0, 'she had not heard it: this is not help');
+  globalThis.__held = false;
+  await answer(s, round);
+  stop(s);
+});
+
+test('leaving while the fact is told leaves the question unsaid', async () => {
+  const { s } = await whileTelling(2, 'mars', 'saturn');
+  s.leaveTo(() => {});
+  await toQuestion();
+  assert.deepEqual(globalThis.__lines, T.telescopeFact('mars'));
+  stop(s);
+});
 
 test('after a visit the last question is about that place, and the fact about her last answer comes before it', async () => {
   startSession();
@@ -263,6 +358,7 @@ test('after a visit the last question is about that place, and the fact about he
   globalThis.__lines = [];
   const round = s.round(3); // (level 2 has four rounds)
   assert.equal(s.last, 'uranus');
+  await toQuestion();
   assert.deepEqual(globalThis.__lines, [...T.telescopeFact('mars'), 'Która planeta leży na boku?']);
   assert.equal(s.choices.length, 2);
   const other = s.choices.find((o) => o.userData.place !== 'uranus');
@@ -364,6 +460,7 @@ test('choices are separate, at least 120 px, and Jupiter is clearly larger for i
         if (s.L.ask === 'order' && kind === 'neptune') continue;
         s.pick = () => s.L.ask === 'order' ? `space:${kind}` : kind;
         const round = s.round(1);
+        await toQuestion();
         for (const obj of s.choices) {
           const b = bounds(obj, camera, width, height);
           assert.ok(b.right - b.left >= 120, `${width} ${kind} ${obj.userData.place}: ${b.right - b.left}`);
@@ -446,6 +543,7 @@ test('every painted choice can be hit at its centre, including four-choice match
     for (const kind of itemsFor(s.L)) {
       s.pick = () => kind;
       const round = s.round(1);
+      await toQuestion();
       s.scene.updateMatrixWorld(true);
       for (const obj of s.choices) {
         const point = obj.getWorldPosition(new THREE.Vector3()).project(camera);

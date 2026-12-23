@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { hop, animate, ease } from '../engine.js';
+import { hop, animate, ease, wait } from '../engine.js';
 import { sfx } from '../audio.js';
 import * as ui from '../ui.js';
 import { T, SPACE_FACTS } from '../lang/pl.js';
 import { itemsFor, questionFor, roadOf, visitQuestion } from '../levels/telescope.js';
 import { getSession } from '../session/session.js';
 import { glyphTexture } from '../textures.js';
+import { CONFIG } from '../config.js';
 import { starField } from '../world/space-art.js';
 import { makeSpacePlace } from './space.js';
 import { Mission } from './mission.js';
@@ -28,6 +29,7 @@ export class TelescopeMission extends Mission {
     this.bubbleAt = 'left';
     this.models = new Map();
     this.choices = [];
+    this.factLine = null; // the say() that tells a fact ahead of a question
   }
 
   build() {
@@ -130,10 +132,23 @@ export class TelescopeMission extends Mission {
 
   /** The fact about her last answer goes before the next question, once: asked again, the question comes alone. */
   ask(segments) {
-    const fact = this.fact ?? [];
+    const fact = this.fact;
     this.fact = null;
-    super.ask([...fact, ...segments]);
+    if (!fact) return super.ask(segments);
     this.prompt = segments;
+    const q = this.learn.current, told = this.say(fact), line = this.factLine = this.sayToken;
+    told.then(() => wait(CONFIG.voicePause)).then(() => {
+      if (this.alive && !this.leaving && this.sayToken === line && this.learn.current === q) super.ask(segments);
+    });
+  }
+
+  /** The fact is still the last thing she was told, so the question after it has not started. */
+  get telling() { return this.factLine === this.sayToken; }
+
+  replay() {
+    if (this.telling) return this.ask(this.prompt); // (not heard yet, so this is no help)
+    if (this.speaking) return ui.nudgeBubble(); // (a second quick tap does not start the question again)
+    super.replay();
   }
 
   /** With no question left, the fact goes before the ending, so the celebration does not wait for it. */
@@ -163,6 +178,8 @@ export class TelescopeMission extends Mission {
         this.tappable(obj, async () => {
           if (solved || !this.alive) return;
           this.poke();
+          // she cannot know what to look for before the question, unless a picture or a road shows it
+          if (this.telling && (ask === 'name' || ask === 'feature')) return this.ask(this.prompt);
           if (kind !== q.target) {
             lastWrong = obj;
             this.wrong(kind, { obj, said: SPACE_FACTS[kind].slice(0, 1) });
