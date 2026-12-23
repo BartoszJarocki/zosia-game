@@ -12,7 +12,7 @@
 //              soundMs: from the tap to the first sound it started, or null when none started within a second
 //   rounds[]   { q: 'skill:item', bubble, right, answerMs, waitNextMs, alongMs (of the wait, a ride or feast she tapped along with),
 //                quick?: { made, counted, what },
-//                wrongFirst?: { tapped, help, shown: [], closed } }
+//                wrongFirst?: { tapped, counted, help, shown: [], closed } }   counted: false when the game took the tap as no answer
 //              right: the label of the right option when the question opened (null when no option is right by itself)
 import { T, TELESCOPE_NAMES } from '../../src/lang/pl.js';
 import { letterName } from '../../src/config.js';
@@ -118,6 +118,9 @@ export function questionIsHers(runs, row) {
   const tries = runs.filter((r) => r.plan === 'wrong-first').flatMap((r) => r.rounds.filter((x) => x.wrongFirst));
   const guess = Boolean(PREDICTION[kind]?.when(row ?? {}));
   const gave = tries.filter((x) => x.wrongFirst.help > HELP_AFTER_ONE_WRONG || x.wrongFirst.shown.length || (x.wrongFirst.closed && !guess));
+  // a tap the game did not take as an answer showed nothing because nothing was asked of it: it proves nothing
+  const unmeasured = tries.filter((x) => x.wrongFirst.counted === false && !gave.includes(x)).length;
+  const measured = tries.length - unmeasured, missed = unmeasured ? `; ${unmeasured} not measured (the wrong tap never counted)` : '';
   const why = [];
   if (shown.size) why.push(`bubble shows the answer: ${[...shown.keys()].join(', ')}`);
   if (gave.length) {
@@ -125,12 +128,13 @@ export function questionIsHers(runs, row) {
       const w = x.wrongFirst;
       return [w.help > HELP_AFTER_ONE_WRONG && `help ${w.help}`, ...w.shown, w.closed && 'the game answered'].filter(Boolean).join('+');
     });
-    why.push(`one wrong tap shows it in ${gave.length} of ${tries.length} (${tally(what)})`);
+    why.push(`one wrong tap shows it in ${gave.length} of ${measured} (${tally(what)})`);
   }
-  if (why.length) return verdict(false, why.join('; '));
+  if (why.length) return verdict(false, why.join('; ') + missed);
   if (!tries.length) return verdict(true, 'bubble keeps the answer; no wrong option to try');
-  if (guess) return verdict(true, `bubble keeps the answer; ${tries.length} wrong guesses scored, then shown`);
-  return verdict(true, `bubble keeps the answer; ${tries.length} wrong taps showed nothing`);
+  if (!measured) return notMeasured(`no wrong tap counted in ${unmeasured} rounds`);
+  if (guess) return verdict(true, `bubble keeps the answer; ${measured} wrong guesses scored, then shown${missed}`);
+  return verdict(true, `bubble keeps the answer; ${measured} wrong taps showed nothing${missed}`);
 }
 
 /**

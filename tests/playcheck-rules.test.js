@@ -57,6 +57,18 @@ test('rule 2 sees a bubble that shows the answer as a picture (Saturn), fair onl
   assert.equal(questionIsHers(r, { pieces: 4, named: true, sizes: 'same', sort: 'kind' }).pass, true);
 });
 
+test('rule 2 does not pass on wrong taps the game never counted, and says how many it could not measure', () => {
+  const quiet = { counted: false, help: 0 };
+  const none = questionIsHers([run('telescope', 'wrong-first', { rounds: [tried(quiet), tried(quiet)] })], { ask: 'name' });
+  assert.equal(none.pass, null);
+  assert.match(none.why, /no wrong tap counted in 2/);
+  const some = questionIsHers([run('telescope', 'wrong-first', { rounds: [tried({ counted: true }), tried(quiet)] })], { ask: 'name' });
+  assert.equal(some.pass, true);
+  assert.match(some.why, /1 wrong taps showed nothing; 1 not measured/);
+  const leak = questionIsHers([run('telescope', 'wrong-first', { rounds: [tried({ counted: false, shown: ['pulsed'] })] })], { ask: 'name' });
+  assert.equal(leak.pass, false);
+});
+
 test('rule 2 passes when one wrong tap leaves the help at "try again" and shows nothing', () => {
   const v = questionIsHers([run('letters', 'wrong-first', { rounds: [tried({}), tried({})] })], { ask: 'name' });
   assert.equal(v.pass, true);
