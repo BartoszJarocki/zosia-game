@@ -21,8 +21,12 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    Both the kitten and the park star open Kitty Park. The level stars are on the mission screen and the celebration, not on the island.
    The badge shelf in the corner shows what she has earned.
 3. **A mission** — short: a few rounds (the `rounds` column below; paw prints at the top fill in).
-   The speech bubble shows what to look for, and tapping it repeats the question (once the question is
-   answered, a tap on it does nothing, so the praise plays on).
+   The speech bubble shows what to look for, and tapping it repeats the question. While the question, a "no"
+   or a clue is being said, a tap says nothing new and the line plays to its end. The bubble bounces, and in the
+   Lighthouse the lamp also flashes again when there are flashes to count. A tap says nothing new before the
+   question has been asked, or once it is answered (the praise plays on). Then the bubble bounces too, but in
+   the River and the Name Train an answered question's bubble only makes its sound. Where the game shows
+   through the bubble, only the speaker takes the tap, anywhere in a square of 88 px round it.
    Help comes step by step and is the same in every mission:
    - **if she goes quiet:** the speech bubble bounces after ~6 s (no words: she may just be looking), a short
      prompt ("Gdzie jest Be?") after ~10 s, a clue ("Be jak banan!") after ~17 s, the answer pulses after ~25 s,
@@ -34,19 +38,38 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      number said, the stones so far are counted). With only two to choose from the clue comes instead, since
      taking one away would leave the answer. A third wrong tap, or a long wait, shows the answer: it pulses
      ("Tutaj!"). She always makes the last tap herself.
+     She can tap faster than this is said. While she hears a "no", and for at most 1.5 s, another wrong tap that
+     would say the same still gets the falling sound and the head shake, but the line plays on. "Nie, to nie ten."
+     and "Nie, nie ten." count as the same. If something cut the "no" off, or she made another mistake ("Za dużo!"
+     after "Za mało!"), the new "no" is said at once. The help that tap brings shows at once. Its own words (a
+     clue, or "Tutaj!") wait until the "no" has been said. Her right answer, a newer "no" or leaving drops them,
+     and they never hold back or talk over what she counts herself.
    - **after a right tap:** a bright rising chime and "Tak!" / "Brawo!" / "Super!" before what it was ("Super! Dwa!").
      The praise plays while the next question comes: the next thing can be tapped at once, and the question is said
-     when the praise ends. Where she counted, her number is said once ("Tak! Trzy!"), not counted through again.
-     A fact (what a shape is like, how big Jupiter is) is said once a visit, not every round. A question that starts
-     with something to watch (flashes, a quick look, pebbles falling, Chase's jumps) starts after the praise.
+     when the praise ends. A wrong tap before that gets its "no" and then the whole question, once: she has not heard
+     it yet, so the short prompt would not tell her what to do. Where she counted, her number is said once
+     ("Tak! Trzy!"), not counted through again. A fact (what a shape is like, how big Jupiter is) is said once a
+     visit, not every round. A question that starts with something to watch (flashes, a quick look, pebbles
+     falling, Chase's jumps) starts after the praise.
    - **a ride or a feast she taps along with is hers:** the Lookout's rides and Chase's eating in the Treat House
-     keep their length, and she can tap along to count (a floor sign, a treat)
+     keep their length, and she can tap along to count (a floor sign, a treat). The two long endings answer her too,
+     with a sound and a movement and nothing cut off: the Lookout's (a floor sign, the slide, Zosia, Chase) and the
+     Name Train's (the engine, a wagon)
+   - **a place opens once a sitting:** her first visit tells the whole opening (where we are, a fact, a story, the
+     long first question). A later visit goes to the question, and she plays while the rocket is still landing. A
+     new kind of question is still explained in full, and so is an opening she left or cut before its story ended.
+     After a break of 15 minutes everything is told again.
    - **every tap answers:** a finger that lands again within 0.12 s and 40 px is one tap, right or wrong. A tap
      on something she can tap while the game cannot act on it yet gets a short tick and a little bounce of that
      thing: it is not an answer and cuts no voice. Taps that count ("Mrugnij trzy razy!") are never lost: each
      plays after the one before, and the tap that says "done" is judged after them. The next thing (the next
      star, the next letter, the right tile after a wrong one) can be tapped as soon as her answer lands, while
      the praise is still being said.
+   - **two hands:** one finger drags at a time. While one holds something without moving it (often a resting
+     thumb), another finger on a second thing taps it: the treat hops over, the piece is tried. A first finger held
+     for more than 0.3 s gives nothing when it lifts if another finger tapped meanwhile, however short the overlap.
+     Two quick taps that overlap both count. Once the first finger is dragging, a second thing that can be dragged
+     only ticks and bounces, so a palm on it answers nothing. A palm on a thing that is only tapped (a Garage basket, a mailbox) still answers.
    - **leaving:** the house button takes her home only when held for a moment (a ring fills round it), in a
      mission and on the space and sea maps, so a stray tap does not end a trip.
    - **the grown-ups' buttons** (the badge shelf on the island, the paw on the space and sea maps) open the
@@ -93,7 +116,8 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    "Zdobywasz dwie nowe gwiazdki!" for two, with "odznakę i" in front when the badge is new to her shelf. A run that
    gained no level says only "Zdobywasz odznakę!", and only when that badge is new. The question is "Jeszcze raz czy na wyspę?" ("lecimy dalej?" in space,
    "płyniemy dalej?" at sea). Leaving during it (home, again, another place) stops it: nothing more is said, asked
-   or sounded in the next place.
+   or sounded in the next place. For the first 1.5 s its two buttons only tick and bounce, so a tap left over from
+   the last answer does not skip the reward.
 
 ## How levels work
 
@@ -189,8 +213,9 @@ with its letter's sound and then a vowel (not "słoń", "gruszka") and is what s
 
 A kitten hides behind one of the letter blocks: "Kotek się schował! Znajdź Be!" Tapping the right
 block makes it fly away and the kitten appears, then sits down in a row at the front with the others she found;
-at the end they all play together ("Uratowałaś wszystkie kotki!"). The story is told in the first round only;
-after that she hears the praise, the letter's word and the next question ("Brawo! Be jak banan!" "Znajdź Pe!").
+at the end they all play together ("Uratowałaś wszystkie kotki!"). The story is told in the first round, once a
+sitting; after that she hears the praise, the letter's word and the next question ("Brawo! Be jak banan!" "Znajdź
+Pe!").
 When the answer is shown, the kitten peeks out over its block.
 
 | Level | pool | choices | ask | similar | rounds | needs |
@@ -265,7 +290,8 @@ while Chase bounces and the voice says them, then the word ("Zo! Sia! Zosia!"), 
 or as faint letters on the wagons). A finished word turns into its thing before the train leaves: KOT a kitten
 hops onto the last wagon, DOM a little house pops up, MAMA, TATA and the family names a heart floats up
 ("Buziaczek dla Kasi!"), and her own name makes her cheer (the pictures live in `src/scenes/name.js`, the lines
-in `src/lang/pl.js`).
+in `src/lang/pl.js`). From the moment the last letter is on its wagon until the train is gone she can tap the engine
+(it toots) and the wagons (they hop with their letters).
 
 The `whose` levels are about whole names: three trains roll in with name boards and she finds the one asked for
 ("Który pociąg jest Zosi?"): her own name first, then MAMA or TATA, then a family name. A wrong train says
@@ -552,7 +578,8 @@ while the rocks clear, so it never stands in front of the next round's rocks.
 
 The rocket stops at Saturn, where the rings have broken apart: there are holes in them. One piece floats in at a
 time, ice (a pale blue crystal) or rock (a brown stone), big or small. She drags it into its hole (or taps the
-ring). Each piece mends a little of its hole; when the rings are whole, Saturn turns slowly and Chase cheers.
+ring). Each piece mends a little of its hole, and the next one floats in while she is praised; its question
+follows the praise. When the rings are whole, Saturn turns slowly and Chase cheers.
 
 | Level | pieces | named | sizes | sort |
 |---|---|---|---|---|
@@ -784,6 +811,16 @@ new letters and more comets to catch with a little more speed (3), then lookalik
 - **A gentler run** after a rough one has two fewer comets (never fewer than one wrong comet beside the right ones),
   slower (0.7 of the level's speed, or half of it when the grown-ups chose half speed), no lookalikes, and the
   letter in the bubble
+- **Between letters** the next comets come while she is praised, and their letter is asked when the praise ends. No
+  clue talks over her count. If she catches a whole letter before her last praise has begun, the next comets come
+  when it does, so no praise is lost.
+- **Before she can know the letter** (from level 2, until she has heard it) a tap on a comet only bounces it, with a
+  tick: nothing is counted and nothing is said. Level 1 and a gentler run show the letter, so a tap during the praise
+  counts, and what she is told back waits for the praise to end.
+- **The comets never stay deaf.** If the letter does not come (its recording does not load, or the sound stays off),
+  they can be caught 10 seconds after they came, and what she does before hearing it counts neither for nor against
+  her. A praise that has not ended 10 seconds after it began holds nothing back. If the app is put away while the
+  letter is said, it is said again when she is back.
 
 ### 💡 The Lighthouse · `lighthouse`
 
@@ -862,6 +899,7 @@ and an octopus take turns hiding on, under, in and next to them.
   place in the bubble, to match with what she sees; `hear` gives the words only (the bubble shows the animal).
   `place`: the animal waits above the scene and three large bright rings mark places ("Połóż kraba pod
   kamieniem."). She taps a ring and the animal swims there.
+- **the hello** tells one of three facts about sea animals, a different one from the sitting before.
 - **words**: `na`, `pod`, `w`, `obok`. Only real places are used: on the rock, under the rock (in the hollow,
   only its eyes showing in the dark), in the shell, and next to the rock or the shell. `na` is only on the rock
   and `w` only in the shell, so they never share a spot. Where the scene can, another animal (or ring) is on the
@@ -917,7 +955,8 @@ stops at each floor, its sign lights up and there is a short beat before the num
 parent) can count along first. She can tap along too: a tap on the signs while the car rides pulses the floor
 it is at, with a pop. The ride keeps its length (she loves it). Lost kittens wait on the floors, each right
 beside its floor's sign: each ride picks one up (it hops in as she is praised, and the next ride's question
-comes meanwhile), and at the end everyone goes to the very top and down the slide together!
+comes meanwhile), and at the end everyone goes to the very top and down the slide together! All through that
+ending a floor sign pulses and the slide sparkles under her finger.
 
 | Level | max | bubble | mode | rounds | dice |
 |---|---|---|---|---|---|

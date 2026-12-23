@@ -53,7 +53,7 @@ registerHooks({ load(url, context, next) {
     export const shakeNo = () => {};
     export const addSkyAndLights = () => {};
     ${stage}`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { globalThis.__lines.push(...[s].flat()); };
+  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { const line = [s].flat(); globalThis.__lines.push(...line); return line; };
     export const hush = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `
     const earned = {};
@@ -216,6 +216,7 @@ test('at half speed a tap on empty sky and a wrong letter are still different ev
       assert.ok(find(), `${kind}: ${right ? 'a right' : 'a wrong'} one came into reach`);
       return find();
     };
+    for (let i = 0; i < 4; i++) await flush(); // (the letter is said: from now a tap on a comet is an answer)
     const first = await reach(true);
     s.onMissTap();
     await first.userData.onTap(first);

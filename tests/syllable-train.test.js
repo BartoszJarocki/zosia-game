@@ -78,7 +78,7 @@ const start = async (mode, word = 'MAMA') => {
   s.build(); s.collect();
   globalThis.__lines = [];
   const round = s.round(0);
-  await until(s, () => s.learn.current && s.prompt?.length, `${mode} asked`);
+  await until(s, () => s.learn.current && s.aid?.queued === false, `${mode} asked`);
   return { s, round };
 };
 const stop = (s) => { s.alive = false; s.exit?.(); };

@@ -182,7 +182,7 @@ export class TelescopeMission extends Mission {
         simplify: () => this.removeOption(lastWrong?.parent ? lastWrong : this.choices.find((obj) => obj !== right && obj.parent)),
         reveal: () => this.hint(right, () => solved),
       }, { options: q.options.length });
-      this.ask(r === 0 ? [...T.telescopeStart(), ...prompt] : prompt);
+      this.ask(r === 0 ? [...this.opening(T.telescopeStart()), ...prompt] : prompt);
     });
   }
 

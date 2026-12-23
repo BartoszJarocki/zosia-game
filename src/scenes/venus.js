@@ -153,10 +153,8 @@ export class VenusMission extends Mission {
 
   async round(r) {
     this.plan ||= venusRounds(this.rounds);
-    if (r === 0) {
-      await this.say(T.venusStart());
-      if (!this.alive) return;
-    }
+    if (r === 0) await this.greet(T.venusStart());
+    if (!this.alive) return;
     const target = this.windingDown && r === this.rounds - 1 ? this.plan.at(-1) : this.plan[r];
     await this.shapeRound(target);
     if (!this.alive) return;
@@ -262,12 +260,11 @@ export class VenusMission extends Mission {
 
       ui.bubble({ big: '?', pic: '☁️', onTap: () => this.replay() });
       this.phase = 'opening';
-      (async () => {
+      const opened = (async () => {
         if (this.L.reveal === 'full') await this.openClouds(850);
-        if (!this.alive) return;
         this.phase = 'asking';
-        this.askAfter(this.talk, T.venusAsk());
       })();
+      this.askAfter(Promise.all([opened, this.talk]), T.venusAsk());
     });
   }
 

@@ -37,7 +37,7 @@ registerHooks({ load(url, context, next) {
     export const shakeNo = () => {};
     export const addSkyAndLights = () => {};
     ${stage}`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { globalThis.__lines.push(...[s].flat()); };
+  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { const line = [s].flat(); globalThis.__lines.push(...line); return line; };
     export const hush = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `
     const earned = {};
@@ -94,6 +94,7 @@ test('a right tap catches and counts; a wrong letter wobbles and gets a "no", an
   globalThis.__lines = [];
   const round = s.round(0);
   await until(() => s.phase === 'catch' && s.comets.length === s.L.total);
+  await until(() => globalThis.__lines.includes(T.cometAsk(s.last)[0])); // (a tap before the letter is said is not an answer)
   assert.equal(s.last, s.L.pool[0]);
   assert.ok(s.comets.every((o) => typeof o.userData.letter === 'string'));
   const target = s.last;
@@ -138,8 +139,10 @@ test('the first level shows the asked letter in the bubble; the others show only
 
 test('a level that only says the letter helps with its picture word first, and shows the letter only with the answer', async () => {
   const s = await scene(2);
+  globalThis.__lines = [];
   s.round(0);
   await until(() => s.phase === 'catch' && s.comets.length === s.L.total);
+  await until(() => globalThis.__lines.includes(T.cometAsk(s.last)[0]));
   s.update(0.01, 0);
   const target = s.last;
   const wrong = live(s).find((o) => o.userData.letter !== target);

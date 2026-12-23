@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { moments } from './moments.js';
 
 const noop = () => {};
 globalThis.window = { addEventListener: noop, removeEventListener: noop };
@@ -124,7 +125,8 @@ test('a manual round asks for the jumps first and never mentions the flag before
   stop(s);
 });
 
-test('too few continues; too many fades extras and waits for her second flag tap', async () => {
+test('too few continues; too many fades extras and waits for her second flag tap', async (t) => {
+  const moment = moments(t);
   const s = await scene();
   const round = s.jumpRound(false);
   await s.chase.userData.onTap();
@@ -134,6 +136,7 @@ test('too few continues; too many fades extras and waits for her second flag tap
   for (let i = 0; i < 4; i++) await s.chase.userData.onTap();
   const extras = s.prints.slice(3);
   assert.equal(extras.length, 2);
+  moment();
   await s.flag.userData.onTap();
   assert.deepEqual(globalThis.__lines.slice(-2), ['Za dużo! Teraz dobrze?', 'Dotknij flagi, kiedy skończysz!']);
   assert.equal(s.prints.length, 3);
@@ -148,17 +151,20 @@ test('too few continues; too many fades extras and waits for her second flag tap
   stop(s);
 });
 
-test('a flag tapped wrong again and again climbs the help ladder: no, the outlines, then Chase pulses', async () => {
+test('a flag tapped wrong again and again climbs the help ladder: no, the outlines, then Chase pulses', async (t) => {
+  const moment = moments(t);
   const s = await scene();
   const round = s.jumpRound(false);
   await s.chase.userData.onTap();
   await s.flag.userData.onTap();
   assert.equal(s.ghosts.length, 0, 'after one miss: no and the question again, nothing more');
   assert.ok(!s.chase.userData.hinting);
+  moment();
   await s.flag.userData.onTap();
   assert.equal(s.ghosts.length, 3, 'after two: the outlines show how many');
   assert.deepEqual(globalThis.__lines.slice(-2), ['Za mało! Skacz dalej!', 'Dotknij Czejsa, to skoczy!']);
   assert.ok(!s.chase.userData.hinting);
+  moment();
   await s.flag.userData.onTap();
   assert.deepEqual(globalThis.__lines.slice(-2), ['Za mało! Skacz dalej!', 'Tutaj!']);
   for (let i = 0; i < 4; i++) { s.update(0.05, i * 0.05); await flush(); }
