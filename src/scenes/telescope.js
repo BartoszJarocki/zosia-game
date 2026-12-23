@@ -29,6 +29,7 @@ export class TelescopeMission extends Mission {
     this.bubbleAt = 'left';
     this.models = new Map();
     this.choices = [];
+    this.found = null; // the place of her last right answer
     this.factLine = null; // the say() that tells a fact ahead of a question
   }
 
@@ -154,7 +155,7 @@ export class TelescopeMission extends Mission {
   }
 
   /** With no question left, the fact goes before the ending, so the celebration does not wait for it. */
-  ending(run) { return [...(this.fact ?? []), ...super.ending(run)]; }
+  ending(run) { return [...(this.found ? T.telescopeFact(this.found) : []), ...super.ending(run)]; }
 
   round(r) {
     return new Promise((resolve) => {
@@ -166,6 +167,7 @@ export class TelescopeMission extends Mission {
       const q = recall ?? questionFor(this.L, this.pick(skill, itemsFor(this.L)));
       (session.asked ||= {})[q.target] = true;
       this.last = q.target;
+      this.fact = this.found && T.telescopeFact(this.found, ask === 'feature' ? q.target : null);
       let solved = false, lastWrong = null;
       const prompt = ask === 'match' ? T.telescopeMatch() : ask === 'feature' ? T.telescopeFeature(q.target)
         : ask === 'order' ? T.telescopeOrder(q.after) : T.telescopeName(q.target);
@@ -196,7 +198,7 @@ export class TelescopeMission extends Mission {
           this.success(obj.position.clone(), { big: true });
           await Promise.all([road ? road.fill(obj) : hop(obj, 0.5, 600), this.say(T.telescopeRight(kind))]);
           if (!this.alive) return;
-          this.fact = T.telescopeFact(kind);
+          this.found = kind;
           this.choices.forEach((choice) => choice.removeFromParent());
           this.choices = [];
           shown?.removeFromParent();

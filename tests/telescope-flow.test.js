@@ -417,6 +417,20 @@ test('a place she visited but was already asked about gives way to one she was n
   stop(s);
 });
 
+test('a fact that would answer the next question gives way to another one about that place', async () => {
+  for (const [level, first, next, fact] of [
+    [4, 'earth', 'sun', 'Wokół Ziemi krąży Księżyc.'], // (not "Dzięki światłu Słońca ..." before "Co świeci i grzeje?")
+    [4, 'mars', 'mars', 'Mars ma dwa małe księżyce.'], // (not the red one before "Która planeta jest czerwona?")
+    [4, 'jupiter', 'mars', 'Jowisz jest największą planetą w Układzie Słonecznym.'], // (not the Red Spot)
+    [4, 'mars', 'saturn', 'To rdza w pyle barwi Marsa na czerwono.'],
+    [2, 'mars', 'mars', 'To rdza w pyle barwi Marsa na czerwono.'], // (asked by name, which says it anyway)
+  ]) {
+    const { s } = await whileTelling(level, first, next);
+    assert.deepEqual(globalThis.__lines, [fact], `${first}, then ${next} at level ${level}`);
+    stop(s);
+  }
+});
+
 /** A whole run with every right answer tapped. Returns what was asked about, question by question. */
 async function playRun(level, before = () => {}) {
   CONFIG.level = level;

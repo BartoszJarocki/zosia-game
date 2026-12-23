@@ -177,7 +177,7 @@ test('the fact after a right answer is a recorded one about that place, and not 
     earth: ['Dzięki światłu Słońca na Ziemi rosną drzewa.'], // (the Moon's line would answer the moon's question)
     moon: ['Na Księżycu są kratery, tak jak na Merkurym.'],
     mars: ['To rdza w pyle barwi Marsa na czerwono.'],
-    jupiter: ['Te kolorowe paski na Jowiszu to chmury.'],
+    jupiter: ['Wielka Czerwona Plama to ogromna burza.'], // (the first points at stripes she no longer sees)
     saturn: ['Pierścienie tworzą kawałki lodu i skał.'], // (the first: "ma wielkie pierścienie")
     uranus: ['Uran też ma pierścienie, ale są bardzo cienkie.'], // (the first: "kręci się na boku")
     neptune: ['Na Neptunie wieją silniejsze wiatry niż na Ziemi!'], // (the first: "najdalej od Słońca")
@@ -187,6 +187,36 @@ test('the fact after a right answer is a recorded one about that place, and not 
   });
   for (const kind of SPACE_PLACES) assert.ok(lines.includes(T.telescopeFact(kind)[0]), kind);
   for (const kind of ['venus', 'uranus', 'neptune', 'moon']) assert.ok(lines.includes(T.telescopeFeature(kind)[0]), kind);
+});
+
+// Every line that would answer a question if it came right before it, by the place asked about: it says what the question
+// asks, or names that place while telling about another. { place asked about: { place told about: lines } }.
+const ANSWERS = {
+  sun: { sun: [1], mercury: [3], earth: [3], moon: [2], neptune: [1], comet: [1, 3] },
+  venus: { venus: [2, 3] },
+  earth: { neptune: [2], saturn: [3] }, // (saturn's: "tak duże jak dom", before "Gdzie jest nasz dom?")
+  moon: { earth: [2] },
+  mars: { mars: [1], jupiter: [2] }, // (the Red Spot: "czerwona" just before "która jest czerwona?")
+  jupiter: { jupiter: [3] },
+  saturn: { saturn: [1, 2] },
+  uranus: { uranus: [1] },
+  neptune: { neptune: [1] },
+  comet: { comet: [1] },
+  pluto: { pluto: [2] },
+};
+
+test('the fact never answers the question that comes right after it, nor points at a picture that has gone', () => {
+  const lines = allSegments(parsed.levels, parsed.letterSets.ALL);
+  for (const told of SPACE_PLACES) for (const next of [undefined, ...Object.keys(ANSWERS)]) {
+    const fact = T.telescopeFact(told, next);
+    assert.equal(fact.length, 1);
+    const line = SPACE_FACTS[told].indexOf(fact[0]);
+    assert.ok(line > 0 && lines.includes(fact[0]), `${told}: a recorded fact about it`);
+    assert.doesNotMatch(fact[0], /^(Te |Ta |Widzisz )/, told);
+    assert.ok(!ANSWERS[next]?.[told]?.includes(line), `"${fact[0]}" before the question about ${next}`);
+    // nor along the road: the line that says who is farthest would tell her who comes after Uranus
+    assert.notEqual(fact[0], SPACE_FACTS.neptune[1]);
+  }
 });
 
 test('recognition is a valid learning event, separate from order', () => {

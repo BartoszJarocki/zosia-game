@@ -350,9 +350,14 @@ export const REEF_ANIMALS = {
 const reefPlace = (word, on) => REEF_PLACES[`${word}:${on}`];
 
 // The line of SPACE_FACTS the Telescope says after a right answer, where the first fact is a poor fit: it repeats the
-// question, points at a picture that has gone, or gives away a question that may come next. Venus's says why it is the
-// hottest, and the comet's first needs the Sun in view.
-const TELESCOPE_FACT = { sun: 2, mercury: 3, venus: 2, earth: 3, saturn: 2, uranus: 2, neptune: 2, comet: 2 };
+// question, points at a picture that has gone, or (the comet's) needs the Sun in view. Venus's says why it is the hottest.
+const TELESCOPE_FACT = { sun: 2, mercury: 3, venus: 2, earth: 3, jupiter: 2, saturn: 2, uranus: 2, neptune: 2, comet: 2 };
+// The fact is told just before the next question. Where that line says what is asked, or names the place to be found,
+// she hears this one instead: { place told about: { place asked about next: line } }.
+const TELESCOPE_FACT_INSTEAD = {
+  mercury: { sun: 2 }, venus: { venus: 1 }, earth: { sun: 2 }, mars: { mars: 2 },
+  jupiter: { mars: 3 }, saturn: { saturn: 3 }, neptune: { earth: 3 },
+};
 
 export const T = {
   telescopeStart: () => ['Patrzymy przez teleskop!'],
@@ -361,7 +366,7 @@ export const T = {
   telescopeFeature: (kind) => [TELESCOPE_FEATURES[kind]],
   telescopeOrder: (kind) => [`Co jest po ${TELESCOPE_AFTER[kind]}?`],
   telescopeRight: (kind) => [`Tak! To jest ${TELESCOPE_NAMES[kind]}.`],
-  telescopeFact: (kind) => [SPACE_FACTS[kind][TELESCOPE_FACT[kind] ?? 1]],
+  telescopeFact: (kind, next) => [SPACE_FACTS[kind][TELESCOPE_FACT_INSTEAD[kind]?.[next] ?? TELESCOPE_FACT[kind] ?? 1]],
   telescopeDone: () => ['Brawo! Znasz już kosmos!'],
   starsStart: () => ['Jesteśmy wśród gwiazd! Połączymy gwiazdki i zobaczymy obrazek.'],
   starsAsk: (nums, order = 'up') => (order === 'up'
