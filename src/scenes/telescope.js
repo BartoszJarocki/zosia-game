@@ -137,7 +137,9 @@ export class TelescopeMission extends Mission {
     if (!fact) return super.ask(segments);
     this.prompt = segments;
     const q = this.learn.current, told = this.say(fact), line = this.factLine = this.sayToken;
-    told.then(() => wait(CONFIG.voicePause)).then(() => {
+    told.then(async () => {
+      if (document.hidden) return; // (put away mid-fact: her next tap brings the question)
+      await wait(CONFIG.voicePause);
       if (this.alive && !this.leaving && this.sayToken === line && this.learn.current === q) super.ask(segments);
     });
   }

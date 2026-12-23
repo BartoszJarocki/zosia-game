@@ -339,6 +339,23 @@ test('the bubble during the fact brings the question, and a second quick tap doe
   stop(s);
 });
 
+test('put away while the fact is told: her first tap back brings the question, the next one counts', async () => {
+  const { s, round } = await whileTelling(2, 'mars', 'saturn');
+  const wrong = s.choices.find((o) => o.userData.place !== 'saturn');
+  document.hidden = true;
+  globalThis.__cut(); // (audio.js ends the line when the page is hidden)
+  await toQuestion();
+  document.hidden = false;
+  assert.deepEqual(globalThis.__lines, T.telescopeFact('mars'), 'nothing is said into the hidden page');
+  await wrong.userData.onTap();
+  assert.deepEqual(globalThis.__lines, [...T.telescopeFact('mars'), 'Gdzie jest Saturn?']);
+  assert.equal(s.learn.current.wrong, 0);
+  globalThis.__held = false;
+  await answer(s, round);
+  assert.deepEqual(s.answers.slice(1).map((e) => e.firstTry), [true]);
+  stop(s);
+});
+
 test('leaving while the fact is told leaves the question unsaid', async () => {
   const { s } = await whileTelling(2, 'mars', 'saturn');
   s.leaveTo(() => {});
