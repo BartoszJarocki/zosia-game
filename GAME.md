@@ -684,9 +684,9 @@ She looks through a round brass eyepiece and taps a floating place. First she ma
 then finds a place by name or by a feature. The place hops with sparkles: "Tak! To jest Saturn."
 Chase then says one fact about it ("Pierścienie tworzą kawałki lodu i skał."), while the next places
 are already up, and asks the next question after it. The facts of a place take turns: one she has not
-heard in this sitting comes first, then the one she heard longest ago. A fact that names the next
-answer, says what the next question asks or would lead her to another place is skipped before that
-question, and with none left he tells none. Where the question is only said (a name or a feature), a tap
+heard to the end in this sitting comes first, then the one begun longest ago. The fact before the ending
+never counts as heard. Before a feature or order question, a fact that would give its answer away or
+lead her elsewhere is skipped; with none left he tells none. Where the question is only said (a name or a feature), a tap
 on a place between the start of the fact and the question is no answer: the place ticks and bounces, the
 fact stops and the question comes at once. A tap on the speech bubble brings it too. Taps on places just
 after such a tap (0.3 s) are no answer either, so a second finger does not guess. Where a picture or the
