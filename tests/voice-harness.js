@@ -54,7 +54,7 @@ registerHooks({ load(url, context, next) {
     export const addSkyAndLights = () => {};
     ${stage}`;
   if (url.endsWith('/src/world/portrait.js')) source = `export const portrait = () => ({ texture: null, dispose: () => {} });`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = (s) => globalThis.__voice.say(s);
+  if (url.endsWith('/src/audio.js') && !globalThis.__realAudio) source = `export const say = (s) => globalThis.__voice.say(s);
     export const hush = () => globalThis.__voice.stop();
     export const sfx = new Proxy({}, { get: (_, name) => () => globalThis.__sfx.push(name) });`;
   if (url.endsWith('/src/ui.js')) source = `

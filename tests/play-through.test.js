@@ -7,12 +7,14 @@ import { voice, flush, until, heard, said, started, forget } from './voice-harne
 
 const { CONFIG } = await import('../src/config.js');
 const { T } = await import('../src/lang/pl.js');
-const { startSession } = await import('../src/session/session.js');
+const { startSession, getSession } = await import('../src/session/session.js');
+const { learning } = await import('../src/learning/events.js');
 const { optimizeScene } = await import('../src/fx/optimize.js');
 const { SaturnMission } = await import('../src/scenes/saturn.js');
 const { CometMission } = await import('../src/scenes/comet.js');
 const { LookoutMission } = await import('../src/scenes/lookout.js');
 const { NameMission } = await import('../src/scenes/name.js');
+const { JupiterMission } = await import('../src/scenes/jupiter.js');
 
 function open(t, Scene, level, setup = () => {}) {
   startSession();
@@ -64,6 +66,7 @@ test('Comet: her count is not cut by a clue, and the next letter comes while she
   assert.match(count.text, /Jeden!/);
   skipped += 60000; // (long enough for every clue)
   s.update(0.05, 1);
+  s.update(0.05, 1.05); // (the first of the help is wordless: the next would be said)
   await flush();
   assert.deepEqual([voice.now === count, count.cut], [true, false], 'the count plays on');
   await heard();
@@ -76,6 +79,130 @@ test('Comet: her count is not cut by a clue, and the next letter comes while she
   await heard();
   await until(() => voice.now, 'the question');
   assert.equal(voice.now.text, said(T.cometAsk(s.last)));
+});
+
+/** Fly the comets until one that is (or is not) the asked letter can be tapped. */
+function inReach(s, right) {
+  for (let i = 0; i < 1200; i++) {
+    const c = s.comets.find((x) => (x.userData.letter === s.last) === right && !x.userData.popped && x.userData.onTap);
+    if (c) return c;
+    s.update(0.1, i * 0.1);
+  }
+  assert.fail(`no ${right ? 'right' : 'wrong'} comet came`);
+}
+const pickFirst = (x) => { x.pick = (skill, pool) => pool[0]; };
+/** Catch the whole first letter: the next round's comets are up and the praise is still being said. */
+async function toSecondLetter(t, level) {
+  const s = open(t, CometMission, level, pickFirst);
+  s.enter();
+  await hearUntil(() => s.last && voice.now?.text === said(T.cometAsk(s.last)), 'the question');
+  await heard();
+  for (let i = 0; i < s.L.targets; i++) { inReach(s, true).userData.onTap(); await flush(); }
+  await until(() => s.roundIndex === 1 && s.learn.current, 'the next letter');
+  assert.ok(voice.now.text.endsWith(said(T.cometRoundDone())), 'the praise is being said');
+  return s;
+}
+function judged(t) {
+  const events = [];
+  t.after(learning.subscribe((e) => events.push(e.errorType ?? 'right')));
+  return events;
+}
+
+for (const level of [2, 4]) {
+  test(`Comet level ${level}: until she has heard the letter a tap only bounces the comet, whichever it is`, async (t) => {
+    const s = await toSecondLetter(t, level);
+    const events = judged(t);
+    const taps = async (when) => {
+      const line = voice.now, lines = voice.lines.length, up = s.comets.length;
+      for (const right of [false, true, false, false, false]) {
+        const c = inReach(s, right), from = globalThis.__moves.length, sounds = globalThis.__sfx.length;
+        c.userData.onTap();
+        await flush();
+        assert.ok(globalThis.__sfx.length > sounds, `${when}: a small sound`);
+        globalThis.__moves[from](0.5);
+        assert.ok(c.scale.x > 1, `${when}: the comet bounces`);
+        globalThis.__moves[from](1);
+      }
+      assert.deepEqual([events, s.answers.length, s.comets.length], [[], s.L.targets, up], `${when}: nothing counted, nothing caught`);
+      assert.deepEqual([voice.now === line, line.cut, voice.lines.length], [true, false, lines], `${when}: nothing said, "${line.text}" whole`);
+    };
+    await taps('during the praise');
+    await heard();
+    await until(() => voice.now, 'the question');
+    assert.equal(voice.now.text, said(T.cometAsk(s.last)));
+    await taps('during the question');
+    await heard();
+    inReach(s, false).userData.onTap();
+    assert.deepEqual(events, ['wrongChoice'], 'now that she has heard it, a wrong one counts');
+    assert.match(voice.now.text, /^Nie/);
+  });
+}
+
+test('Comet: a question cut before its letter was heard leaves the taps unjudged', async (t) => {
+  const s = await toSecondLetter(t, 2);
+  const events = judged(t);
+  await heard();
+  await until(() => voice.now, 'the question');
+  voice.stop(); // (the iPad locked)
+  await flush();
+  inReach(s, false).userData.onTap();
+  assert.deepEqual(events, []);
+  s.replay(); // (a tap on the bubble says it again)
+  await heard();
+  inReach(s, false).userData.onTap();
+  assert.deepEqual(events, ['wrongChoice']);
+});
+
+test('Comet level 1 shows the letter: taps during the praise are judged, and what she is told waits for its end', async (t) => {
+  const s = await toSecondLetter(t, 1);
+  const events = judged(t), praise = voice.now;
+  inReach(s, false).userData.onTap();
+  await flush();
+  assert.deepEqual(events, ['wrongChoice']);
+  assert.deepEqual([voice.now === praise, praise.cut], [true, false], 'a "no" waits');
+  await heard();
+  assert.match(voice.now.text, /^Nie/);
+
+  await heard();
+  for (let i = 0; i < s.L.targets; i++) { inReach(s, true).userData.onTap(); await flush(); }
+  await until(() => s.roundIndex === 2 && s.learn.current, 'the third letter');
+  const next = voice.now;
+  inReach(s, true).userData.onTap();
+  await flush();
+  assert.equal(events.at(-1), 'right');
+  assert.deepEqual([voice.now === next, next.cut], [true, false], 'her count waits');
+  await heard();
+  assert.match(voice.now.text, /Jeden!/);
+  await heard();
+  await until(() => voice.now, 'the question');
+  assert.equal(voice.now.text, said(T.cometAsk(s.last)), 'and then the letter is still said');
+});
+
+/** Jupiter with stripe rows only, asked and ready for the right pot. */
+async function stripes(t, rounds, setup = () => {}) {
+  const s = open(t, JupiterMission, 1, (x) => { x.plan = Array(rounds).fill('stripes'); x.rounds = rounds; setup(); });
+  s.enter();
+  await hearUntil(() => s.phase === 'stripes' && s.learn.current && !voice.now && !s.speaking, 'the row, asked and heard');
+  s.tappables.find((o) => o.userData.choice === s.last).userData.onTap();
+  await flush();
+  const praise = voice.now;
+  for (let i = 0; i < 6; i++) await flush();
+  assert.deepEqual([voice.now === praise, praise.cut], [true, false], `"${praise.text}" plays on`);
+  await heard();
+  return s;
+}
+
+test('the praise for the last answer is heard whole before the ending speaks', async (t) => {
+  await stripes(t, 1);
+  await until(() => voice.now, 'the ending');
+  assert.equal(voice.now.text, said(T.jupiterSpot()));
+});
+
+test('when the session winds down, "one more" comes after the praise', async (t) => {
+  const tired = { mission: 'jupiter', latencyMs: 1000, assist: 3, overTap: 1, timeout: 1, replays: 1 };
+  await stripes(t, 3, () => { getSession().recentQuestions = Array(5).fill(tired); });
+  await until(() => voice.now, 'what comes next');
+  assert.equal(voice.now.text, said(T.oneMore()));
 });
 
 /** Tap it: something must be heard and something must move, and the line being said plays on. */
@@ -124,4 +251,35 @@ test('the Name Train ending: a tap on the engine or a wagon answers her, and the
   await hearUntil(() => started(from).some((l) => l.startsWith(said(T.spellWord(s.word)))), 'the word');
   tapped(s, wagon);
   assert.ok(voice.lines.slice(from).every((l) => !l.cut), 'nothing she heard was cut');
+});
+
+test('the Name Train answers from the last letter on, while that letter is still being said', async (t) => {
+  const s = open(t, NameMission, 1);
+  s.enter();
+  for (let n = 0; n < s.rounds; n++) {
+    await until(() => { if (s.learn.current && s.roundIndex === n) return true; if (voice.now) voice.finish(); return false; }, `letter ${n + 1}`);
+    const block = s.blocks.find((b) => b.userData.letter === s.last);
+    block.userData.onTap(block);
+  }
+  await flush();
+  const [engine] = s.train.children, last = s.train.children[s.rounds], block = s.placed.at(-1).block;
+  const hops = globalThis.__hops.length;
+  tapped(s, last);
+  assert.ok([last, block].every((o) => globalThis.__hops.slice(hops).includes(o)), 'the last wagon hops with the last letter');
+  tapped(s, engine);
+});
+
+test('the syllable train answers from the last syllable on, while it is still being said', async (t) => {
+  const s = open(t, NameMission, 10);
+  s.enter();
+  const total = s.order.reduce((n, word) => n + s.L.syllables[word].length, 0);
+  const right = () => s.learn.current && s.blocks.find((b) => b.userData.choice === s.last);
+  for (let n = 0; n < total; n++) {
+    await until(() => { if (right()) return true; if (voice.now) voice.finish(); return false; }, `syllable ${n + 1}`);
+    right().userData.onTap(right());
+  }
+  await flush();
+  const [engine, wagon] = s.train.children;
+  tapped(s, wagon);
+  tapped(s, engine);
 });
