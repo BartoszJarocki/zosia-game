@@ -147,13 +147,25 @@ Mission.ask() → prompt finished │ idle repeat → timeout │ bubble tap, wh
   cut off, or other words, never hold one back. The step's words wait for the "no" (`holdWords`):
   `Mission.say` starts them when that line ends, unless a newer line, a right answer or leaving has dropped them.
   Her next tap (`poke()`) ends the wait. A scene says what she counts through `this.say`, so her count drops a
-  waiting clue instead of being talked over by it. Comet Catch does not yet: it says her counts with the plain
-  `say()`, so a clue or a bubble tap can still cut them.
+  waiting clue instead of being talked over by it.
 - **A question that waits:** `askAfter(talk, question)` opens it for her taps and says it when `talk` is over
   (`aid.queued` until then). A wrong answer before that says the "no" and this question in one line, and it then
   counts as asked. The Treat House's "Za mało!" (`help: false`) says only itself, and the question follows later.
   So call `askAfter` in the same step as `question()`, with any delay inside `talk`
   (`Promise.all([wait(500), this.talk])`): before `askAfter` a "no" can only end with the short prompt.
+- **Openings:** `this.opening(full, short, variant)` gives `full` until she has heard it to its end this sitting,
+  then `short`; `this.greet(full, ready)` says one on its own and, on a repeat, waits for neither the line nor
+  `ready` (a rocket landing). What she has heard is on the session (`heardOpening` / `noteOpening`), noted by
+  `Mission.noteHeard` with the segments `say()` says it played to their end: a story cut by a newer line, by leaving
+  or by the app being put away does not count, a question cut after it does not matter. So `full` holds the story
+  only, not the question said in the same line. Use `variant` where the same place asks a new kind of question
+  (`cones:dots`).
+- **A line kept whole:** `this.keepWhole(talk)` makes every later line wait for `talk`. A waiting line is dropped if a
+  newer one is asked for or a question opens, so a praise must not be left waiting when the next round asks: Comet
+  Catch awaits `this.keep` before it brings the next comets. A recording that hangs while loading never ends, so
+  `say(words, { endMs })` stops waiting for the line that long after it began, counted in frames (Comet Catch's
+  praise). Comet Catch also takes catches 10 s after its comets came when the letter has not been heard, and marks
+  that question `learn.unscored()`.
 - **What follows a line:** `this.say` resolves to true only if nothing newer was asked for. A clue in several lines
   checks that, so it does not talk over a newer "no". A question after a clue that first shows something (the hops,
   the flashes) is asked only if nothing newer was asked for since (`stillNewest()`): `this.speaking` alone misses a
@@ -293,6 +305,9 @@ Hub.enter() ─▶ addWorld(hub, world, takeUnseen())                          s
 
 `LookoutMission` has two modes, chosen when it starts: the normal mission, or the **finale** when the session
 director says it is due (the hub's alarm called her there; playing the Lookout earlier is the normal mission).
+
+Both Lookout modes end the same way, and `playAlong()` makes that ending answer taps (floor signs, spots along the
+slide) with sounds and movement only, so no line is cut. The Name Train's ending does the same for its train.
 
 Finale: alarm on (red beacon on the tower, the car's light flashes red, siren, Chase barks) → "Alarm w Bazie! Szybko,
 wsiadamy do windy!" → **her rides at her Lookout level** (the usual mode and rounds, or the gentler run after a rough one)

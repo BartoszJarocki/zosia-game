@@ -47,7 +47,8 @@ registerHooks({ load(url, context, next) {
     export const setProgress = () => {};
     export const setRounds = () => {};
     export const celebrate = () => {};`;
-  if (url.endsWith('/src/session/session.js')) source = `export const checkAttention = () => 'ok';
+  if (url.endsWith('/src/session/session.js')) source = `export const heardOpening = () => false; export const noteOpening = () => {};
+    export const checkAttention = () => 'ok';
     export const replayed = () => {}; export const missionDone = kind => ({ finale: false });`;
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });

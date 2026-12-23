@@ -314,10 +314,8 @@ export class PortMission extends Mission {
   }
 
   async round(r) {
-    if (r === 0) {
-      await this.say(T.portStart());
-      if (!this.alive) return;
-    }
+    if (r === 0) await this.greet(T.portStart());
+    if (!this.alive) return;
     this.mode = this.L.mode === 'alone' && !demoSeen(DEMO) ? 'together' : this.L.mode; // (the first boat she toots alone is the guided one)
     if (this.mode === 'which') await this.whichRound();
     else await this.hornRound();

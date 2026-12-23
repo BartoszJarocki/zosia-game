@@ -82,6 +82,7 @@ const pause = async (s, ms = 2000) => {
 async function scene(level, { demo = true } = {}) {
   CONFIG.level = level;
   resetProgress();
+  startSession();
   if (demo) markDemoSeen('port.together');
   const s = new PortMission({ home() {}, startMission() {} });
   s.L = LEVELS.port[level - 1];

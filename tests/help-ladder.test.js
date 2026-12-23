@@ -39,7 +39,7 @@ registerHooks({ load(url, context, next) {
     export const addSkyAndLights = () => {};
     ${stage}`;
   if (url.endsWith('/src/world/portrait.js')) source = `export const portrait = () => ({ texture: null, dispose: () => {} });`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { globalThis.__lines.push(...[s].flat()); await globalThis.__saying; };
+  if (url.endsWith('/src/audio.js')) source = `export const say = async (s) => { const line = [s].flat(); globalThis.__lines.push(...line); await globalThis.__saying; return line; };
     export const hush = () => {}; export const sfx = new Proxy({}, { get: (_, k) => () => { globalThis.__sfx.push(k); } });`;
   if (url.endsWith('/src/ui.js')) source = `
     const earned = {};
@@ -110,7 +110,7 @@ const looks = (objs) => JSON.stringify(objs.map((o) => {
  */
 const PLACES = [
   {
-    name: 'Comet Catch', open: async () => { const s = await make(CometMission, 2, (x) => { x.pick = (k, pool) => pool[0]; }); s.round(0); await until(s, () => s.phase === 'catch' && s.comets.length && s.prompt.length, 'comets'); return s; },
+    name: 'Comet Catch', open: async () => { const s = await make(CometMission, 2, (x) => { x.pick = (k, pool) => pool[0]; }); const n = globalThis.__lines.length; s.round(0); await until(s, () => s.phase === 'catch' && s.comets.length && globalThis.__lines.slice(n).includes(T.cometAsk(s.last)[0]), 'comets'); return s; },
     wrong: (s) => tap(choices(s, 'letter').find((o) => o.userData.letter !== s.last && !o.userData.popped)),
     right: (s) => s.comets.filter((o) => o.userData.letter === s.last),
   },

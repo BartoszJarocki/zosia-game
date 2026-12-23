@@ -14,7 +14,7 @@ import { QuestionTracker } from '../learning/question.js';
 import { createAssist, onIdle, onWrong, onActivity, TIMING } from '../learning/assist.js';
 import { levelFor, recordMission, pickItem } from '../progress.js';
 import { scoreRun } from '../progress/levelup.js';
-import { missionDone, replayed, checkAttention } from '../session/session.js';
+import { missionDone, replayed, checkAttention, heardOpening, noteOpening } from '../session/session.js';
 import { onMissionComplete } from '../adventure/rewards.js';
 
 /** She taps faster than a "no" is said: while she hears one, the same is not started again this soon. */
@@ -112,6 +112,8 @@ export class Mission extends Stage {
     this.windingDown = true;
     this.rounds = r + 2;
     ui.setRounds(this.rounds);
+    await this.talk; // (not over the praise for her last answer)
+    if (!this.alive) return;
     await this.say(T.oneMore());
   }
   /** Can this mission be cut short? (Name Train: the word has to be finished.) */
@@ -298,20 +300,42 @@ export class Mission extends Stage {
   /**
    * Say something (no help fires while speaking). A newer line cuts this one short. A line that waits its turn
    * (holdWords) is dropped if a newer one is asked for, she solves the question or she leaves meanwhile.
+   * opts.endMs: the line holds nothing back for longer than this once it is being said (endWithin).
    * Resolves when it is over: true if nothing newer was asked for, so what belongs after it can be said.
    */
-  say(segments) {
+  say(segments, opts) {
     const token = (this.sayToken = (this.sayToken || 0) + 1);
     const aid = this.aid;
     this.speaking = true;
-    const line = aid?.after
-      ? aid.after.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? say(segments) : undefined))
-      : say(segments);
+    const speak = () => {
+      const spoken = say(segments);
+      spoken.then((heard) => this.noteHeard(heard));
+      return opts?.endMs ? this.endWithin(spoken, opts.endMs) : spoken;
+    };
+    const first = this.keep || aid?.after;
+    const line = first
+      ? first.then(() => (token === this.sayToken && aid === this.aid && !this.leaving ? speak() : undefined))
+      : speak();
     return (this.lastLine = line.then(() => {
       const newest = token === this.sayToken;
       if (newest) this.speaking = false;
       return newest;
     }));
+  }
+  /** line, or nothing after ms: a clip that hangs while loading never ends. Counted in frames, so time away is not. */
+  endWithin(line, ms) {
+    return new Promise((resolve) => {
+      let left = ms / 1000;
+      const end = (heard) => { off(); resolve(heard); };
+      const off = this.onUpdate((dt) => { if ((left -= dt) <= 0) end(); });
+      line.then(end);
+    });
+  }
+  /** talk (the praise for her last answer) is heard to its end: whatever is to be said meanwhile waits, a "no" too. */
+  keepWhole(talk) {
+    if (!talk) return;
+    this.keep = talk;
+    talk.then(() => { if (this.keep === talk) this.keep = null; });
   }
   /**
    * Take this as a line is asked for, and call it after what comes between (the hops, the flashes): false once
@@ -320,6 +344,33 @@ export class Mission extends Stage {
   stillNewest() {
     const mine = this.sayToken;
     return () => this.sayToken === mine;
+  }
+  /**
+   * A place's opening: all of `full` until she has heard it to the end once this sitting, then `short` (often nothing),
+   * so a repeat visit goes to the question. variant: a place that opens in more than one way (a new kind of question).
+   */
+  opening(full, short = [], variant = '') {
+    const id = variant ? `${this.kind}:${variant}` : this.kind;
+    if (heardOpening(id)) return short;
+    this.unheard = { id, words: full };
+    return full;
+  }
+  /** An opening said on its own before the first round, once `ready` (her rocket has landed). A repeat waits for neither. */
+  async greet(full, ready) {
+    const words = this.opening(full);
+    if (!words.length) return;
+    await ready;
+    if (this.alive && !this.leaving) await this.say(words);
+  }
+  /**
+   * These segments were said to their end (of a line said whole, or cut after them). An opening all of whose words
+   * are among them counts as heard, also when the question said after it in the same line was cut.
+   */
+  noteHeard(heard = []) {
+    const due = this.unheard;
+    if (!due || !due.words.every((w) => heard.includes(w))) return;
+    this.unheard = null;
+    noteOpening(due.id);
   }
   /** Help was shown: 1 question repeated · 2 clue · 3 answer revealed. */
   helped(level) { this.learn.assist(level); }

@@ -541,9 +541,12 @@ export class LighthouseMission extends Mission {
 
   async round(r) {
     if (r === 0) {
-      await this.say([...T.lighthouseStart(), ...T.lighthouseWhy()]);
-      if (!this.alive) return;
-      this.talk = this.say(T.lighthouseEach()); // (the fact once a visit, as the first boat comes in)
+      const hello = this.opening([...T.lighthouseStart(), ...T.lighthouseWhy()]);
+      if (hello.length) {
+        await this.say(hello);
+        if (!this.alive) return;
+        this.talk = this.say(T.lighthouseEach()); // (the fact once a sitting, as the first boat comes in)
+      }
     }
     if (!this.alive) return;
     this.clearRound();

@@ -123,11 +123,7 @@ export class PlutoMission extends Mission {
   }
 
   async round(r) {
-    if (r === 0) {
-      await this.landed;
-      if (!this.alive) return;
-      await this.say(T.plutoStart());
-    }
+    if (r === 0) await this.greet(T.plutoStart(), this.landed);
     if (!this.alive) return;
     this.asks ||= plutoAsks(this.L);
     const answer = this.windingDown && r === this.rounds - 1 ? 'heart' : this.asks[r]; // (cut short: one she knows)

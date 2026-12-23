@@ -44,7 +44,8 @@ registerHooks({ load(url, context, next) {
     export const missionHud = opts => { globalThis.__jupiterHud = opts; };
     export const celebrate = opts => { globalThis.__jupiterCelebration = opts; globalThis.__jupiterScene.alive = false; };
     export const spaceHud = () => {}; export const launchHud = () => {};`;
-  if (url.endsWith('/src/session/session.js')) source = `export const checkAttention = () => 'ok';
+  if (url.endsWith('/src/session/session.js')) source = `export const heardOpening = () => false; export const noteOpening = () => {};
+    export const checkAttention = () => 'ok';
     export const replayed = () => {}; export const missionDone = () => ({ finale: false });`;
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });

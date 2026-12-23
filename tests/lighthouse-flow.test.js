@@ -55,6 +55,7 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('/src/session/session.js')) source = `let completed = 0;
     export const startSession = () => { completed = 0; };
     export const getSession = () => ({ missionsCompleted: completed });
+    export const heardOpening = () => false; export const noteOpening = () => {};
     export const checkAttention = () => 'ok';
     export const replayed = () => {}; export const missionDone = kind => { completed++; return { finale: false }; };`;
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);

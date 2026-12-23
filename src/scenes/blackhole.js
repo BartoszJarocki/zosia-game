@@ -202,7 +202,7 @@ export class BlackHoleMission extends Mission {
 
   async round(r) {
     this.plan ||= moonRounds(this.L);
-    if (r === 0) await this.say(T.blackholeStart());
+    if (r === 0) await this.greet(T.blackholeStart());
     if (!this.alive) return;
     this.task = this.windingDown && r === this.rounds - 1 ? this.plan.at(-1) : this.plan[r];
     this.pebbles.forEach((p) => { p.visible = true; });

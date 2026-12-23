@@ -77,6 +77,23 @@ function floatHeart(m) {
   }, ease.out).then(() => m.shrinkAway(heart, 300));
 }
 
+/**
+ * The ending is long, so the train answers her while it gets ready and leaves: the engine toots, a wagon hops with
+ * what rides on it. Sounds and movement only, so the word is still said whole.
+ */
+function playAlong(m) {
+  const [engine, ...cars] = m.train.children.slice(0, 1 + m.train.userData.slots.length);
+  const loose = m.train.children.filter((o) => o !== engine && !cars.includes(o));
+  m.tappable(engine, () => { sfx.toot(); hop(engine, 0.2, 300); });
+  for (const car of cars) {
+    const load = [car, ...loose.filter((o) => Math.abs(o.position.x - car.position.x) < 0.8)];
+    const tap = () => { sfx.pop(); load.forEach((o) => hop(o, 0.25, 300)); };
+    load.forEach((o) => m.tappable(o, tap));
+  }
+  const last = cars.at(-1), at = new THREE.Vector3();
+  m.along = () => (Math.abs(last.getWorldPosition(at).project(camera).x) < 0.95 ? last : null);
+}
+
 /** The train toots and drives off to the left with whatever rides on it. */
 async function driveOff(m) {
   sfx.toot();
@@ -329,7 +346,11 @@ class LetterTrain extends Mission {
           sfx.boing();
           this.success(slot.clone().add(new THREE.Vector3(0, 0.8, 0)));
         });
-        if (next < 0) { await landed; await this.talk; } // (the word is done: the ending waits for the last block and the voice)
+        if (next < 0) { // (the word is done: the ending waits for the last block and the voice)
+          await landed;
+          if (this.alive) playAlong(this);
+          await this.talk;
+        }
         resolve();
       };
       this.blocks.forEach((b) => { if (b.userData.letter) this.tappable(b, onTap); });
@@ -689,6 +710,7 @@ class SyllableTrain extends Mission {
         this.success(at.clone().add(new THREE.Vector3(0, 0.8, 0)));
       });
       if (!built) { this.askNext(resolve, r, false); return; }
+      if (r === this.rounds - 1) landed.then(() => { if (this.alive) playAlong(this); });
       landed.then(() => this.talk).then(() => (this.alive ? this.joined() : undefined)).then(resolve);
     };
     this.blocks.forEach((b) => { if (b.userData.choice) this.tappable(b, onTap); });
@@ -913,7 +935,7 @@ class WhoseTrain extends Mission {
           resolve();
         };
         this.trains.forEach((t) => this.tappable(t, onTap));
-        this.askAfter(this.talk, r === 0 ? [...T.trainsCame(), ...T.whoseAsk(whose)] : T.whoseAsk(whose));
+        this.askAfter(this.talk, [...(r === 0 ? this.opening(T.trainsCame()) : []), ...T.whoseAsk(whose)]);
       });
     });
   }
