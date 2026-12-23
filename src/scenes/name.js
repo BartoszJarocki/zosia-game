@@ -346,7 +346,11 @@ class LetterTrain extends Mission {
           sfx.boing();
           this.success(slot.clone().add(new THREE.Vector3(0, 0.8, 0)));
         });
-        if (next < 0) { await landed; await this.talk; } // (the word is done: the ending waits for the last block and the voice)
+        if (next < 0) { // (the word is done: the ending waits for the last block and the voice)
+          await landed;
+          if (this.alive) playAlong(this);
+          await this.talk;
+        }
         resolve();
       };
       this.blocks.forEach((b) => { if (b.userData.letter) this.tappable(b, onTap); });
@@ -419,7 +423,6 @@ class LetterTrain extends Mission {
   }
 
   async outro() {
-    playAlong(this);
     await wait(300);
     this.glowAt(-1);
     await this.clapSyllables();
@@ -707,6 +710,7 @@ class SyllableTrain extends Mission {
         this.success(at.clone().add(new THREE.Vector3(0, 0.8, 0)));
       });
       if (!built) { this.askNext(resolve, r, false); return; }
+      if (r === this.rounds - 1) landed.then(() => { if (this.alive) playAlong(this); });
       landed.then(() => this.talk).then(() => (this.alive ? this.joined() : undefined)).then(resolve);
     };
     this.blocks.forEach((b) => { if (b.userData.choice) this.tappable(b, onTap); });
@@ -765,7 +769,6 @@ class SyllableTrain extends Mission {
   }
 
   async outro() {
-    playAlong(this);
     await wait(300);
     if (!this.alive) return;
     this.ghosts.forEach((g) => g?.removeFromParent());
