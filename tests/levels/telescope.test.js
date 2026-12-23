@@ -140,6 +140,14 @@ test('it asks what is special there, or the name where there is nothing to ask a
   ]);
 });
 
+test('where the level has too few places to stand beside the special question, the visit is asked by name', () => {
+  const level = { pool: ['sun', 'earth', 'saturn', 'jupiter'], choices: 2, ask: 'name' }; // (no small place for "the largest")
+  const q = visitQuestion(level, only('jupiter'), {}, rng);
+  assert.equal(q.ask, 'name');
+  assert.equal(q.options.length, 2);
+  assert.ok(q.options.includes('jupiter'));
+});
+
 test('with no visit, and where a run only matches pictures, nothing is asked about visits', () => {
   for (const level of levels.slice(1)) {
     assert.equal(visitQuestion(level), null);

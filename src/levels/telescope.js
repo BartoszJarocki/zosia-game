@@ -52,6 +52,7 @@ export function visitQuestion(level, visited = {}, asked = {}, rng = Math.random
   const fresh = been.filter((kind) => !asked[kind]);
   const from = fresh.length ? fresh : been;
   const target = from[Math.floor(rng() * from.length)];
-  const ask = !level.assist && FEATURES.includes(target) ? 'feature' : 'name';
+  const special = !level.assist && FEATURES.includes(target) && distractors({ ...level, ask: 'feature' }, target).length >= level.choices - 1;
+  const ask = special ? 'feature' : 'name';
   return { ...questionFor({ ...level, ask }, target, rng), ask };
 }
