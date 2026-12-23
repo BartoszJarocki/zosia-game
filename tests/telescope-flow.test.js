@@ -70,6 +70,11 @@ const flush = () => new Promise(setImmediate);
 /** Past the end of the fact about her last answer and the breath after it: the next question is being asked. */
 const toQuestion = async () => { await flush(); await flush(); };
 const stop = (s) => { s.alive = false; s.exit(); };
+const realNow = performance.now.bind(performance);
+let skew = 0;
+performance.now = () => realNow() + skew;
+/** Time passes on the game's clock: a moment is enough for her to have heard the start of a question. */
+const later = (ms = 400) => { skew += ms; };
 const scene = (level) => {
   CONFIG.level = level;
   getSession().told = []; // (each test hears the facts from the first)
@@ -288,22 +293,29 @@ test('a tap while the fact is told is no answer: the question comes at once, onc
     assert.equal(s.answers.length, 1, 'only the round before');
     assert.equal(s.choices.length, level === 2 ? 2 : 3);
     globalThis.__held = false;
+    later();
     await answer(s, round);
     assert.deepEqual(s.answers.slice(1).map((e) => [e.item, e.chosen, e.firstTry]), [[next, next, true]]);
     off(); stop(s);
   }
 });
 
-test('the second of two quick taps is an answer, and does not start the question again', async () => {
-  for (const [level, first, next, question] of NAMED_ROUNDS) {
+test('a second finger on the heels of the tap that brought the question is no answer; a moment later taps count', async () => {
+  for (const [level, first, next, question] of NAMED_ROUNDS) for (const bring of ['a place', 'the bubble']) {
     const { s, round } = await whileTelling(level, first, next);
     const [wrong, right] = [false, true].map((is) => s.choices.find((o) => (o.userData.place === next) === is));
+    if (bring === 'the bubble') globalThis.__bubble.onTap(); else await wrong.userData.onTap();
+    later(2);
+    await right.userData.onTap();
     await wrong.userData.onTap();
+    await toQuestion();
+    assert.deepEqual(globalThis.__lines, [...T.telescopeFact(first), ...question], `after ${bring}: nothing judged, the question once`);
+    assert.equal(s.answers.length, 1);
+    assert.equal(s.learn.current.wrong, 0);
     globalThis.__held = false;
+    later(300);
     await right.userData.onTap();
     await round;
-    await toQuestion();
-    assert.deepEqual(globalThis.__lines, [...T.telescopeFact(first), ...question, ...T.telescopeRight(next)]);
     assert.deepEqual(s.answers.slice(1).map((e) => e.firstTry), [true]);
     stop(s);
   }
@@ -338,6 +350,7 @@ test('the bubble during the fact brings the question, and a second quick tap doe
   assert.deepEqual(globalThis.__lines, [...T.telescopeFact('mars'), 'Gdzie jest Saturn?']);
   assert.equal(s.learn.current.assist, 0, 'she had not heard it: this is not help');
   globalThis.__held = false;
+  later();
   await answer(s, round);
   stop(s);
 });
@@ -354,6 +367,7 @@ test('put away while the fact is told: her first tap back brings the question, t
   assert.deepEqual(globalThis.__lines, [...T.telescopeFact('mars'), 'Gdzie jest Saturn?']);
   assert.equal(s.learn.current.wrong, 0);
   globalThis.__held = false;
+  later();
   await answer(s, round);
   assert.deepEqual(s.answers.slice(1).map((e) => e.firstTry), [true]);
   stop(s);
@@ -541,6 +555,7 @@ async function playRun(level, before = () => {}) {
     if (right) {
       if (!rounds.has(s.roundIndex)) { rounds.add(s.roundIndex); asked.push(s.last); }
       await right.userData.onTap();
+      later(); // (where the tap only brought the question, she taps again once she has heard some of it)
     }
     s.update(0.05, step * 0.05);
     await flush();
@@ -595,6 +610,7 @@ test('every telescope level completes with the real picker, progress, session an
     for (let step = 0; step < 250 && !globalThis.__celebration; step++) {
       const right = s.choices.find((o) => o.userData.place === s.last && o.userData.onTap);
       if (right) await right.userData.onTap();
+      later();
       s.update(0.05, step * 0.05);
       await flush();
     }

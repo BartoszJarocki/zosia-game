@@ -17,6 +17,7 @@ const POSITIONS = {
   4: [[-3, 2.6], [3, 2.6], [-3, -2.6], [3, -2.6]],
 };
 const ROAD = { y: 4.5, half: 4.7, size: 0.56, sun: 0.62, below: 0.6 }; // the road from the Sun, along the top of the eyepiece; the choices sit `below` lower
+const HEAR_MS = 300; // after her tap brings the question nothing of it is heard yet: a second finger is no answer
 const radius = (kind, ask) => kind === 'comet' || kind === 'blackhole' ? 1.05 : kind === 'jupiter' && ask === 'feature' ? 2 : 1.35;
 
 export class TelescopeMission extends Mission {
@@ -31,6 +32,7 @@ export class TelescopeMission extends Mission {
     this.choices = [];
     this.found = null; // the place of her last right answer
     this.factLine = null; // the say() that tells a fact ahead of a question
+    this.hearFrom = 0; // where only words ask: a tap on a place before this is no answer
   }
 
   build() {
@@ -165,8 +167,14 @@ export class TelescopeMission extends Mission {
   /** The fact is still the last thing she was told, so the question after it has not started. */
   get telling() { return this.factLine === this.sayToken; }
 
+  /** Her tap cut the fact: the question comes now. */
+  askOnTap() {
+    this.hearFrom = performance.now() + HEAR_MS;
+    this.ask(this.prompt);
+  }
+
   replay() {
-    if (this.telling) return this.ask(this.prompt); // (not heard yet, so this is no help)
+    if (this.telling) return this.askOnTap(); // (not heard yet, so this is no help)
     if (this.speaking) return ui.nudgeBubble(); // (a second quick tap does not start the question again)
     super.replay();
   }
@@ -185,6 +193,7 @@ export class TelescopeMission extends Mission {
       const q = recall ?? questionFor(this.L, this.pick(skill, itemsFor(this.L)));
       (session.asked ||= {})[q.target] = true;
       this.last = q.target;
+      const onlyWords = ask === 'name' || ask === 'feature'; // (no picture or road shows what is asked)
       // (a name question says the name itself, and a picture shows it: only the other two can be given away)
       this.fact = this.found && this.factAbout(this.found, ask === 'feature' || ask === 'order' ? q.target : null);
       let solved = false, lastWrong = null;
@@ -203,7 +212,8 @@ export class TelescopeMission extends Mission {
           if (solved || !this.alive) return;
           this.poke();
           // she cannot know what to look for before the question, unless a picture or a road shows it
-          if (this.telling && (ask === 'name' || ask === 'feature')) return this.ask(this.prompt);
+          if (onlyWords && this.telling) return this.askOnTap();
+          if (onlyWords && performance.now() < this.hearFrom) return;
           if (kind !== q.target) {
             lastWrong = obj;
             this.wrong(kind, { obj, said: SPACE_FACTS[kind].slice(0, 1) });
