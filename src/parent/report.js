@@ -209,7 +209,7 @@ export function missionStatus({ level = 1, max = 1, good = 0, lastAcc = null, ru
   return {
     level, max, top, gentle,
     played: placeLabel({ runs, starts, older }),
-    next: top ? 'top level' : `${Math.min(good, need)} of ${need} good runs to the next star`,
+    next: top ? 'top level' : `${Math.min(good, need - 1)} of ${need} good runs to the next star`,
     last: runs && lastAcc != null ? `last run ${Math.round(lastAcc * 100)}% right first time` : null,
   };
 }
