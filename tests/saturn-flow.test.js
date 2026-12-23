@@ -452,11 +452,11 @@ test('sorting by both: a big ice piece goes in the ice ring\'s big hole; the kin
   for (let i = 0; i < 3; i++) { ring(s, 'rock:big').userData.onTap(); await until(() => s.pieceObj.position.distanceTo(s.pieceObj.userData.home) < 0.02); }
   for (let i = 0; i < 5; i++) { s.update(0.05, 1 + i * 0.05); await flush(); }
   assert.ok(s.slot('rock:small').gap.userData.hinting, 'the third miss makes the right hole glow');
-  assert.notEqual(s.slot('rock:small').gap.material.color.getHexString(), '7a58c4');
+  assert.notEqual(s.slot('rock:small').gap.material.color.getHexString(), '0b1242');
   ring(s, 'rock:small').userData.onTap();
   await task;
   for (let i = 0; i < 2; i++) { s.update(0.05, 2 + i * 0.05); await flush(); }
-  assert.equal(s.slot('rock:small').gap.material.color.getHexString(), '7a58c4', 'the glow stops once she fills it');
+  assert.equal(s.slot('rock:small').gap.material.color.getHexString(), '0b1242', 'the glow stops once she fills it');
   stop(s);
 });
 

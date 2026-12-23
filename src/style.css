@@ -377,7 +377,7 @@ svg { display: block; }
 .space-parent { opacity: .7; color: #6552a5; }
 .space-parent.holding { opacity: 1; }
 .space-back { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); font-size: 52px; width: 100px; height: 100px; }
-.rocket-countdown { position: absolute; top: 7%; left: 0; right: 0; text-align: center; font-size: min(24vh, 180px); font-weight: 700; color: #fff5a4; text-shadow: 0 5px 0 #c97029, 0 0 30px #ffcf65; }
+.rocket-countdown { position: absolute; top: 7%; left: 0; right: 0; margin: auto; width: fit-content; min-width: 1.6em; text-align: center; font-size: min(24vh, 180px); font-weight: 700; color: #fff5a4; text-shadow: 0 5px 0 #c97029, 0 0 30px #ffcf65; }
 .rocket-countdown.lit { animation: countIn .4s ease-out; }
 .rocket-start { position: absolute; left: 50%; bottom: 9%; width: min(64vw, 340px); min-height: 130px; border: 8px solid white; border-radius: 70px; background: #eb3f52; color: white; font-size: 62px; font-weight: 700; box-shadow: 0 10px 0 #a22a45, 0 15px 30px #653b6e66; animation: rocketPulse 1.3s ease-in-out infinite; }
 .boat-horn { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: 180px; height: 180px; border: 8px solid white; border-radius: 50%; background: #f59e0b; color: white; font-size: 86px; line-height: 1; box-shadow: 0 10px 0 #b45309, 0 15px 30px #653b6e66; animation: hornPulse 1.3s ease-in-out infinite; }
@@ -497,8 +497,13 @@ svg { display: block; }
 }
 .space-name:active { color: #ffde5c; }
 @media (max-aspect-ratio: 1/1) {
-  .space-name { font-size: 2vw; }
-  .space-map .space-heading { top: 12vh; }
+  /* held upright the top of the road reaches up to the title, so it sits level with the corner buttons */
+  .space-map .space-heading { top: max(1.6vh, env(safe-area-inset-top)); }
+  .space-map .space-heading h1 { font-size: min(6.8vmin, 5.6vh, 72px); }
+  .space-name { font-size: 2.4vw; }
+  /* a tap just beside a name is for that stop. Uranus's name sits low, under its ring, close to Saturn: also below it */
+  .space-name::after { content: ''; position: absolute; inset: 0 -.8em; }
+  .space-name[data-stop=uranus]::after { bottom: -.65em; }
   .planet-order { font-size: min(6vw, 54px); }
 }
 @media (max-width: 580px) {

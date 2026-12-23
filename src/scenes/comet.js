@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { animate, ease, wait, camera } from '../engine.js';
 import { mat, mesh } from '../models.js';
 import { makeRocket } from '../world/rocket.js';
+import { spaceSky, surface } from '../world/space-art.js';
 import { sparkle } from '../fx/particles.js';
 import { labelTexture, texture } from '../textures.js';
 import { showLetter, letterWord } from '../config.js';
@@ -123,18 +124,11 @@ export class CometMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#9b77db');
+    this.maps.push(spaceSky(this.scene));
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#d9d1ed', 2.4));
     const sun = new THREE.DirectionalLight('#fff6eb', 2);
     sun.position.set(-6, 14, 10);
     this.scene.add(sun);
-
-    const stars = new THREE.BufferGeometry();
-    stars.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 150 }, (_, i) => {
-      const n = Math.floor(i / 3);
-      return i % 3 === 0 ? Math.sin(n * 17) * 15 : i % 3 === 1 ? 4.5 + Math.cos(n * 7) * 5.5 : -8 - (n % 4);
-    }), 3));
-    this.scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: '#fff4ff', size: 0.09, transparent: true, opacity: 0.9, depthWrite: false })));
 
     this.tailMap = tailTexture();
     this.haloMap = texture(128, (c, size) => {
@@ -146,6 +140,16 @@ export class CometMission extends Mission {
       c.fillRect(0, 0, size, size);
     });
     this.maps.push(this.tailMap, this.haloMap);
+
+    this.sun = mesh(new THREE.SphereGeometry(2.6, 40, 28), new THREE.MeshBasicMaterial({ map: surface('sun') }), { y: 3.4, z: -7, shadow: false });
+    this.sun.userData.dynamic = true;
+    this.maps.push(this.sun.material.map);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.haloMap, color: '#ffcf57', transparent: true, opacity: 0.65, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    glow.scale.setScalar(11);
+    this.sun.add(glow);
+    this.scene.add(this.sun);
 
     this.rocket = makeRocket();
     this.rocket.position.set(-5.9, 0.12, 0.4);
@@ -164,7 +168,10 @@ export class CometMission extends Mission {
       this.rocket.position.y = 0.12 + Math.sin(t * 0.8) * 0.05;
     });
 
-    this.onUpdate((dt, t) => this.glide(dt, t));
+    this.onUpdate((dt, t) => {
+      this.sun.position.x = -skyEdge(this.view, camera.aspect, camera.fov, this.sun.position.y) * 1.5; // the comets fly towards the Sun, so every tail points away from it
+      this.glide(dt, t);
+    });
     this.scene.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
   }
 

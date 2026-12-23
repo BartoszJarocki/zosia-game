@@ -3,6 +3,7 @@ import { animate, ease, wait } from '../engine.js';
 import { mat, mesh, rbox } from '../models.js';
 import { makePup } from '../characters.js';
 import { makeRocket } from '../world/rocket.js';
+import { ground, spaceSky, surface } from '../world/space-art.js';
 import { sparkle } from '../fx/particles.js';
 import { glyphTexture, TILE_COLORS, texture } from '../textures.js';
 import { sfx } from '../audio.js';
@@ -57,35 +58,19 @@ export class MoonMission extends Mission {
   }
 
   build() {
-    this.scene.background = new THREE.Color('#9b77db');
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#d9d1ed', 2.4));
     const sun = new THREE.DirectionalLight('#fff6eb', 2);
     sun.position.set(-6, 14, 10);
     this.scene.add(sun);
-    const ground = texture(1024, (c, size) => {
-      c.fillStyle = '#f6f3f5'; c.fillRect(0, 0, size, size);
-      for (let i = 0; i < 90; i++) {
-        const x = (i * 277 + 89) % size, y = (i * 433 + 217) % size, r = 9 + i % 7 * 4;
-        c.fillStyle = '#e5dfec'; c.strokeStyle = '#ffffff'; c.lineWidth = 4;
-        c.beginPath(); c.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-      }
-    });
-    this.scene.add(mesh(new THREE.CircleGeometry(27, 80), new THREE.MeshStandardMaterial({ map: ground, roughness: 1 }), { rx: -Math.PI / 2, shadow: false }));
-    const earth = texture(512, (c, size) => {
-      c.fillStyle = '#328fe8'; c.fillRect(0, 0, size, size);
-      c.fillStyle = '#68cf69';
-      for (const [x, y, rx, ry] of [[100, 140, 60, 75], [150, 300, 35, 85], [290, 130, 75, 45], [310, 240, 40, 80], [430, 330, 35, 30]]) {
-        c.beginPath(); c.ellipse(x, y, rx, ry, -0.4, 0, Math.PI * 2); c.fill();
-      }
-      c.fillStyle = '#f0fbff'; c.fillRect(0, 0, size, 25); c.fillRect(0, size - 25, size, 25);
-    });
+    const land = ground('moon'), earth = surface('earth');
+    this.scene.add(mesh(new THREE.CircleGeometry(27, 80), new THREE.MeshStandardMaterial({ map: land, roughness: 1 }), { rx: -Math.PI / 2, shadow: false }));
     const globe = mesh(new THREE.SphereGeometry(1.6, 40, 28), new THREE.MeshStandardMaterial({ map: earth }), { x: 4.7, y: 6.5, z: -9, shadow: false });
     globe.userData.dynamic = true;
     this.scene.add(globe);
     this.onUpdate((dt) => { globe.rotation.y += dt * 0.035; });
     this.printMap = footprints(false);
     this.ghostMap = footprints(true);
-    this.maps.push(ground, earth, this.printMap, this.ghostMap);
+    this.maps.push(spaceSky(this.scene, 0.5), land, earth, this.printMap, this.ghostMap);
 
     this.rocket = makeRocket();
     this.rocket.position.set(-7.6, 7, -3.4);

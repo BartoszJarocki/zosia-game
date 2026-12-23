@@ -17,7 +17,8 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    cruiser. Tapping a place (or its bouncing star) drives them there. A tap on the sea or the grass
    drives nowhere unless it lands within 5% of the screen's short side of something she can tap (a
    mission forgives 14%). Every place has one plain gold star; Chase's blue paw print bounces by the star
-   of the place he suggests. When he asks her to touch the kitten in the tree, the paw moves there instead.
+   of the place he suggests (beside the rocket itself on a wide screen, where its star is at the badge shelf).
+   When he asks her to touch the kitten in the tree, the paw moves there instead.
    Both the kitten and the park star open Kitty Park. The level stars are on the mission screen and the celebration, not on the island.
    The badge shelf in the corner shows what she has earned.
 3. **A mission** — short: a few rounds (the `rounds` column below; paw prints at the top fill in).
@@ -77,14 +78,29 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      short tap opens nothing. Nothing is written on her screen. The buttons are labelled "Dla rodzica,
      przytrzymaj 3 sekundy" for a grown-up's screen reader.
 4. **Trips** — the first rocket (or boat) trip of a session shows the whole launch: helmets (life jackets),
-   boarding, the countdown, then START (the horn). A later trip in the same session is a short drive, the crew
+   boarding, the countdown, then START (the horn). On the first rocket trip a helmet waits over each head, and she
+   can tap it on (a tap on Chase or the girl does the same). A moment after "Zakładamy kaski!" the ones she has not
+   tapped go on by themselves, and the two walk to the rocket and hop aboard while Chase says "W kosmosie nie ma
+   powietrza, dlatego mamy kaski!". "Wsiadamy do rakiety!" follows when that line took no more than about 4 s; after
+   a longer one it is left out, so that START is not late. In the countdown, left alone, one line counts from five to
+   one. She can tap a numeral to hear it: the long line stops there, and from then on each number is said on its own,
+   under her finger or by itself (so a number the long line has just said is said again for her tap). If the numbers'
+   recordings have not loaded yet, a tap only bounces the numeral and the long line goes on. Once the rocket is up and Earth is big on the screen: "To nasza Ziemia!" and "Ziemia jest okrągła jak piłka." Tapping a helmet
+   does not change the time. Once she has tapped a numeral, START waits until the last number has been said, which
+   can be about a second more. A later trip in the same session is a short drive, the crew
    already aboard, START at once, and a short lift-off: about 6 s from the tap on the island to the map. A flight
    goes straight to the stop she taps, with one line ("Lecimy na Marsa!"); a tap on another stop on the way
    changes course, and the way home is one glide. On the sea map the stops sit on a ring, each on a round
    white-rimmed pad and at least 110 px wide on an iPad held either way. On both maps, a badge marks a game
    and a house marks the way home.
-   - On the [Kosmos map](docs/space/kosmos.jpg), tap a picture or its name to fly closer.
-     Each of the 14 stops has three spoken facts.
+   - On the [Kosmos map](docs/space/kosmos.jpg), tap a picture or its name to fly closer. Held upright, the map
+     is a tall road that winds up the screen, from the Sun at the bottom to the stars at the top, with the stops in
+     the same order and much bigger. Past Neptune it is a line of big dots. She can turn the iPad at any moment: the map takes the new shape, the rocket
+     stays at its stop, and a flight goes on to where she sent it. A close-up stays as it is, and the map behind it
+     has the new shape when she goes back.
+     Each of the 14 stops has three spoken facts. Where a fact can be shown, she sees it while Chase says it:
+     eight planets circle the Sun, a rock makes a crater on Mercury, sunlight reaches the Moon, a comet's tail
+     grows near the Sun. The picture leaves with the fact.
      Tap the picture or the yellow arrow for the next fact. The speaker repeats the current fact.
      Three dots show where she is. On [Mars](docs/space/mars-moons.jpg), she can count the two moons
      as they appear.
@@ -92,13 +108,21 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      Mercury and then from planet to planet. A green checkmark takes her back to the map after Neptune
      or a separate visit to the Moon, Pluto, the black hole, the comet or the stars.
    - The numbers show the eight planets in order from the Sun. Tap a little planet above the close-up
-     to hear its name and position. The pictures and distances are drawn to fit the screen.
+     to hear its name and position. Tap the Sun there and Chase names all eight, each lighting up in turn.
+   - For the parent: planets and moons go the right way round, and Uranus lies on its side. Only Jupiter and Pluto
+     sway to and fro, so that the storm and the heart stay in view. The Earth beside Jupiter is as small as it really
+     is (1 to 11). Other sizes, distances and speeds are squeezed to fit the screen and a child's patience. Among the
+     orbits, where the planets are so large, some orbits lie a little in front of others: planets that meet pass each
+     other and never run into each other, as in the real sky.
    - The red play button starts the game on that stop. The blue arrow goes back to the map.
      Earth's house takes her to the island. When the crew invites her home, tapping Earth takes her
      straight there.
 5. **A session** — the island suggests where to go next, sometimes as a little story (a kitten stuck up a
    tree, balloons escaping); after 2 missions the Lookout's alarm calls everyone in for the finale; after it, she can keep
-   playing anything she likes. Suggestions never lock a place. If she seems tired (answers slowing down
+   playing anything she likes. The second suggestion of a session is a trip, so that she finds the games in space
+   and at sea: the paw bounces by the rocket ("Może do rakiety?"), or by the harbour when her last session went to
+   space (her last session is the last one in which she finished a game or set off on a trip). A session in which she has already been on a trip has no such suggestion, and neither does a tired child.
+   Suggestions never lock a place. If she seems tired (answers slowing down
    compared with her first answers in the same mission, random taps, needing more and more help), nothing new is
    asked and the finale comes sooner; if she seems very tired: "Jeszcze tylko jedno!" (once a session), an easy one
    she knows, a celebration and a gentle goodnight. The goodnight never locks: the island sleeps, and a tap on a
@@ -484,8 +508,9 @@ The treats she gives land on Chase's blue tray in rows of five (a ten-frame), so
 
 ### 🌑 Mercury's Craters · `mercury`
 
-The rocket lands on Mercury under a bright violet sky. A patch of grey ground shows a few round craters
-laid out like the dots on a die, so she sees how many at once. Below it are the number tiles to choose from.
+The rocket lands on Mercury's brown-grey ground, full of round craters, under a black sky with stars and a big Sun.
+A chipped slab of the same rock shows a few dark craters laid out like the dots on a die, so she sees how many at
+once. Nothing else on the slab is round. Below it are the number tiles to choose from.
 
 | Level | craters | show | labels | choices | rounds |
 |---|---|---|---|---|---|
@@ -502,7 +527,7 @@ laid out like the dots on a die, so she sees how many at once. Below it are the 
   memory.
 - **labels** — `both` puts the numeral and its dots on each tile. `numeral` shows only the numeral.
 - **choices** — how many tiles (2 to 4). From level 2 the wrong tiles are the neighbours (±1), as on Cone Road.
-- **rounds** — crater patches per mission (1 to 6). Each is one question, skill `quantity`, item the number,
+- **rounds** — crater slabs per mission (1 to 6). Each is one question, skill `quantity`, item the number,
   and every question is scored. Right: the dust blows away, the craters light up and her number is said once
   ("Tak! Trzy kratery!"). Wrong: the tile bounces, "Popatrz jeszcze raz." and the question again. Help: the
   dust blows away and the craters light one by one without a number said, then a wrong tile goes away, then
@@ -510,7 +535,7 @@ laid out like the dots on a die, so she sees how many at once. Below it are the 
 
 ### 🌙 Moon Jumps · `moon`
 
-Chase lands on the Moon in a big helmet, under a violet sky with Earth above him. Each jump leaves a pair of
+Chase lands on the Moon in a big helmet, under a black sky with stars and the Earth above him. Each jump leaves a pair of
 big footprints in a row, so she can count the jumps afterwards. The jumps he does by himself are high and
 floaty, about one a second to count along; the ones she makes are quick hops, over by the time she taps again.
 
@@ -550,7 +575,7 @@ floaty, about one a second to count along; the ones she makes are quick hops, ov
 
 ### 🚙 The Mars Rover · `mars`
 
-The rocket lands on Mars, under a pinkish-violet sky with two tiny moons. Chase sits in a six-wheeled rover
+The rocket lands on Mars, under a dusty tan sky with two tiny moons. Chase sits in a six-wheeled rover
 with a dish on top. Big red rocks ahead show white numerals (and dots under them early on). Tap the rock the
 bubble asks for and the rover drives there, scans it and sparkles, then drives back to where it started
 while the rocks clear, so it never stands in front of the next round's rocks.
@@ -610,7 +635,7 @@ follows the praise. When the rings are whole, Saturn turns slowly and Chase chee
 
 ### 🤍 Pluto's Heart · `pluto`
 
-The rocket lands on Pluto, a pale dwarf planet with a big, soft heart on its front, dim at first. Chase
+The rocket lands on Pluto, a reddish-brown dwarf planet with a big heart of pale ice on its front, dim at first. Chase
 watches from his round window. On the icy ground lie a few shapes, all one colour, and Chase asks for one
 by name ("Gdzie jest owal?"), a different one each round. Each shape she finds floats up into Pluto's heart,
 which shines a little brighter, and Chase names it ("Super! To jest owal!").
@@ -639,7 +664,7 @@ which shines a little brighter, and Chase names it ("Super! To jest owal!").
 ### 🕳️ The Black Hole · `blackhole`
 
 Through the rocket's golden window, she sends friendly space pebbles towards a small, distant black
-hole in a bright violet sky, and watches some fall in from the shelf: how many are left? Chase stays
+hole among the stars, and watches some fall in from the shelf: how many are left? Chase stays
 in the rocket and cheers.
 
 | Level | types | drop | away | fall | auto | slots | rounds |
@@ -707,6 +732,25 @@ fills with soft colour and Chase names it. The speech bubble shows the numbers s
 
 She looks through a round brass eyepiece and taps a floating place. First she matches a picture,
 then finds a place by name or by a feature. The place hops with sparkles: "Tak! To jest Saturn."
+Chase then says one fact about it ("Pierścienie tworzą kawałki lodu i skał."), while the next places
+are already up, and asks the next question after it. The facts of a place take turns: one she has not
+heard to the end in this sitting comes first, then the one begun longest ago. The fact before the ending
+never counts as heard. Before a feature or order question, a fact that would give its answer away or
+lead her elsewhere is skipped; with none left he tells none. Where the question is only said (a name or a feature), a tap
+on a place between the start of the fact and the question is no answer: the place ticks and bounces, the
+fact stops and the question comes at once. A tap on the speech bubble brings it too. Taps on places just
+after such a tap (0.3 s) are no answer either, so a second finger does not guess. Where a picture or the
+road shows the question, a tap counts at once, and in the first round, with no fact, every tap counts. A
+wrong tap says what she touched ("To jest Mars.") and asks again. The last question's fact comes before
+the ending.
+
+From level 2 the last question of a run is about a place she has visited in this sitting (15 minutes
+without playing start a new one): one the Telescope has not asked about yet, if there is one, and never
+the one she has just answered. It asks what is special there ("Która planeta leży na boku?" for Uranus),
+or its name for Mercury and the black hole, which have no such question. A gentler run asks the name too,
+and a run that only matches pictures asks nothing about visits. Nor does any run once she seems tired:
+the last question is then picked like the others, with nothing new. With no visit, the run is as the
+table says.
 The last level asks what comes next along the road from the Sun, and shows that road.
 
 | Level | pool | choices | ask | rounds |
@@ -721,13 +765,15 @@ The last level asks what comes next along the road from the Sun, and shows that 
 - **pool**: place kinds from `PLACES`. Feature pools only include places with a feature question.
 - **choices**: how many places float below the picture (2 to 4), with one unambiguous answer.
 - **ask**: `match` shows the same place above; `name` asks its name; `feature` asks about rings,
-  redness, our home, the largest planet, a tail, a heart or light and warmth; `order` asks what
+  redness, our home, the largest planet, a tail, a heart or light and warmth, and after a visit also
+  the hottest planet, the one on its side, the farthest one and what circles Earth; `order` asks what
   follows a planet along the road. Order records `sequence`; the others record `space`.
   An `order` round draws the road from the Sun along the top of the eyepiece: the Sun and every planet
   of the level's pool in order, small, with one place empty ("?") where the answer goes. "Co jest po
   Wenus?" asks for the place that fits; the choices float below the road. A right choice flies into the
-  empty place. A place on the road says its name when she taps it, and the "?" asks the question
-  again. The clue walks her eye along the road from the Sun to the "?" without naming anyone.
+  empty place. A place on the road says its name when she taps it (where that cuts a fact or the
+  question, the question follows the name), and the "?" asks the question again. The clue walks her eye along the road from the Sun to
+  the "?" without naming anyone.
 - **rounds**: how many places to find.
 - A gentler run takes one step down: one choice fewer (never below 2); order and feature fall back to
   `name`; `name` with two choices falls back to `match`; `match` with two choices is a run one round shorter.
@@ -756,9 +802,9 @@ are still sliding apart counts.
 
 ### 🟠 Jupiter's Stripes · `jupiter`
 
-The rocket arrives at Jupiter under a bright violet sky. Jupiter is a huge ball with wide horizontal
-stripes, and Chase watches from his round window. She paints the stripe row, then compares Jupiter
-and the Sun with Earth.
+The rocket arrives at Jupiter, a huge ball with wavy stripes among the stars. Chase watches from his round
+window. She paints the stripe row, then compares Jupiter and the Sun with Earth. At the end Jupiter turns
+slowly and shows its big red spot.
 
 | Level | types | pattern | bigger | rounds |
 |---|---|---|---|---|
@@ -785,7 +831,8 @@ and the Sun with Earth.
 
 ### ☄️ Comet Catch · `comet`
 
-Comets with letters glide slowly past. Catch every comet with the asked letter, counting them as you go.
+Comets with letters glide slowly towards the Sun at the left edge, so every tail points away from it. Catch every
+comet with the asked letter, counting them as you go.
 
 | Level | pool | ask | targets | total | speed | similar | rounds |
 |---|---|---|---|---|---|---|---|

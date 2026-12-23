@@ -128,6 +128,7 @@ const manifestReady = fetch('/voice/manifest.json')
 // every file, so a dropped one decodes again with no network.
 const buffers = new Map();
 const MAX_CLIPS = 40;
+const decoded = new WeakSet(); // loads that are done
 let line = new Set(); // the clips of the line being said, playing or still to play: never dropped
 const keyFor = (text) => clipKey(text, CONFIG);
 function loadClip(key) {
@@ -142,7 +143,8 @@ function loadClip(key) {
       .then((hit) => hit ?? fetch(url))
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then((b) => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
-    p.catch(() => { if (buffers.get(key) === p) buffers.delete(key); }); // (dropped and loaded again meanwhile: the newer load stays)
+    // (dropped and loaded again meanwhile: the newer load stays)
+    p.then(() => { decoded.add(p); }, () => { if (buffers.get(key) === p) buffers.delete(key); });
   }
   buffers.delete(key);
   buffers.set(key, p); // (a Map keeps the order of insertion: this is now the newest)
@@ -153,6 +155,14 @@ function loadClip(key) {
   return p;
 }
 
+// A clip that has not come by now is not waited for: the device's voice says the line, and whatever waits for
+// the line goes on (the rocket launch waits for each of its lines).
+const CLIP_WAIT_MS = 4000;
+function inTime(load) {
+  let late;
+  return Promise.race([load, new Promise((_, giveUp) => { late = setTimeout(giveUp, CLIP_WAIT_MS); })]).finally(() => clearTimeout(late));
+}
+
 /** Warm up clips we're about to need (no-op before audio is unlocked). */
 export async function preload(segments) {
   await manifestReady;
@@ -160,11 +170,14 @@ export async function preload(segments) {
   for (const s of segments.flat()) { const k = keyFor(s); if (clips.has(k)) loadClip(k).catch(() => {}); }
 }
 
+/** False while a line still has a recording to load: said now, it would not be heard at once. */
+export const atHand = (segments) => !ctx || [segments].flat().every((s) => !clips?.has(keyFor(s)) || decoded.has(buffers.get(keyFor(s))));
+
 let voiceGain = null;
 let current = null; // the clip playing: { src, end }
 let speakToken = 0;
 
-function playBuffer(buf, token) {
+function playBuffer(buf, token, onStart) {
   return new Promise((resolve) => {
     if (token !== speakToken) return resolve();
     if (!voiceGain) { voiceGain = ctx.createGain(); voiceGain.gain.value = 1.3; voiceGain.connect(ctx.destination); }
@@ -178,6 +191,7 @@ function playBuffer(buf, token) {
     src.onended = end;
     current = { src, end };
     src.start();
+    onStart();
   });
 }
 
@@ -213,8 +227,9 @@ function speakTTS(text) {
 /**
  * Say one line or a list of segments in order. Interrupts whatever is being said.
  * Resolves when finished (or cut off by a newer line).
+ * onStart(i) runs when the first word of segment i sounds (or would, on a device with no voice), and never once the line is cut off.
  */
-export async function say(segments) {
+export async function say(segments, onStart) {
   const parts = [segments].flat().filter(Boolean);
   globalThis.__sayLog?.push(parts.join(' ')); // tests: what was said (set window.__sayLog = [])
   const token = ++speakToken;
@@ -230,13 +245,15 @@ export async function say(segments) {
     const key = keyFor(text);
     if (ctx && clips.has(key)) {
       try {
-        const buf = await loadClip(key);
-        await playBuffer(buf, token);
+        const buf = await inTime(loadClip(key));
+        await playBuffer(buf, token, () => onStart?.(i));
         continue;
       } catch {}
     }
     if (token !== speakToken) return;
-    await speakTTS(text);
+    const said = speakTTS(text);
+    onStart?.(i);
+    await said;
   }
   if (token === speakToken) heard.push(parts.at(-1));
   return heard;

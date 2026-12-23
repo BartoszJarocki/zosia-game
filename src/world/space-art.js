@@ -63,18 +63,27 @@ function clouds(c, w, h, seed, color, count, depth) {
   }
 }
 
-function craters(c, w, h, base, seed, count) {
+const CRATERED = { mercury: ['#b69880', 1, 62], moon: ['#e1e4f0', 4, 38] };
+
+/** A light rim, a shaded wall and a paler floor. */
+function crater(c, w, x, y, rx, size) {
+  spot(c, w, '#fff3d990', x, y + size * 0.09, rx * 1.14, size * 1.14);
+  spot(c, w, '#251b34a3', x, y, rx, size);
+  spot(c, w, '#eee9df66', x + rx * 0.08, y + size * 0.15, rx * 0.86, size * 0.8);
+}
+
+/** flat: ground to stand on, not wrapped round a ball: craters all over it and round, too faint to be taken for one she counts. */
+function craters(c, w, h, base, seed, count, flat = false) {
   const r = rand(seed);
   c.fillStyle = base; c.fillRect(0, 0, w, h);
   for (let i = 0; i < 80; i++) {
     spot(c, w, r() < 0.5 ? '#fff7de20' : '#3a224910', r() * w, r() * h, 5 + r() * 23);
   }
+  if (flat) c.globalAlpha = 0.45;
   for (let i = 0; i < count; i++) {
-    const x = r() * w, y = h * (0.18 + r() * 0.64), size = 3 + r() ** 2 * 16;
-    const rx = size / Math.sin(y / h * Math.PI);
-    spot(c, w, '#fff3d990', x, y + size * 0.09, rx * 1.14, size * 1.14);
-    spot(c, w, '#251b34a3', x, y, rx, size);
-    spot(c, w, '#eee9df66', x + rx * 0.08, y + size * 0.15, rx * 0.86, size * 0.8);
+    const x = r() * w, y = h * (flat ? r() : 0.18 + r() * 0.64), size = 3 + r() ** 2 * 16;
+    const rx = flat ? size : size / Math.sin(y / h * Math.PI);
+    crater(c, w, x, y, rx, size);
   }
 }
 
@@ -138,7 +147,7 @@ const SKINS = {
     }
     clouds(c, w, h, 9, '#fff48083', 34, 15);
   },
-  mercury: (c, w, h) => craters(c, w, h, '#b69880', 1, 62),
+  mercury: (c, w, h) => craters(c, w, h, ...CRATERED.mercury),
   pluto: (c, w, h) => {
     craters(c, w, h, '#c1a18c', 23, 8);
     c.fillStyle = '#fff0df';
@@ -149,7 +158,7 @@ const SKINS = {
     c.fill();
   },
   moon: (c, w, h) => {
-    craters(c, w, h, '#e1e4f0', 4, 38);
+    craters(c, w, h, ...CRATERED.moon);
     for (const [x, y, size] of [[86, 102, 29], [119, 88, 18], [155, 91, 13], [163, 109, 16], [102, 135, 14]]) {
       spot(c, w, '#6e719638', x, y, size * 1.1, size);
     }
@@ -201,8 +210,28 @@ export function surface(kind) {
   });
 }
 
+/** The same planet underfoot: its own colour and craters. */
+export function ground(kind) {
+  return paint(1024, 1024, (c) => {
+    c.scale(2, 2);
+    craters(c, 512, 512, ...CRATERED[kind], true);
+  });
+}
+
+/** One more crater for a planet, on a patch of its own ground: laid on the ball it looks like the painted ones. The crater is 0.8 of the picture wide. */
+export function newCrater(kind) {
+  return paint(256, 256, (c, w) => {
+    const size = w * 0.4;
+    spot(c, w, CRATERED[kind][0], w / 2, w / 2 + size * 0.09, size * 1.14);
+    crater(c, w, w / 2, w / 2, size, size);
+  });
+}
+
+let stars = null;
+
+/** The stars behind the Kosmos map and the games: painted once. */
 export function starField() {
-  return paint(2048, 1024, (c, w, h) => {
+  return (stars ||= paint(2048, 1024, (c, w, h) => {
     const random = rand(47);
     const night = c.createLinearGradient(0, 0, 0, h);
     night.addColorStop(0, '#08143e');
@@ -242,5 +271,41 @@ export function starField() {
       } else c.arc(x, y, 0.35 + r * r, 0, TAU);
       c.fill();
     }
-  });
+  }));
+}
+
+let sky = null;
+
+/**
+ * The map's stars behind a game, filling the screen without stretching. dim: a share of their light, for a sky over
+ * sunlit ground. Returns the picture, which the game frees on leaving (one on the GPU, whatever shows it).
+ */
+export function spaceSky(scene, dim = 1) {
+  sky ||= makeSky();
+  sky.material.uniforms.backgroundIntensity.value = dim;
+  scene.add(sky);
+  return sky.material.uniforms.t2D.value;
+}
+
+/** One for all games, so its shader compiles once. Not scene.background: three.js draws that without tone mapping, paler than the map's sky on a device with no effects. */
+function makeSky() {
+  const map = starField().clone();
+  map.generateMipmaps = false; // (it fills the screen: smaller copies would only cost a third more memory)
+  map.minFilter = THREE.LinearFilter;
+  const { vertexShader, fragmentShader } = THREE.ShaderLib.background;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    vertexShader, fragmentShader, depthTest: false, depthWrite: false,
+    uniforms: { t2D: { value: map }, uvTransform: { value: map.matrix }, backgroundIntensity: { value: 1 } },
+  }));
+  mesh.name = 'sky';
+  mesh.geometry.userData.shared = mesh.userData.dynamic = true;
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const { width, height } = map.image, shape = camera.aspect * height / width;
+    map.repeat.set(Math.min(1, shape), Math.min(1, 1 / shape));
+    map.offset.set((1 - map.repeat.x) / 2, (1 - map.repeat.y) / 2);
+    map.updateMatrix();
+  };
+  return mesh;
 }

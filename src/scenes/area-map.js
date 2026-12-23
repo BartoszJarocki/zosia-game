@@ -3,7 +3,7 @@ import { Stage, animate, ease, camera, renderer } from '../engine.js';
 import { mat, mesh, rbox, star } from '../models.js';
 import { say, hush } from '../audio.js';
 import { PLACES, placesIn } from '../places.js';
-import { getVisited, recordVisit } from '../progress.js';
+import { getVisited, recordVisit, recordTrip } from '../progress.js';
 import { getSession, checkAttention } from '../session/session.js';
 import { firstTrip, noteTrip } from '../session/director.js';
 
@@ -61,6 +61,9 @@ export function makeHome({ wall = '#fde68a', at = [0, 0, 0], scale = 1 } = {}) {
   g.scale.setScalar(scale);
   return g;
 }
+
+/** The grown-ups' page lies over the map. Nobody speaks until it closes, and closing it opens the map anew (main.js). */
+const parentReads = () => !!document.querySelector('.parent-view');
 
 const copyView = (view) => ({ pos: view.pos.clone(), look: view.look.clone(), minWidth: view.minWidth });
 
@@ -128,7 +131,7 @@ export class AreaMap extends Stage {
     this.map = new THREE.Group();
     this.map.userData.dynamic = true;
     this.scene.add(this.map);
-    this.curve = new THREE.CatmullRomCurve3(this.order.map((k) => new THREE.Vector3(...this.layout[k].at)), false, 'catmullrom', 0.35);
+    this.curve = this.makeCurve();
     this.road = this.makeRoad(this.curve);
     this.map.add(this.road);
     for (const kind of this.order) this.addStop(kind);
@@ -146,7 +149,9 @@ export class AreaMap extends Stage {
     };
     window.addEventListener('pointerdown', this.activity, true);
     this.resize = () => {
-      this.mapView = this.viewFor(innerWidth, innerHeight, this.at, this.suggested);
+      this.reshape();
+      // (the same object for good: a glide back to the map reads it each frame, so it ends on the newest view)
+      this.mapView = Object.assign(this.mapView ?? {}, this.viewFor(innerWidth, innerHeight, this.at, this.suggested));
       if (['waiting', 'flying'].includes(this.state) && !this.cameraMove) {
         this.view = copyView(this.mapView);
         this.showHud();
@@ -156,6 +161,7 @@ export class AreaMap extends Stage {
     if (this.state === 'launch') {
       const first = firstTrip(getSession(), this.area);
       noteTrip(getSession(), this.area);
+      recordTrip(getSession()); // (at once: she may stop for the day without finishing a game)
       this.startLaunch(first);
     } else {
       this.parkVehicle();
@@ -164,6 +170,10 @@ export class AreaMap extends Stage {
     this.dullShadows();
     this.startLog();
     this.onUpdate((dt, t) => this.tick(dt, t));
+  }
+
+  makeCurve() {
+    return new THREE.CatmullRomCurve3(this.order.map((k) => new THREE.Vector3(...this.layout[k].at)), false, 'catmullrom', 0.35);
   }
 
   addStop(kind) {
@@ -290,7 +300,9 @@ export class AreaMap extends Stage {
     this.showHud();
     this.activity();
     const intro = lines.slice(0, 2);
-    say(first ? [...intro, ...this.lines.more] : intro);
+    say(first ? [...intro, ...this.lines.more] : intro, (i) => {
+      if (i === this.factIndex && !this.cameraMove) this.showFact(); // (not on the way back to the map)
+    });
   }
 
   fact() {
@@ -300,6 +312,13 @@ export class AreaMap extends Stage {
     this.activity();
     this.react();
     say(lines[this.factIndex]);
+  }
+
+  /** The fact and its picture again, from the beginning. */
+  replay() {
+    this.activity();
+    this.showFact();
+    say(this.facts[this.visiting][this.factIndex]);
   }
 
   showMap() {
@@ -398,6 +417,7 @@ export class AreaMap extends Stage {
     }
     if (this.state === 'waiting') this.updateSuggestion(t);
     this.animateWorld(dt, t, now);
+    if (parentReads()) this.idleAt = this.inviteAt = this.nudgeAt = null;
     if (this.inviteAt && now >= this.inviteAt) { this.inviteAt = null; say(this.lines.startAgain); }
     if (this.idleAt && now >= this.idleAt) this.backToMap();
     if (this.nudgeAt && now >= this.nudgeAt && this.state === 'waiting') {
@@ -410,6 +430,7 @@ export class AreaMap extends Stage {
     if (this.idleAt) this.idleAt += ms;
     if (this.inviteAt) this.inviteAt += ms;
     if (this.nudgeAt) this.nudgeAt += ms;
+    if (this.state === 'visiting' && !this.cameraMove && !parentReads()) this.replay();
   }
 
   exit() {
@@ -444,6 +465,10 @@ export class AreaMap extends Stage {
   resetVehicleLook() {}
 
   showHud() {}
+
+  reshape() {}
+
+  showFact() {}
 
   react() {}
 

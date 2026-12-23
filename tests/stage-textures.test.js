@@ -37,7 +37,7 @@ registerHooks({ resolve(specifier, context, next) {
   let source;
   if (url === 'stub:three') source = THREE_STUB;
   if (url.endsWith('?raw')) source = `export default ${JSON.stringify(readFileSync(new URL(url), 'utf8'))};`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async () => {}, hush = () => {}, unlockAudio = () => {}, preload = async () => {}, soundsStarted = () => 0, sfx = new Proxy({}, { get: () => () => {} });`;
+  if (url.endsWith('/src/audio.js')) source = `export const atHand = () => true; export const say = async () => {}, hush = () => {}, unlockAudio = () => {}, preload = async () => {}, soundsStarted = () => 0, sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `const noop = () => {};
     export const badges = { get: () => ({}), add: () => ({}) }, MISSIONS = {};
     export const missionHud = noop, bubble = noop, hideBubble = noop, nudgeBubble = noop, setProgress = noop, setRounds = noop;

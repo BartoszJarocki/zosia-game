@@ -248,12 +248,13 @@ test('every Jupiter level runs through the real Mission loop to celebration and 
   CONFIG.level = null;
 });
 
-test('the red spot appears after the last round and the mission ends on its fact', async () => {
+test('Jupiter hides its red spot, turns it to her after the last round and ends on its fact', async () => {
   const s = await scene(1);
-  assert.equal(s.redSpot.visible, false);
+  const spot = () => new THREE.Vector3(-Math.cos(0.56 * Math.PI) * Math.sin(0.61 * Math.PI), Math.cos(0.61 * Math.PI), Math.sin(0.56 * Math.PI) * Math.sin(0.61 * Math.PI)) // where surface('jupiter') paints it
+    .applyQuaternion(s.planet.quaternion);
+  assert.ok(spot().z < 0, 'behind the planet');
   await s.outro();
-  assert.equal(s.redSpot.visible, true);
-  assert.equal(s.redSpot.scale.x, 0.9);
+  assert.ok(spot().z > 0.9, 'facing her');
   assert.equal(globalThis.__lines.at(-1), 'Czerwona plama to wielka burza.');
   stop(s);
 });

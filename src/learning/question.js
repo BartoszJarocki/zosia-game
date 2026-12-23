@@ -29,6 +29,18 @@ export class QuestionTracker {
     return this.q;
   }
 
+  /**
+   * The question's line starts now, after something else was said: an answer given while it is said counts from here.
+   * The clock starts once: said again after that, or after help has said it, her time runs on from where it started.
+   */
+  promptStarted() {
+    const q = this.q;
+    if (!q || q.promptEndAt !== null) return;
+    if (q.started || q.assist) q.promptEndAt = q.openedAt;
+    else q.openedAt = this.now();
+    q.started = true;
+  }
+
   /** The spoken question finished: latency is measured from here (only the first time counts). */
   promptEnded() {
     if (this.q && this.q.promptEndAt === null) this.q.promptEndAt = this.now();

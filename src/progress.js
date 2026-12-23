@@ -137,6 +137,14 @@ export function recordSession(sum) {
 /** { count, recent: [{ id, startedAt, endedAt, missions, finale }] } (read-only use please). */
 export const getSessions = () => state.sessions;
 
+/** { id, areas } of her latest session with a trip, or null. */
+export const getLastTrip = () => state.lastTrip ?? null;
+/** Kept apart from the sessions, so that one with no finished mission is neither listed nor counted. */
+export function recordTrip({ id, launched }) {
+  state.lastTrip = { id, areas: [...launched] };
+  save();
+}
+
 export function resetProgress() { state = migrate(null, { maxLevel, age: CONFIG.childAge, start }).state; save(); }
 
 /** Developer tools (the grown-ups' page). Everything saves at once. */

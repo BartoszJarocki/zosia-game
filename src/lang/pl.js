@@ -149,12 +149,14 @@ const SPACE_DESTINATIONS = {
 
 export const SPACE_LINES = {
   helmets: ['Zakładamy kaski!'],
+  air: ['W kosmosie nie ma powietrza, dlatego mamy kaski!'],
   board: ['Wsiadamy do rakiety!'],
   countdown: ['Odliczamy! Pięć, cztery, trzy, dwa, jeden!'],
   start: ['Naciśnij START!'],
   startAgain: ['Naciśnij wielki guzik START!'],
   lift: ['Start! Lecimy!'],
   earth: ['To nasza Ziemia!'],
+  round: ['Ziemia jest okrągła jak piłka.'],
   map: ['Dokąd lecimy?'],
   again: ['Lecimy dalej czy do domu?'],
   home: ['Wracamy do domu!'],
@@ -182,6 +184,10 @@ export const TELESCOPE_FEATURES = {
   comet: 'Co ma długi ogon?',
   pluto: 'Co ma jasne serduszko?',
   sun: 'Co świeci i grzeje?',
+  venus: 'Która planeta jest najgorętsza?',
+  uranus: 'Która planeta leży na boku?',
+  neptune: 'Która planeta jest najdalej od Słońca?',
+  moon: 'Co krąży wokół Ziemi?',
 };
 export const TELESCOPE_AFTER = {
   mercury: 'Merkurym', venus: 'Wenus', earth: 'Ziemi', mars: 'Marsie',
@@ -288,6 +294,9 @@ export const SPACE_FACTS = {
 const ORDINALS = ['pierwsza', 'druga', 'trzecia', 'czwarta', 'piąta', 'szósta', 'siódma', 'ósma'];
 export const PLANET_ORDER_LINES = Object.fromEntries(PLANETS.map((kind, i) =>
   [kind, `${TELESCOPE_NAMES[kind]} to ${ORDINALS[i]} planeta od Słońca.`]));
+export const PLANET_CHANT = `${PLANETS.map((kind) => TELESCOPE_NAMES[kind]).join(', ')}!`;
+/** Seconds into the chant at which each name begins, so each planet lights as it is named. Set these from the recorded clip. */
+export const PLANET_CHANT_AT = [0, 1, 2, 2.9, 3.8, 4.8, 5.9, 6.7];
 
 export const SEA_LINES = {
   jackets: ['Zakładamy kamizelki!'],
@@ -342,6 +351,26 @@ export const REEF_ANIMALS = {
 };
 const reefPlace = (word, on) => REEF_PLACES[`${word}:${on}`];
 
+// The lines of SPACE_FACTS the Telescope may say once the place has gone from the screen, its first choice first (the
+// others point at a picture, or only name the place). line: its index · not: the places whose question it must not come
+// right before, because it says what is asked, names the answer or leads her to another one (naming its own place does
+// not count: "Tak! To jest ..." just has) · after: the line it leans on, told earlier in the sitting.
+const TELESCOPE_FACT_LINES = {
+  sun: [{ line: 2, not: ['moon'] }, { line: 1, not: ['sun', 'venus'] }, { line: 3 }], // ("krąży" before "co krąży?"; "światło i ciepło")
+  mercury: [{ line: 3, not: ['sun', 'venus'] }, { line: 2 }], // ("najbliżej Słońca" before "która jest najgorętsza?")
+  venus: [{ line: 2, not: ['venus', 'sun'] }, { line: 1 }, { line: 3, not: ['venus', 'mercury', 'sun'] }],
+  earth: [{ line: 3, not: ['sun'] }, { line: 2, not: ['moon'] }],
+  moon: [{ line: 1, not: ['mercury'] }, { line: 2, not: ['sun'] }, { line: 3 }],
+  mars: [{ line: 1, not: ['mars'] }, { line: 2, not: ['moon'] }, { line: 3 }], // ("dwa małe księżyce", "co krąży?")
+  jupiter: [{ line: 2, not: ['mars'] }, { line: 3, not: ['jupiter'] }], // ("Czerwona", "która jest czerwona?")
+  saturn: [{ line: 2, not: ['saturn'] }, { line: 3, not: ['earth'], after: 2 }, { line: 1, not: ['saturn'] }], // ("jak dom")
+  uranus: [{ line: 2, not: ['saturn'] }, { line: 1, not: ['uranus'] }, { line: 3, not: ['earth'] }], // ("ziemi")
+  neptune: [{ line: 2, not: ['earth'] }, { line: 3, not: ['saturn'] }, { line: 1, not: ['neptune', 'sun'] }],
+  pluto: [{ line: 1 }, { line: 3 }],
+  blackhole: [{ line: 1 }, { line: 2, not: ['sun', 'venus'] }],
+  comet: [{ line: 2 }, { line: 3, not: ['sun'], after: 2 }, { line: 1, not: ['comet', 'sun'] }],
+};
+
 export const T = {
   telescopeStart: () => ['Patrzymy przez teleskop!'],
   telescopeMatch: () => ['Znajdź taki sam!'],
@@ -349,6 +378,14 @@ export const T = {
   telescopeFeature: (kind) => [TELESCOPE_FEATURES[kind]],
   telescopeOrder: (kind) => [`Co jest po ${TELESCOPE_AFTER[kind]}?`],
   telescopeRight: (kind) => [`Tak! To jest ${TELESCOPE_NAMES[kind]}.`],
+  /** One fact about kind, or none. next: the place asked right after, where only words ask for it. told: the lines she
+   *  has heard to the end in this sitting. begun: the lines started, the latest last. One not told comes first, then the
+   *  one begun longest ago. */
+  telescopeFact: (kind, next, told = [], begun = told) => TELESCOPE_FACT_LINES[kind]
+    .filter((f) => !f.not?.includes(next) && (!f.after || told.includes(SPACE_FACTS[kind][f.after])))
+    .map((f) => SPACE_FACTS[kind][f.line])
+    .sort((a, b) => told.includes(a) - told.includes(b) || begun.indexOf(a) - begun.indexOf(b))
+    .slice(0, 1),
   telescopeDone: () => ['Brawo! Znasz już kosmos!'],
   starsStart: () => ['Jesteśmy wśród gwiazd! Połączymy gwiazdki i zobaczymy obrazek.'],
   starsAsk: (nums, order = 'up') => (order === 'up'
@@ -776,6 +813,7 @@ export function allSegments(levels, allLetters) {
   add(Object.values(SPACE_TO));
   add(Object.values(SPACE_FACTS).flat());
   add(Object.values(PLANET_ORDER_LINES));
+  add([PLANET_CHANT]);
   add(Object.values(SEA_LINES).flat());
   add(Object.values(SEA_INVITE).flat());
   add(Object.values(SEA_TO));

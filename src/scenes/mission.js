@@ -70,7 +70,11 @@ export class Mission extends Stage {
     this.run();
   }
 
-  exit() { this.aid = null; this.learn.cancel(); }
+  exit() {
+    this.aid = null;
+    this.learn.cancel();
+    this.scene.getObjectByName('sky')?.removeFromParent(); // (spaceSky() keeps that mesh for the next game: still in this scene, it would keep all of it in memory)
+  }
 
   async run() {
     await wait(500);
