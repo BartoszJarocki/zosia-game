@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 import * as THREE from 'three';
 import { CONFIG } from '../src/config.js';
 import { clipKey } from '../src/voice-key.js';
-import { SPACE_FACTS } from '../src/lang/pl.js';
+import { SPACE_FACTS, SPACE_LINES } from '../src/lang/pl.js';
 import { PLANETS } from '../src/levels/telescope.js';
 
 // The real map, the real pictures and the real voice code on one clock that only play() moves, without a WebGL context,
@@ -17,20 +17,22 @@ globalThis.setTimeout = (fn, ms = 0) => { const job = { fn, at: clock + ms / 100
 globalThis.clearTimeout = (job) => { jobs = jobs.filter((x) => x !== job); };
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
-globalThis.window = { addEventListener: noop, removeEventListener: noop };
+const touches = new Set(); // who hears a finger anywhere on the screen
+globalThis.window = { addEventListener: (event, fn) => event === 'pointerdown' && touches.add(fn), removeEventListener: (event, fn) => touches.delete(fn) };
 globalThis.location = { search: '' };
 globalThis.innerWidth = 1366;
 globalThis.innerHeight = 1024;
 globalThis.localStorage = { getItem: () => null, setItem: noop };
+let parentReads = false; // the grown-ups' page is open
 const looks = new Set(); // who hears that the page is hidden or shown
-globalThis.document = { hidden: false, addEventListener: (event, fn) => looks.add(fn), removeEventListener: (event, fn) => looks.delete(fn), createElement() {
+globalThis.document = { hidden: false, querySelector: (q) => (q === '.parent-view' && parentReads ? {} : null), addEventListener: (event, fn) => looks.add(fn), removeEventListener: (event, fn) => looks.delete(fn), createElement() {
   const canvas = { width: 0, height: 0 };
   const gradient = () => ({ addColorStop: noop });
   const ctx = new Proxy({ canvas, createRadialGradient: gradient, createLinearGradient: gradient, measureText: () => ({ width: 30 }) }, { get: (o, k) => k in o ? o[k] : noop });
   canvas.getContext = () => ctx;
   return canvas;
 } };
-const recorded = new Map(Object.values(SPACE_FACTS).flat().map((line) => [`/voice/${clipKey(line, CONFIG)}.mp3`, line]));
+const recorded = new Map([...Object.values(SPACE_FACTS).flat(), ...SPACE_LINES.more].map((line) => [`/voice/${clipKey(line, CONFIG)}.mp3`, line]));
 globalThis.fetch = async (url) => (url.endsWith('manifest.json')
   ? { ok: true, json: async () => ({ clips: [...recorded.keys()].map((file) => file.slice(7, -4)) }) }
   : { ok: true, arrayBuffer: async () => recorded.get(url) });
@@ -46,16 +48,17 @@ registerHooks({ load(url, context, next) {
     export const animate = (ms, fn) => new Promise((done) => setTimeout(() => { fn(1); done(); }, ms));
     export const hop = async () => {}; export const wait = async () => {};
     ${stage}`;
-  if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; }; export const launchHud = () => ({ number() {}, start() {}, remove() {} });';
+  if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; globalThis.__card = 1; return { fact(i) { globalThis.__card = i; }, remove() {} }; }; export const launchHud = () => ({ number() {}, start() {}, remove() {} });';
   if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const checkAttention = () => "ok";';
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
-const { Space, ROAD_ORDER, LAYOUTS } = await import('../src/scenes/space.js');
+const { Space, ROAD_ORDER, LAYOUTS, makeSpacePlace } = await import('../src/scenes/space.js');
 const { FACT_SHOWS } = await import('../src/world/space-facts.js');
 const { unlockAudio } = await import('../src/audio.js');
 const { camera } = await import('../src/engine.js');
 const { disposeScene } = await import('../src/fx/optimize.js');
+const { getSession } = await import('../src/session/session.js');
 
 function open() {
   const s = new Space({ hub() {}, startMission() {} });
@@ -250,6 +253,63 @@ test('locked on the way to a stop: she lands there and hears its name as always'
   s.exit();
 });
 
+test("while the grown-ups' page lies over a visit Chase says nothing, not even when the iPad is unlocked", async () => {
+  const s = open();
+  await hear(s, 'mercury', 2);
+  await play(s, 4);
+  parentReads = true;
+  globalThis.__sayLog = [];
+  await away(s, 60);
+  await play(s, 30);
+  parentReads = false;
+  assert.deepEqual(globalThis.__sayLog, []);
+  s.exit();
+});
+
+test('at the first stop of a trip Chase says one line more, and the picture runs on under it', async () => {
+  getSession().visited = {};
+  const s = open();
+  heard = [];
+  await land(s, 'comet');
+  await pictureIn(s, 6);
+  await play(s, 1.5);
+  const comet = () => place(ball(s, 'comet')[0]);
+  for (let i = 0, last = comet(); i < 100; i++) {
+    await play(s, 0.05, 0.05);
+    assert.ok(comet().distanceTo(last) < 0.2 * LAYOUTS.landscape.comet.r, `the comet jumps ${i * 0.05} s later`);
+    last = comet();
+  }
+  assert.deepEqual(heard.map((h) => h.line), [...SPACE_FACTS.comet.slice(0, 2), ...SPACE_LINES.more]);
+  s.exit();
+});
+
+test('the card shows the fact she hears, after each tap on the arrow', async () => {
+  const s = open();
+  for (const kind of ['sun', 'moon']) {
+    await land(s, kind);
+    for (let fact = 1; fact < SPACE_FACTS[kind].length; fact++) {
+      if (fact > 1) await next();
+      await play(s, 4);
+      assert.equal(SPACE_FACTS[kind][__card], heard.at(-1).line, `${kind} ${fact}`);
+    }
+    __hud.onBack();
+    await play(s, 1.5);
+  }
+  s.exit();
+});
+
+test("the rocket waits beside the Sun, but not in the Sun's picture", async () => {
+  const s = open(), rocket = () => seen(s.rocket).size > 0;
+  await land(s, 'sun');
+  assert.ok(rocket());
+  await next();
+  await play(s, 2);
+  assert.ok(!rocket(), 'it stands among the orbits');
+  await next();
+  assert.ok(rocket(), 'it does not come back');
+  s.exit();
+});
+
 test('a picture comes with its fact and leaves with it', async () => {
   const s = open();
   for (const kind of ROAD_ORDER) {
@@ -293,7 +353,7 @@ test('tapping fast from the Sun to Neptune and hearing facts again never leaves 
 });
 
 test('eight planets circle the Sun in their order, all the same way, the inner ones faster', () => {
-  for (const [kind, fact] of [['sun', 2], ['mercury', 3], ['neptune', 1]]) {
+  for (const [kind, fact] of ORBITS) {
     const { copies, at } = picture(kind, fact);
     assert.deepEqual(Object.keys(copies).filter((k) => k !== 'sun').sort(), [...PLANETS].sort());
     const far = Object.fromEntries(PLANETS.map((k) => [k, 0])), turned = { ...far };
@@ -315,6 +375,80 @@ test('eight planets circle the Sun in their order, all the same way, the inner o
   }
 });
 
+/** The three facts told over the orbits, and what a planet covers in them: its ball, the rings of Saturn and Uranus, and the white ring that marks it. */
+const ORBITS = [['sun', 2], ['mercury', 3], ['neptune', 1]];
+const WAYS = Array.from({ length: 36 }, (_, i) => [Math.cos(i * Math.PI / 18), Math.sin(i * Math.PI / 18)]);
+/** The white ring round the planet the fact is about: none round the others. */
+function markOf(planet) {
+  let art = planet;
+  while (!art.parent.userData.move) art = art.parent;
+  return art.parent.children.filter((o) => o.isMesh && o.visible && o.position.length() > 0 && o.position.distanceTo(art.position) < 0.001);
+}
+/** How far a planet reaches on the screen in each of 36 directions, in css px. */
+function reach(planet) {
+  const px = (p) => { p.project(camera); return [(1 + p.x) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+  const middle = place(planet), edge = middle.clone().add(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(across(planet) / 2));
+  const [x, y] = px(middle), r = px(edge)[0] - x, ring = [...planet.parent.children.filter((o) => o !== planet), ...markOf(planet)].flatMap(spots).map(px);
+  return WAYS.map(([a, b]) => ring.reduce((most, [u, v]) => Math.max(most, u * a + v * b), x * a + y * b + r));
+}
+/** The room between two planets on the screen, in css px: none when they touch or cover each other. */
+const room = (a, b) => WAYS.reduce((most, _, i) => Math.max(most, -b[(i + 18) % 36] - a[i]), -Infinity);
+
+test('no two planets touch on the screen for as long as she can watch, however she holds the iPad', async () => {
+  for (const screen of [SCREENS[0], SCREENS[2]]) {
+    hold(screen);
+    for (const [kind, fact] of ORBITS) {
+      const s = open();
+      await hear(s, kind, fact);
+      if (fact === 1) await pictureIn(s, 6);
+      await play(s, 1.5); // (the orbits have opened)
+      let watched = 1.5;
+      for (let touched = false; pictures(s); watched += 0.1) {
+        const planets = PLANETS.map((k) => reach(ball(s, k)[0]));
+        for (let i = 0; i < 8; i++) for (let j = 0; j < i; j++) assert.ok(room(planets[i], planets[j]) > 3, `${kind}, ${screen.w} x ${screen.h}: ${PLANETS[j]} and ${PLANETS[i]} touch at ${watched.toFixed(1)} s`);
+        if (!touched && watched > 16) { touched = true; for (const fn of [...touches]) fn(); } // (a finger on the empty sky keeps the picture for 20 s more)
+        await play(s, 0.1);
+      }
+      assert.ok(watched > 35, `the map comes back after ${watched} s`);
+      s.exit();
+    }
+  }
+  hold(SCREENS[0]);
+});
+
+test('planets that meet later pass in front of each other, never through', () => {
+  const kinds = Object.fromEntries(PLANETS.map((k) => {
+    const art = makeSpacePlace(k, new THREE.Quaternion(), 1), ring = art.userData.spinner.parent.children.find((o) => o.geometry.type === 'RingGeometry');
+    art.updateMatrixWorld(true);
+    return [k, ring && { r: ring.geometry.parameters.outerRadius, out: new THREE.Vector3(0, 0, 1).transformDirection(ring.matrixWorld), rim: spots(ring).filter((p) => p.length() > ring.geometry.parameters.outerRadius - 0.01) }];
+  }));
+  const v = new THREE.Vector3(), w = new THREE.Vector3();
+  /** The ring of a cuts the ball of b. to: from the middle of a to the middle of b. */
+  const ringInBall = (a, b, to) => {
+    const ring = kinds[a.k];
+    if (!ring) return false;
+    const off = to.dot(ring.out), far = Math.sqrt(Math.max(0, to.lengthSq() - off * off));
+    return Math.hypot(off, Math.max(0, far - ring.r * a.size)) < b.size;
+  };
+  /** The rim of the ring of a goes through the ring of b. */
+  const rimInRing = (a, b, to) => kinds[a.k] && kinds[b.k] && kinds[a.k].rim.some((p, i, rim) => {
+    const one = v.copy(p).multiplyScalar(a.size).sub(to), two = w.copy(rim[(i + 1) % rim.length]).multiplyScalar(a.size).sub(to), out = kinds[b.k].out;
+    return one.dot(out) * two.dot(out) < 0 && one.length() < kinds[b.k].r * b.size;
+  });
+  for (const [kind, fact] of ORBITS) {
+    const { copies, at } = picture(kind, fact);
+    for (let t = 1.4; t < 600; t += 0.1) {
+      const where = at(t), all = PLANETS.map((k) => ({ k, at: where[k], size: copies[k].scale.x }));
+      for (const a of all) for (const b of all) {
+        const far = a.at.distanceTo(b.at);
+        if (a === b || far > 2.1 * (a.size + b.size)) continue;
+        const to = b.at.clone().sub(a.at);
+        assert.ok(far > a.size + b.size && !ringInBall(a, b, to) && !rimInRing(a, b, to), `${kind}: ${a.k} goes through ${b.k} at ${t.toFixed(1)} s`);
+      }
+    }
+  }
+});
+
 test('the Earth turns all the way round, to the east, and its Moon goes the same way', async () => {
   const s = open(), ball = s.bodies.earth.userData.spinner;
   await land(s, 'earth');
@@ -331,6 +465,18 @@ test('the Earth turns all the way round, to the east, and its Moon goes the same
     const { at } = picture(kind, 2);
     assert.ok(at(1).moon.cross(at(1.5).moon).y > 0, `${kind}: a moon goes clockwise`);
   }
+});
+
+test('planets turn to the east, but Venus to the west and Uranus on its side', async () => {
+  const s = open(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(s.face);
+  for (const kind of PLANETS.filter((k) => k !== 'jupiter')) { // (it sways, so that the storm stays in view)
+    const globe = s.bodies[kind].userData.spinner, from = globe.rotation.y;
+    await play(s, 0.5);
+    const north = new THREE.Vector3(0, Math.sign(globe.rotation.y - from), 0).applyQuaternion(globe.parent.getWorldQuaternion(new THREE.Quaternion()));
+    const leans = north.angleTo(up) * 180 / Math.PI;
+    assert.ok(kind === 'uranus' ? Math.abs(leans - 98) < 2 : kind === 'venus' ? leans > 140 : leans < 45, `${kind} leans by ${leans} degrees`);
+  }
+  s.exit();
 });
 
 test('Jupiter is 11 times as wide as the Earth beside it', async () => {
@@ -384,26 +530,31 @@ test('one rock comes down from outside on Mercury and leaves one crater where it
   s.exit();
 });
 
-test('among the orbits the Sun is by far the largest, and Mercury never touches it', async () => {
-  for (const [kind, fact] of [['sun', 2], ['mercury', 3], ['neptune', 1]]) {
-    const s = open();
-    await hear(s, kind, fact);
-    if (fact === 1) await pictureIn(s, 6);
-    await play(s, 2);
-    const [sun] = ball(s, 'sun'), [mercury] = ball(s, 'mercury'), wide = across(sun);
-    assert.ok(wide > 2 * across(ball(s, 'jupiter')[0]), `${kind}: the Sun is ${wide / across(ball(s, 'jupiter')[0])} times as wide as Jupiter`);
-    assert.ok(wide > across(ball(s, 'saturn')[0].parent), `${kind}: Saturn with its rings is wider than the Sun`);
-    for (let t = 2; t < 16; t += 0.25) {
-      await play(s, 0.25, 0.25);
-      const flat = (o) => place(o).project(camera).setZ(0).multiply(new THREE.Vector3(camera.aspect, 1, 0)), size = (o) => { const b = box(o); return (b.bottom - b.top) / innerHeight; };
-      assert.ok(flat(mercury).distanceTo(flat(sun)) > size(sun) + size(mercury), `${kind} ${t} s: Mercury touches the Sun`);
+test('among the orbits the Sun is by far the largest, and nothing touches it, not even the ring round Mercury', async () => {
+  for (const screen of [SCREENS[0], SCREENS[2]]) {
+    hold(screen);
+    for (const [kind, fact] of ORBITS) {
+      const s = open();
+      await hear(s, kind, fact);
+      if (fact === 1) await pictureIn(s, 6);
+      await play(s, 2);
+      const [sun] = ball(s, 'sun'), [mercury] = ball(s, 'mercury'), wide = across(sun);
+      assert.ok(wide > 2 * across(ball(s, 'jupiter')[0]), `${kind}: the Sun is ${wide / across(ball(s, 'jupiter')[0])} times as wide as Jupiter`);
+      assert.ok(wide > across(ball(s, 'saturn')[0].parent), `${kind}: Saturn with its rings is wider than the Sun`);
+      for (let t = 2; t < 16; t += 0.25) {
+        await play(s, 0.25, 0.25);
+        const px = (o) => { const b = box(o); return { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2, r: (b.bottom - b.top) / 2 }; };
+        const a = px(sun), b = px(markOf(mercury)[0] ?? mercury), free = Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r;
+        assert.ok(free > 1.5, `${kind}, ${screen.w} x ${screen.h}, ${t} s: Mercury is ${free.toFixed(1)} px from the Sun`);
+      }
+      s.exit();
     }
-    s.exit();
   }
+  hold(SCREENS[0]);
 });
 
 test('a white ring marks the planet the fact is about, and none at the Sun', async () => {
-  for (const [kind, fact] of [['sun', 2], ['mercury', 3], ['neptune', 1]]) {
+  for (const [kind, fact] of ORBITS) {
     const { show, at } = picture(kind, fact);
     for (const t of [2, 7]) {
       const where = at(t), rings = show.children.filter((o) => o.isMesh && o.visible && o.position.length() > 0);
@@ -444,7 +595,12 @@ test('the Moon by day: a blue sky fills the screen, and the Moon is above the ho
     assert.ok(sky && sky.material.opacity > 0.95, `${screen.w}: the stars show through`);
     assert.ok(sky.geometry.attributes.color.getZ(0) > 1.5 * sky.geometry.attributes.color.getX(0), 'it is not blue');
     const house = parts(s).filter((o) => o.parent.userData.home);
-    assert.ok(house.length && box(ball(s, 'moon')[0]).bottom < box(...house).top, `${screen.w}: the Moon is not above the house`);
+    const [moon] = ball(s, 'moon'), { color } = moon.geometry.attributes, blue = sky.geometry.attributes.color;
+    assert.ok(house.length && box(moon).bottom < box(...house).top, `${screen.w}: the Moon is not above the house`);
+    for (let i = 0; i < color.count; i++) { // (what she sees there: the Moon, and the sky through it)
+      const solid = moon.material.transparent ? color.getW(i) : 1;
+      assert.ok(color.getX(i) * solid + blue.getX(0) * (1 - solid) >= blue.getX(0) && color.getZ(i) * solid + blue.getZ(0) * (1 - solid) >= blue.getZ(0), 'a part of the Moon is darker than the sky');
+    }
     s.exit();
   }
   hold(SCREENS[0]);
@@ -456,6 +612,11 @@ test('ice and rocks fill the rings of Saturn; a block of ice stops beside a hous
   await play(s, 4);
   const [pieces, ...others] = parts(s);
   assert.ok(pieces.isInstancedMesh && pieces.count > 100 && !others.length, 'not the ring pieces');
+  const ring = [...seen(s.bodies.saturn)].find((o) => o.geometry?.type === 'RingGeometry'), at = new THREE.Matrix4();
+  for (let i = 0; i < pieces.count; i++) {
+    pieces.getMatrixAt(i, at);
+    assert.ok(Math.abs(ring.worldToLocal(new THREE.Vector3().setFromMatrixPosition(at.premultiply(pieces.matrixWorld))).z) < 0.1 * LAYOUTS.landscape.saturn.r, 'a piece lies outside the rings');
+  }
   await next();
   await play(s, 4);
   const house = parts(s).filter((o) => o.parent.userData.home), ice = parts(s).filter((o) => !house.includes(o));
@@ -504,6 +665,10 @@ test("Neptune's wind blows against its turn", async () => {
   await play(s, 1);
   const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(globe.parent.getWorldQuaternion(new THREE.Quaternion())), arm = (o) => spots(o)[400].sub(stop.position);
   const streaks = parts(s), all = [globe, ...streaks], from = all.map(arm);
+  for (const streak of streaks) {
+    const heights = spots(streak).map((p) => p.sub(stop.position).dot(axis) / LAYOUTS.landscape.neptune.r);
+    assert.ok(Math.max(...heights) - Math.min(...heights) < 0.1, 'a wind does not blow along the stripes');
+  }
   await play(s, 0.05, 0.05);
   const [planet, ...wind] = all.map((o, i) => from[i].clone().cross(arm(o)).dot(axis));
   assert.ok(planet > 0 && wind.length && wind.every((w) => w < 0), `${planet} ${wind}`);
@@ -551,6 +716,23 @@ test('every picture stays on the screen, between the name and the card, however 
       __hud.onBack();
       await play(s, 1.5);
     }
+    s.exit();
+  }
+  hold(SCREENS[0]);
+});
+
+test('she turns the iPad in the middle of a picture, and it still fits', async () => {
+  for (const [from, to] of [[SCREENS[0], SCREENS[2]], [SCREENS[2], SCREENS[0]]]) {
+    hold(from);
+    const s = open();
+    await hear(s, 'mercury', 3);
+    await play(s, 3);
+    hold(to);
+    look(s);
+    await play(s, 0.2);
+    const b = box(...parts(s)), say = `${from.w} to ${to.w}: ${JSON.stringify(b)}`;
+    assert.ok(b.left >= 0 && b.right <= to.w && b.top >= to.row && b.bottom <= to.card, say);
+    assert.ok(b.right - b.left > 0.75 * to.w, `${say}: it stays small`);
     s.exit();
   }
   hold(SCREENS[0]);

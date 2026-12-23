@@ -11,7 +11,7 @@ globalThis.window = { addEventListener: noop, removeEventListener: noop };
 globalThis.location = { search: '' };
 globalThis.innerWidth = 1180;
 globalThis.innerHeight = 820;
-globalThis.document = { createElement() {
+globalThis.document = { querySelector: () => null, createElement() {
   const canvas = { width: 0, height: 0 };
   const ctx = new Proxy({ canvas, createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }), measureText: () => ({ width: 30 }) }, { get: (o, k) => k in o ? o[k] : noop });
   canvas.getContext = () => ctx;
@@ -194,6 +194,23 @@ test('the boat visits every look-only stop, starts the sea missions, comes back,
   assert.equal(s.state, 'returning');
   s.exit();
   assert.equal(getSession().visited.port, 1);
+});
+
+test("a locked iPad at sea: Chase says the line of the stop again, but not over the grown-ups' page", async () => {
+  const s = new Bay({ hub() {} });
+  s.enter(); s.collect(); frame(s);
+  await s.tapStop('seal'); frame(s);
+  globalThis.__lines = [];
+  s.resumed(1000);
+  assert.deepEqual(globalThis.__lines, ['Foka odpoczywa na kamieniu.']);
+  const closed = document.querySelector;
+  document.querySelector = (q) => (q === '.parent-view' ? {} : null);
+  s.resumed(1000);
+  s.idleAt = performance.now() - 1; frame(s);
+  await flush();
+  document.querySelector = closed;
+  assert.equal(globalThis.__lines.length, 1);
+  s.exit();
 });
 
 test('the pier launch boards the crew, waits for the horn and then reaches the map', async () => {
