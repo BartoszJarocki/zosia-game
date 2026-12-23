@@ -159,7 +159,8 @@ export class TelescopeMission extends Mission {
   round(r) {
     return new Promise((resolve) => {
       const session = getSession();
-      const recall = r === this.rounds - 1 ? visitQuestion(this.L, session.visited, session.asked) : null;
+      // (easyMix: she seems tired, so nothing about visits, which may be new to her)
+      const recall = r === this.rounds - 1 && !this.easyMix ? visitQuestion(this.L, session.visited, session.asked) : null;
       const ask = recall?.ask ?? this.L.ask;
       const skill = ask === 'order' ? 'sequence' : 'space';
       const q = recall ?? questionFor(this.L, this.pick(skill, itemsFor(this.L)));

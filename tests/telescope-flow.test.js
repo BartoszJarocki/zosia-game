@@ -63,6 +63,7 @@ const { SPACE_FACTS, T } = await import('../src/lang/pl.js');
 const { PLACES } = await import('../src/places.js');
 const { learning } = await import('../src/learning/events.js');
 const { startSession, getSession } = await import('../src/session/session.js');
+const { noteEvent } = await import('../src/session/director.js');
 const { suggestNext } = await import('../src/session/director.js');
 const { optimizeScene } = await import('../src/fx/optimize.js');
 const flush = () => new Promise(setImmediate);
@@ -414,6 +415,53 @@ test('a place she visited but was already asked about gives way to one she was n
   assert.equal(s.last, 'mars');
   await answer(s, round);
   stop(s);
+});
+
+/** A whole run with every right answer tapped. Returns what was asked about, question by question. */
+async function playRun(level, before = () => {}) {
+  CONFIG.level = level;
+  globalThis.__lines = [];
+  globalThis.__held = false;
+  const s = new TelescopeMission({ home() {}, startMission() {} });
+  before(s);
+  s.enter(); s.collect();
+  const asked = [], rounds = new Set();
+  for (let step = 0; step < 250 && !globalThis.__celebration; step++) {
+    const right = s.choices.find((o) => o.userData.place === s.last && o.userData.onTap);
+    if (right) {
+      if (!rounds.has(s.roundIndex)) { rounds.add(s.roundIndex); asked.push(s.last); }
+      await right.userData.onTap();
+    }
+    s.update(0.05, step * 0.05);
+    await flush();
+  }
+  assert.ok(globalThis.__celebration, 'the run ends');
+  stop(s);
+  return asked;
+}
+
+const QUICK = { correct: true, mission: 'telescope', latencyMs: 1500, assistLevel: 0 };
+const LOST = [{ correct: false, errorType: 'timeout' }, { correct: false, errorType: 'overTap' }, { correct: false, errorType: 'overTap' }, { ...QUICK, latencyMs: 90000, assistLevel: 3 }];
+/** A sitting in which she has slowed right down: the game is about to say "Jeszcze tylko jedno!". */
+const worn = () => {
+  for (let i = 0; i < 4; i++) noteEvent(getSession(), QUICK);
+  for (let i = 0; i < 5; i++) for (const ev of LOST) noteEvent(getSession(), ev);
+};
+
+test('once she seems tired the last question is one the table gives, not one about a visit', async () => {
+  for (const [state, tire, rounds] of [['very tired', worn, 2], ['wound down earlier', () => { getSession().endedEarly = true; }, 5]]) {
+    startSession();
+    getSession().visited = { neptune: 1 };
+    tire();
+    const asked = await playRun(4); // (Neptune is not in level 4's pool: only a visit could ask about it)
+    assert.equal(asked.length, rounds, state);
+    assert.ok(!asked.includes('neptune'), `${state}: ${asked}`);
+    assert.ok(!globalThis.__lines.includes('Która planeta jest najdalej od Słońca?'), state);
+    assert.equal(globalThis.__lines.includes(T.oneMore()[0]), state === 'very tired');
+  }
+  startSession();
+  getSession().visited = { neptune: 1 };
+  assert.equal((await playRun(4)).at(-1), 'neptune', 'rested, she is asked about it');
 });
 
 test('every telescope level completes with the real picker, progress, session and base celebration', async () => {
