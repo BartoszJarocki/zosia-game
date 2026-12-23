@@ -41,10 +41,10 @@ const PAW_BASE = 1.5; // the paw is this much bigger than its star
 
 // Letter games on the left, number games on the right.
 const LAYOUT = {
-  // (the two far places are at the top of the screen, where the badge shelf is. Their paw sits below them. A tall
-  // screen has room beside the rocket, so there it stays close)
-  rocket: { at: [-6, -19], via: [[-2.6, -1.8], [-5, -4.6], [-6.6, -10]], marker: [-6, 7, -19], starSize: 2, hit: [3.2, 5.5], pawAt: [-1, -11.5], pawTall: [-4.4, -1.6] },
-  harbour: { at: [10.8, -23.1], via: [[2.6, -1.8], [5.2, -5.2], [7.6, -10.4], [9.4, -16.5]], marker: [10.8, 6.4, -23.1], starSize: 2, hit: [4.2, 4], pawAt: [-2, -12] },
+  // (the paw must read as pointing at its own place, and the badge shelf takes the top left. A wide screen has room for
+  // the rocket's paw on the grass left of the rocket, a little smaller: [x, y, size])
+  rocket: { at: [-6, -19], via: [[-2.6, -1.8], [-5, -4.6], [-6.6, -10]], marker: [-6, 7, -19], starSize: 2, hit: [3.2, 5.5], pawAt: [-2.9, -4.1, 3.2], pawTall: [-4.4, -1.6] },
+  harbour: { at: [10.8, -23.1], via: [[2.6, -1.8], [5.2, -5.2], [7.6, -10.4], [9.4, -16.5]], marker: [10.8, 6.4, -23.1], starSize: 2, hit: [4.2, 4], pawAt: [-3.4, -1], pawTall: [-3.1, -1] },
   letters: { at: [-15, -3] },
   balloons: { at: [-13.5, 8], pawAt: [3, -0.7] },
   name: { at: [-5.5, 14.5] },
@@ -331,14 +331,14 @@ export class Hub extends Stage {
   highlight({ marker, paw: { size, at: wide, tall = wide } }) {
     this.focus = marker;
     const paw = new THREE.Sprite(new THREE.SpriteMaterial({ map: pawTexture(), transparent: true, depthTest: false, depthWrite: false }));
-    paw.scale.setScalar(size);
     paw.renderOrder = 6; // (always whole: nothing on the island stands in front of it)
     marker.add(paw);
     const at = new THREE.Vector3();
     let next = 0.6;
     this.onUpdate((dt, t) => {
-      const [x, y] = portrait() ? tall : wide;
-      paw.position.set(x, y + Math.abs(Math.sin(t * 4.5)) * size * 0.24, 0);
+      const [x, y, scale = size] = portrait() ? tall : wide;
+      paw.scale.setScalar(scale);
+      paw.position.set(x, y + Math.abs(Math.sin(t * 4.5)) * scale * 0.24, 0);
       paw.material.opacity = this.asleep ? 0 : 1;
       if (t < next || this.busy || this.asleep) return;
       next = t + 2.4;
