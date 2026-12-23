@@ -202,14 +202,16 @@ export function placeLabel({ runs = 0, starts = 0, older = false }) {
 /**
  * One mission for the grown-ups. saved: its record { level, good, lastAcc } (progress.js; may be missing),
  * runs: badges earned, starts: times she went in (progress.getVisited), older: the save predates start records,
- * need: good runs per level, gentle: is the next run gentler (progress.assistFor).
+ * need: good runs per level, gentle: is the next run gentler (progress.assistFor), gated: is the next level's gate
+ * still closed (levels/gate.js). Behind a gate her good runs stay counted. Else a count already full (a level added
+ * above a saved top) still wants one more run.
  */
-export function missionStatus({ level = 1, max = 1, good = 0, lastAcc = null, runs = 0, starts = 0, older = false, need = 2, gentle = false }) {
+export function missionStatus({ level = 1, max = 1, good = 0, lastAcc = null, runs = 0, starts = 0, older = false, need = 2, gentle = false, gated = false }) {
   const top = level >= max;
   return {
     level, max, top, gentle,
     played: placeLabel({ runs, starts, older }),
-    next: top ? 'top level' : `${Math.min(good, need)} of ${need} good runs to the next star`,
+    next: top ? 'top level' : `${Math.min(good, gated ? need : need - 1)} of ${need} good runs to the next star`,
     last: runs && lastAcc != null ? `last run ${Math.round(lastAcc * 100)}% right first time` : null,
   };
 }

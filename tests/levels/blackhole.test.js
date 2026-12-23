@@ -10,13 +10,14 @@ import { T, HOME_TASKS, allSegments } from '../../src/lang/pl.js';
 const md = readFileSync(new URL('../../GAME.md', import.meta.url), 'utf8');
 const { levels, letterSets, errors } = parseGame(md, { childName: 'Zosia' });
 
-test('Black Hole table has the four specified levels', () => {
+test('Black Hole table has the five specified levels', () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(levels.blackhole, [
     { types: ['drop', 'away'], drop: [1, 3], away: [2, 3], fall: [1, 1], auto: true, slots: true, rounds: 4 },
     { types: ['drop', 'away'], drop: [1, 4], away: [3, 4], fall: [1, 2], auto: true, slots: false, rounds: 4 },
     { types: ['drop', 'away'], drop: [2, 6], away: [3, 5], fall: [1, 2], auto: false, slots: false, rounds: 4 },
     { types: ['drop', 'away'], drop: [3, 8], away: [4, 6], fall: [1, 3], auto: false, slots: false, rounds: 4 },
+    { types: ['drop', 'away'], drop: [4, 9], away: [5, 7], fall: [2, 4], auto: false, slots: false, rounds: 4 },
   ]);
 });
 
@@ -32,7 +33,7 @@ test('every level takes away twice and ends on an automatic drop', () => {
 });
 
 test('taking away always leaves at least one, within the level\'s numbers', () => {
-  assert.deepEqual(levels.blackhole.map(leftNumbers), [[1, 2], [1, 2, 3], [1, 2, 3, 4], [1, 2, 3, 4, 5]]);
+  assert.deepEqual(levels.blackhole.map(leftNumbers), [[1, 2], [1, 2, 3], [1, 2, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]);
   for (const level of levels.blackhole) for (const left of leftNumbers(level)) for (const random of [() => 0, () => 0.5, () => 0.999]) {
     const { was, fell } = takeAway(level, left, random);
     assert.equal(was - fell, left);
@@ -100,9 +101,9 @@ test('pebble forms from 1 to 10 and every sentence reach the voice list', () => 
     T.blackholeTooFew, T.blackholeTooMany, T.blackholeLeft, T.blackholeDone].flatMap((f) => f()), lines);
   assert.equal(HOME_TASKS.blackhole, 'Policz z mamą kamyki na spacerze!');
   const recorded = allSegments(levels, letterSets.ALL);
-  for (const line of [...prompts, ...short, ...lines, 'Jeden wpadł.', 'Dwa wpadły.', 'Trzy wpadły.', 'Policz z mamą kamyki na spacerze!']) {
+  for (const line of [...prompts, ...short, ...lines, 'Jeden wpadł.', 'Dwa wpadły.', 'Trzy wpadły.', 'Cztery wpadły.', 'Policz z mamą kamyki na spacerze!']) {
     assert.ok(recorded.includes(line), line);
     assert.doesNotMatch(line, /zjada|połyka|znika na zawsze/i);
   }
-  assert.ok(!recorded.includes('Cztery wpadły.'), 'only the falls a level uses are recorded');
+  assert.ok(!recorded.includes('Pięć wpadło.'), 'only the falls a level uses are recorded');
 });

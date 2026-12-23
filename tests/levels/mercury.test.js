@@ -1,6 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { craterCells, craterMax, craterChoices, nearFromLevel } from '../../src/levels/mercury.js';
+import { parseGame } from '../../src/levels/parse.js';
+
+const md = readFileSync(new URL('../../GAME.md', import.meta.url), 'utf8');
+
+test('Mercury level rows parse to the specified literal settings', () => {
+  const { levels, errors } = parseGame(md, { childName: 'Zosia' });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(levels.mercury, [
+    { craters: [1, 3], show: 'stay', labels: 'both', choices: 3, rounds: 3 },
+    { craters: [1, 4], show: 'stay', labels: 'both', choices: 3, rounds: 3 },
+    { craters: [1, 4], show: 'flash', labels: 'both', choices: 3, rounds: 3 },
+    { craters: [2, 5], show: 'flash', labels: 'numeral', choices: 3, rounds: 3 },
+    { craters: [3, 6], show: 'flash', labels: 'numeral', choices: 4, rounds: 3 },
+    { craters: [4, 6], show: 'flash', labels: 'numeral', choices: 4, rounds: 4 },
+  ]);
+});
 
 test('craters are laid out like the dots on a die', () => {
   assert.deepEqual(craterCells(1), [4]);

@@ -47,6 +47,7 @@ registerHooks({ load(url, context, next) {
     const lines = [s].flat();
     globalThis.__moonLines.push(...lines);
     if (lines.includes(globalThis.__holdMoonLine)) await new Promise(r => { globalThis.__finishMoonLine = r; });
+    return lines.includes(globalThis.__cutMoonLine) ? [] : lines; // (what was heard to its end, as audio.js resolves it)
   }; export const hush = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `export const badges = { get: () => ({}), add: kind => ({ [kind]: 1 }) };
     export const bubble = () => {}; export const hideBubble = () => {}; export const setProgress = () => {};
@@ -62,7 +63,7 @@ const { MoonMission } = await import('../src/scenes/moon.js');
 const { LEVELS } = await import('../src/levels/data.js');
 const { optimizeScene } = await import('../src/fx/optimize.js');
 const { scoreRun } = await import('../src/progress/levelup.js');
-const { T } = await import('../src/lang/pl.js');
+const { T, PRAISE } = await import('../src/lang/pl.js');
 const flush = () => new Promise(setImmediate);
 const jumper = s => s.tappables.find(o => o.userData.jumper);
 const flag = s => s.tappables.find(o => o.userData.done);
@@ -157,6 +158,93 @@ test('the last landing number finishes before an automatic round praises her', a
   s.alive = false; s.exit();
 });
 
+test('after her first footprints of a visit Chase tells the Moon fact in place of praise, and they stay until it is said', async () => {
+  const s = await build(3, 1);
+  const fact = T.moonFact()[0];
+  const jumpThenFlag = async () => { await jumper(s).userData.onTap(); await flag(s).userData.onTap(); };
+  let from = globalThis.__moonLines.length, over = false;
+  globalThis.__holdMoonLine = fact;
+  const first = s.jumpRound(false).then(() => { over = true; });
+  await jumpThenFlag();
+  await flush();
+  assert.equal(globalThis.__moonLines.at(-1), fact);
+  assert.equal(over, false, 'the round waits, so the footprints are still there');
+  assert.equal(prints(s).length, 1);
+  globalThis.__holdMoonLine = null;
+  globalThis.__finishMoonLine();
+  await first;
+  assert.ok(!globalThis.__moonLines.slice(from).some((l) => PRAISE.includes(l)), 'the fact stands in for the praise');
+
+  from = globalThis.__moonLines.length;
+  for (const p of s.prints) p.removeFromParent();
+  s.prints = [];
+  const second = s.jumpRound(false);
+  await jumpThenFlag();
+  await second;
+  const said = globalThis.__moonLines.slice(from);
+  assert.ok(!said.includes(fact), 'once a visit');
+  assert.ok(said.some((l) => PRAISE.includes(l)), 'then praise as before');
+  s.alive = false; s.exit();
+});
+
+/** One jump round, jumped and handed in: what Chase said in it. The footprints of the last one are cleared first. */
+const jumpRoundLines = async (s) => {
+  for (const p of s.prints) p.removeFromParent();
+  s.prints = [];
+  const from = globalThis.__moonLines.length;
+  const round = s.jumpRound(false);
+  await jumper(s).userData.onTap();
+  await flag(s).userData.onTap();
+  await round;
+  return globalThis.__moonLines.slice(from);
+};
+const praised = (lines) => lines.some((l) => PRAISE.includes(l));
+
+test('a Moon fact that was cut off comes again after her next footprints, until she has heard it whole', async (t) => {
+  t.after(() => { globalThis.__cutMoonLine = null; });
+  const s = await build(3, 1);
+  const fact = T.moonFact()[0];
+  globalThis.__cutMoonLine = fact;
+  assert.ok((await jumpRoundLines(s)).includes(fact));
+  globalThis.__cutMoonLine = null;
+  assert.ok((await jumpRoundLines(s)).includes(fact), 'she has not heard it yet');
+  const third = await jumpRoundLines(s);
+  assert.ok(!third.includes(fact) && praised(third), 'heard once: then praise');
+  s.alive = false; s.exit();
+});
+
+test('a Moon fact whose clip never comes does not stop the game, and is not waited for a second time', async (t) => {
+  t.after(() => { globalThis.__holdMoonLine = null; });
+  const s = await build(3, 1);
+  globalThis.__holdMoonLine = T.moonFact()[0];
+  let over = false;
+  const first = jumpRoundLines(s).then(() => { over = true; });
+  await flush();
+  const frames = async (seconds) => { for (let i = 0; i < seconds * 10; i++) s.update(0.1, i * 0.1); await flush(); };
+  await frames(5);
+  assert.equal(over, false, 'a slow clip is still waited for');
+  await frames(5);
+  assert.equal(over, true, 'the round ends');
+  await first;
+  const next = await jumpRoundLines(s); // (with no frames: it would hang here if she were made to wait again)
+  assert.ok(!next.includes(T.moonFact()[0]) && praised(next));
+  s.alive = false; s.exit();
+});
+
+test('the longest row a level asks for can be jumped and handed in', async () => {
+  for (let level = 1; level <= LEVELS.moon.length; level++) {
+    const n = LEVELS.moon[level - 1].jump[1];
+    const s = await build(level, n);
+    const round = s.jumpRound(false);
+    for (let i = 0; i < n; i++) await jumper(s).userData.onTap();
+    assert.equal(prints(s).length, n, `level ${level}: ${n} jumps`);
+    await flag(s).userData.onTap();
+    assert.equal(s.phase, 'solved');
+    await round;
+    s.alive = false; s.exit();
+  }
+});
+
 test('howMany jumps are silent, touch counting is distinct, and a numeral answer is scored', async () => {
   const s = await build(2);
   const linesBefore = globalThis.__moonLines.length;
@@ -194,8 +282,8 @@ const screenWidth = (s, object, width, height) => {
   return { px: (Math.max(...xs) - Math.min(...xs)) * width / 2, left: Math.min(...xs), right: Math.max(...xs) };
 };
 
-test('footprints are big enough to tap and count: at least 70 px wide on both iPads for every count a level asks, and always on screen', async () => {
-  for (const [level, jump, howMany] of [[1, 3, 3], [2, 4, 4], [3, 5, 5], [4, 7, 6]]) {
+test('footprints are big enough to tap and count: 70 px wide on both iPads, a little less for a row of eight, and always on screen', async () => {
+  for (const [level, jump, howMany] of [[1, 3, 3], [2, 4, 4], [3, 5, 5], [4, 7, 6], [5, 9, 8]]) {
     for (const [width, height] of [[1180, 820], [820, 1180]]) {
       const s = await build(level, howMany);
       s.L = { ...s.L, slots: true };
@@ -204,7 +292,7 @@ test('footprints are big enough to tap and count: at least 70 px wide on both iP
       const widest = prints(s).map((p) => screenWidth(s, p, width, height));
       assert.equal(widest.length, howMany);
       for (const w of widest) {
-        assert.ok(w.px >= 70, `level ${level}, ${howMany} footprints at ${width}x${height}: ${w.px.toFixed(0)} px`);
+        assert.ok(w.px >= (howMany < 8 ? 70 : 64), `level ${level}, ${howMany} footprints at ${width}x${height}: ${w.px.toFixed(0)} px`); // (eight share the row: 65 px on the small iPad held upright)
         assert.ok(w.left > -1 && w.right < 1, 'on screen');
       }
       s.blocks.find((b) => b.userData.num === howMany).userData.onTap();
@@ -259,7 +347,7 @@ test('Moon has no shadows or point lights, keeps Chase large, and leaves room fo
 });
 
 test('every level runs through the real Mission loop to celebration and counts for the session', async () => {
-  for (let level = 1; level <= 4; level++) {
+  for (let level = 1; level <= LEVELS.moon.length; level++) {
     globalThis.__moonCelebration = null;
     const s = new MoonMission({ home() {}, startMission() {} });
     s.L = LEVELS.moon[level - 1]; s.rounds = s.L.rounds;

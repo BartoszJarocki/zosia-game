@@ -473,7 +473,7 @@ function crossCheck(kind, s, where, errors, { nameWords = {} } = {}) {
     if (s.types && !s.types.includes(action)) errors.push(`${where}: types needs ${action} for the easy last round`);
     if (s.types && s.rounds < s.types.length) errors.push(`${where}: every kind of round comes up each time, so rounds must be at least ${s.types.length}`);
   }
-  if (kind === 'stars' && s.order === 'twos' && s.stars?.[1] > 4) errors.push(`${where}: counting by twos reaches ${2 * s.stars[1]} with ${s.stars[1]} stars; at most 4 stars (the numeral is one digit)`);
+  if (kind === 'stars' && s.order === 'twos' && s.stars?.[1] > 5) errors.push(`${where}: counting by twos reaches ${2 * s.stars[1]} with ${s.stars[1]} stars; at most 5 stars (Chase's numbers stop at ten)`);
   if (kind === 'shallows') {
     if (s.mode === 'surprise' && s.things !== 'all') errors.push(`${where}: "surprise" needs things "all" (the big log and the little coin)`);
     if (s.mode === 'surprise' && s.rounds < 2) errors.push(`${where}: "surprise" needs at least 2 rounds (the big log and the little coin)`);

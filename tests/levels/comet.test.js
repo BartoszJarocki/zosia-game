@@ -18,11 +18,12 @@ test('Comet level rows parse to the specified literal settings', () => {
     { pool: letterSets.START, ask: 'name', targets: 2, total: 5, speed: [0.25, 0.4], similar: false, rounds: 3 },
     { pool: letterSets.MORE, ask: 'name', targets: 3, total: 6, speed: [0.3, 0.5], similar: false, rounds: 2 },
     { pool: letterSets.ALL, ask: 'name', targets: 3, total: 6, speed: [0.3, 0.5], similar: true, rounds: 2 },
+    { pool: letterSets.ALL, ask: 'name', targets: 4, total: 8, speed: [0.3, 0.5], similar: true, rounds: 2 },
   ]);
 });
 
 test('only the first Comet level shows the letter; the others only say it', () => {
-  assert.deepEqual(levels.comet.map((l) => l.ask), ['match', 'name', 'name', 'name']);
+  assert.deepEqual(levels.comet.map((l) => l.ask), ['match', 'name', 'name', 'name', 'name']);
 });
 
 test('a comet round has the targets plus the wrong letters from the pool', () => {
@@ -78,7 +79,7 @@ test('the asked letter\'s comets are as far apart round the loop as they can be,
       const plan = cometPlan(row, seeded(seed));
       const asked = plan.comets.slice(0, row.targets).map((c) => c.phase);
       for (let i = 0; i < asked.length; i++) for (let j = i + 1; j < asked.length; j++) {
-        assert.ok(ring(asked[i], asked[j]) >= 0.28, `level with ${row.targets} of ${row.total}: asked comets ${ring(asked[i], asked[j]).toFixed(2)} of a loop apart`);
+        assert.ok(ring(asked[i], asked[j]) >= Math.floor(row.total / row.targets) / row.total - 1e-9, `level with ${row.targets} of ${row.total}: asked comets ${ring(asked[i], asked[j]).toFixed(2)} of a loop apart`);
       }
     }
   }

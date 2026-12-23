@@ -155,6 +155,7 @@ test('a comet leaves past the left edge and comes in from the right edge: it nev
   for (const [w, h] of [[1180, 820], [1366, 1024], [820, 1180]]) {
     const s = await build(4);
     frame(s, w, h);
+    s.update(0, 0); // (they take their places for this shape of screen: turning it reframes the whole sky anyway)
     const hidden = (c) => {
       const box = visibleBox(c), p = new THREE.Vector3(), xs = [];
       for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) xs.push(p.set(x, y, z).project(camera).x);
@@ -167,14 +168,14 @@ test('a comet leaves past the left edge and comes in from the right edge: it nev
       const was = new Map(s.comets.map((c) => [c, hidden(c)]));
       s.update(0.1, i * 0.1);
       s.scene.updateMatrixWorld(true);
-      for (const c of s.comets) {
+      for (const c of s.comets) { // (7.3: up to 7 times the level's speed, in a lane whose way is a few percent longer)
         if (c.position.x > before.get(c)) {
           wraps.add(c);
           assert.ok(was.get(c) || c.position.x - before.get(c) > 5, `${w}x${h} step ${i}: a comet was still on screen when it jumped`);
           assert.ok(hidden(c), `${w}x${h} step ${i}: a comet turned up on screen`);
           const side = (c.position.x > 0) ? 'right' : 'left';
           assert.equal(side, 'right', 'it comes back from the right');
-        } else assert.ok(before.get(c) - c.position.x <= s.pace * 7 * 0.1 + 1e-6, `${w}x${h} step ${i}: a comet moved ${(before.get(c) - c.position.x).toFixed(2)} in one step`);
+        } else assert.ok(before.get(c) - c.position.x <= s.pace * 7.3 * 0.1 + 1e-6, `${w}x${h} step ${i}: a comet moved ${(before.get(c) - c.position.x).toFixed(2)} in one step`);
       }
     }
     assert.ok(wraps.size >= 4, `${w}x${h}: ${wraps.size} comets went round in a minute`);
@@ -213,4 +214,32 @@ test('every lane is below the speech bubble: the top lane\'s comets start a thir
     assert.ok(y >= share * h, `${w}x${h}: the top of the highest comet is ${y.toFixed(0)} px down, the bubble ends near ${(share * h).toFixed(0)}`);
   }
   s.alive = false; s.exit();
+});
+
+/** The gap between the two closest heads that are on screen, in px (under 0: they overlap). */
+function closestHeads(s, w, h) {
+  camera.updateMatrixWorld(true);
+  const heads = s.comets.map((c) => {
+    const depth = -c.position.clone().applyMatrix4(camera.matrixWorldInverse).z, p = c.position.clone().project(camera);
+    return { x: (p.x + 1) / 2 * w, y: (1 - p.y) / 2 * h, r: 0.58 * (h / 2) / (Math.tan(Math.PI * 21 / 180) * depth) };
+  }).filter((a) => a.x > -a.r && a.x < w + a.r);
+  let gap = Infinity;
+  for (let i = 0; i < heads.length; i++) for (let j = i + 1; j < heads.length; j++) {
+    gap = Math.min(gap, Math.hypot(heads[i].x - heads[j].x, heads[i].y - heads[j].y) - heads[i].r - heads[j].r);
+  }
+  return gap;
+}
+
+test('no two comet heads ever meet, at any level, however long a round lasts and whichever way the screen is held', async () => {
+  for (let level = 1; level <= LEVELS.comet.length; level++) for (let round = 0; round < 8; round++) {
+    const s = await build(level);
+    for (let i = 0; i < 3000; i++) { // five minutes of flying, the iPad turned every half minute
+      const [w, h] = Math.floor(i / 300) % 2 ? [1024, 1366] : [1366, 1024];
+      if (i % 300 === 0) frame(s, w, h);
+      s.glide(0.1, i * 0.1);
+      const gap = closestHeads(s, w, h);
+      if (gap < 0) assert.fail(`level ${level}, ${(i / 10).toFixed(0)} s at ${w}x${h}: two heads overlap by ${(-gap).toFixed(1)} px`);
+    }
+    s.alive = false; s.exit();
+  }
 });

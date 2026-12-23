@@ -193,3 +193,11 @@ test('the page explains the stars, the paws and the badges', async () => {
   const explain = html.match(/<p class="pv-never pv-explain">([\s\S]*?)<\/p>/)?.[1] || '';
   for (const word of ['stars', 'paw prints', 'badge']) assert.match(explain, new RegExp(word), word);
 });
+
+test('the next star: her good run stays counted behind a closed gate, and a level added above a saved top still wants one', async () => {
+  seed({ progress: { v: 8, age: 3.5, missions: { letters: { level: 7, good: 2, lastAcc: 1 }, mercury: { level: 5, good: 3, lastAcc: 1 } }, skills: {}, sessions: { count: 2, recent: [] }, visited: {}, world: null } });
+  const html = (await open()).page();
+  const card = (kind) => text(html.match(new RegExp(`<div class="pv-mission" data-kind="${kind}">[\\s\\S]*?</small>`))[0]);
+  assert.match(card('letters'), /Level 7 of 10 .* 1 of 1 good runs to the next star/);
+  assert.match(card('mercury'), /Level 5 of 6 .* 0 of 1 good runs to the next star/);
+});

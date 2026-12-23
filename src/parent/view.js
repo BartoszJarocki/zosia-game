@@ -7,6 +7,7 @@ import * as ui from '../ui.js';
 import { CONFIG, showLetter, wordChoices, chosenWords, chooseWord } from '../config.js';
 import { LEVELS, ALL_LETTERS, MISSION_INFO, STARTS, maxLevel } from '../levels/data.js';
 import { TARGET_SPEED } from '../levels/easier.js';
+import { meetsNeeds } from '../levels/gate.js';
 import { COMPARE_ITEMS, POSITION_ITEMS, SYLLABLE_ITEMS, FEW, sectionReports, overview, maxNumber, sessionStats, recentChanges, itemLabel, confusionLabel, neverAsked, missionStatus, solvedText, solvesHow } from './report.js';
 import { HOME_TASKS } from '../lang/pl.js';
 import { weekTaskKinds } from '../session/home-task.js';
@@ -51,7 +52,8 @@ function missionCards(got) {
   const saved = readSave()?.missions || {};
   const visited = getVisited(), older = getCountsFrom() != null;
   return KINDS().map((k) => {
-    const m = missionStatus({ level: levelFor(k), max: maxLevel(k), good: saved[k]?.good ?? 0, lastAcc: saved[k]?.lastAcc ?? null, runs: got[k] || 0, starts: visited[k] || 0, older, need: CONFIG.goodRunsPerLevel, gentle: assistFor(k) });
+    const gated = !meetsNeeds(getSkills(), k, LEVELS[k]?.[levelFor(k)]);
+    const m = missionStatus({ gated, level: levelFor(k), max: maxLevel(k), good: saved[k]?.good ?? 0, lastAcc: saved[k]?.lastAcc ?? null, runs: got[k] || 0, starts: visited[k] || 0, older, need: CONFIG.goodRunsPerLevel, gentle: assistFor(k) });
     return `<div class="pv-mission" data-kind="${k}"><span>${esc(MISSION_INFO[k]?.title || k)}</span>
       <span class="pv-stars">${'★'.repeat(m.level)}<i>${'★'.repeat(Math.max(0, m.max - m.level))}</i></span>
       <small>Level ${m.level} of ${m.max} · starts at ${startFor(k)} · ${esc(m.next)}</small>

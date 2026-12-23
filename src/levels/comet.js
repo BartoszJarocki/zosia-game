@@ -15,9 +15,10 @@ export function cometLetters({ targets, total, similar, alphabet }, target, pool
 
 /**
  * Where each comet starts, { lane, phase }, in the order of cometLetters (the asked letter's first): phase is how far
- * round the loop it is, 0 to 1. Every comet flies at one speed, so the spacing set here never changes. The comets
- * sit evenly round the loop and the asked letter's are as far from each other as they can be, so one is always in
- * reach. Two comets in one lane are half a loop apart or more, so they never touch.
+ * round the loop it is, 0 to 1, in time flown. The scene flies them all on one clock, so the spacing set here never
+ * changes. The comets sit evenly round the loop and the asked letter's are as far from each other as they can be, so one
+ * is always in reach. Even the closest two (an eighth of a loop) are further apart than a comet is wide, and two in one
+ * lane are half a loop apart or more, so no two ever touch.
  */
 export function cometPlan({ speed: [lo, hi], total, targets }, random = Math.random) {
   const lanes = shuffle(Array.from({ length: COMET_LANES }, (_, i) => i), random);
