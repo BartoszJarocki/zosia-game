@@ -39,7 +39,7 @@ registerHooks({ load(url, context, next) {
     export const animate = () => new Promise(() => {}), wait = () => new Promise(() => {}), hop = async () => {};
     export const shakeNo = () => {}, addSkyAndLights = () => {};
     ${stage}`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async () => {}, hush = () => {}, unlockAudio = () => {}, sfx = new Proxy({}, { get: () => () => {} });`;
+  if (url.endsWith('/src/audio.js')) source = `export const preload = async () => {}, atHand = () => true; export const say = async () => {}, hush = () => {}, unlockAudio = () => {}, sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `const noop = () => {};
     export const badges = { get: () => ({}), add: () => ({}) };
     export const missionHud = noop, bubble = noop, hideBubble = noop, nudgeBubble = noop, setProgress = noop, setRounds = noop, celebrate = noop, spaceHud = noop, launchHud = noop;`;

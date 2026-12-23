@@ -38,7 +38,7 @@ registerHooks({ load(url, context, next) {
     export const wait = async () => {};
     ${hopSource}
     ${base}`;
-  if (url.endsWith('/src/audio.js')) source = 'export const say = async (s) => { globalThis.__lines.push([s].flat().join(" ")); await globalThis.__talk; }; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = { pop() {}, whoosh() {} };';
+  if (url.endsWith('/src/audio.js')) source = 'export const preload = async () => {}, atHand = () => true; export const say = async (s) => { globalThis.__lines.push([s].flat().join(" ")); await globalThis.__talk; }; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = { pop() {}, whoosh() {} };';
   if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; globalThis.__huds = (globalThis.__huds || 0) + 1; }; export const launchHud = () => ({ number(n) { globalThis.__numbers.push(n); }, start(fn) { globalThis.__start = fn; }, remove() {} });';
   if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const checkAttention = () => { globalThis.__checks++; if (globalThis.__attention === "finish") s.endedEarly = true; return globalThis.__attention; };';
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';

@@ -17,7 +17,8 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    cruiser. Tapping a place (or its bouncing star) drives them there. A tap on the sea or the grass
    drives nowhere unless it lands within 5% of the screen's short side of something she can tap (a
    mission forgives 14%). Every place has one plain gold star; Chase's blue paw print bounces by the star
-   of the place he suggests. When he asks her to touch the kitten in the tree, the paw moves there instead.
+   of the place he suggests (beside the rocket itself on a wide screen, where its star is at the badge shelf).
+   When he asks her to touch the kitten in the tree, the paw moves there instead.
    Both the kitten and the park star open Kitty Park. The level stars are on the mission screen and the celebration, not on the island.
    The badge shelf in the corner shows what she has earned.
 3. **A mission** — short: a few rounds (the `rounds` column below; paw prints at the top fill in).
@@ -77,7 +78,16 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      short tap opens nothing. Nothing is written on her screen. The buttons are labelled "Dla rodzica,
      przytrzymaj 3 sekundy" for a grown-up's screen reader.
 4. **Trips** — the first rocket (or boat) trip of a session shows the whole launch: helmets (life jackets),
-   boarding, the countdown, then START (the horn). A later trip in the same session is a short drive, the crew
+   boarding, the countdown, then START (the horn). On the first rocket trip a helmet waits over each head, and she
+   can tap it on (a tap on Chase or the girl does the same). A moment after "Zakładamy kaski!" the ones she has not
+   tapped go on by themselves, and the two walk to the rocket and hop aboard while Chase says "W kosmosie nie ma
+   powietrza, dlatego mamy kaski!". "Wsiadamy do rakiety!" follows when that line took no more than about 4 s; after
+   a longer one it is left out, so that START is not late. In the countdown, left alone, one line counts from five to
+   one. She can tap a numeral to hear it: the long line stops there, and from then on each number is said on its own,
+   under her finger or by itself (so a number the long line has just said is said again for her tap). If the numbers'
+   recordings have not loaded yet, a tap only bounces the numeral and the long line goes on. Once the rocket is up and Earth is big on the screen: "To nasza Ziemia!" and "Ziemia jest okrągła jak piłka." Tapping a helmet
+   does not change the time. Once she has tapped a numeral, START waits until the last number has been said, which
+   can be about a second more. A later trip in the same session is a short drive, the crew
    already aboard, START at once, and a short lift-off: about 6 s from the tap on the island to the map. A flight
    goes straight to the stop she taps, with one line ("Lecimy na Marsa!"); a tap on another stop on the way
    changes course, and the way home is one glide. On the sea map the stops sit on a ring, each on a round
@@ -109,7 +119,10 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      straight there.
 5. **A session** — the island suggests where to go next, sometimes as a little story (a kitten stuck up a
    tree, balloons escaping); after 2 missions the Lookout's alarm calls everyone in for the finale; after it, she can keep
-   playing anything she likes. Suggestions never lock a place. If she seems tired (answers slowing down
+   playing anything she likes. The second suggestion of a session is a trip, so that she finds the games in space
+   and at sea: the paw bounces by the rocket ("Może do rakiety?"), or by the harbour when her last session went to
+   space (her last session is the last one in which she finished a game or set off on a trip). A session in which she has already been on a trip has no such suggestion, and neither does a tired child.
+   Suggestions never lock a place. If she seems tired (answers slowing down
    compared with her first answers in the same mission, random taps, needing more and more help), nothing new is
    asked and the finale comes sooner; if she seems very tired: "Jeszcze tylko jedno!" (once a session), an easy one
    she knows, a celebration and a gentle goodnight. The goodnight never locks: the island sleeps, and a tap on a

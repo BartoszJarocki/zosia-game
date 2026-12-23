@@ -128,6 +128,7 @@ const manifestReady = fetch('/voice/manifest.json')
 // every file, so a dropped one decodes again with no network.
 const buffers = new Map();
 const MAX_CLIPS = 40;
+const decoded = new WeakSet(); // loads that are done
 let line = new Set(); // the clips of the line being said, playing or still to play: never dropped
 const keyFor = (text) => clipKey(text, CONFIG);
 function loadClip(key) {
@@ -142,7 +143,8 @@ function loadClip(key) {
       .then((hit) => hit ?? fetch(url))
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then((b) => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
-    p.catch(() => { if (buffers.get(key) === p) buffers.delete(key); }); // (dropped and loaded again meanwhile: the newer load stays)
+    // (dropped and loaded again meanwhile: the newer load stays)
+    p.then(() => { decoded.add(p); }, () => { if (buffers.get(key) === p) buffers.delete(key); });
   }
   buffers.delete(key);
   buffers.set(key, p); // (a Map keeps the order of insertion: this is now the newest)
@@ -153,12 +155,23 @@ function loadClip(key) {
   return p;
 }
 
+// A clip that has not come by now is not waited for: the device's voice says the line, and whatever waits for
+// the line goes on (the rocket launch waits for each of its lines).
+const CLIP_WAIT_MS = 4000;
+function inTime(load) {
+  let late;
+  return Promise.race([load, new Promise((_, giveUp) => { late = setTimeout(giveUp, CLIP_WAIT_MS); })]).finally(() => clearTimeout(late));
+}
+
 /** Warm up clips we're about to need (no-op before audio is unlocked). */
 export async function preload(segments) {
   await manifestReady;
   if (!ctx) return;
   for (const s of segments.flat()) { const k = keyFor(s); if (clips.has(k)) loadClip(k).catch(() => {}); }
 }
+
+/** False while a line still has a recording to load: said now, it would not be heard at once. */
+export const atHand = (segments) => !ctx || [segments].flat().every((s) => !clips?.has(keyFor(s)) || decoded.has(buffers.get(keyFor(s))));
 
 let voiceGain = null;
 let current = null; // the clip playing: { src, end }
@@ -232,7 +245,7 @@ export async function say(segments, onStart) {
     const key = keyFor(text);
     if (ctx && clips.has(key)) {
       try {
-        const buf = await loadClip(key);
+        const buf = await inTime(loadClip(key));
         await playBuffer(buf, token, () => onStart?.(i));
         continue;
       } catch {}

@@ -35,7 +35,7 @@ registerHooks({ load(url, context, next) {
     export const hop = async () => {};
     export const addSkyAndLights = () => {};
     export const shakeNo = () => {};`;
-  if (url.endsWith('/src/audio.js')) source = `export const say = async () => {}; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
+  if (url.endsWith('/src/audio.js')) source = `export const preload = async () => {}, atHand = () => true; export const say = async () => {}; export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: () => () => {} });`;
   if (url.endsWith('/src/ui.js')) source = `export const badges = { get: () => ({}), add: () => ({}) };
     export const spaceHud = () => {}; export const launchHud = () => ({ number() {}, start() {}, remove() {} });
     export const missionHud = () => {}; export const bubble = () => {}; export const hideBubble = () => {};
@@ -238,4 +238,9 @@ test('the night line is said only for a Moon or stars visit, and is ready to rec
   assert.deepEqual(nightSkyLine({ stars: 2 }), [line]);
   assert.deepEqual(nightSkyLine({ sun: 1, mars: 3 }), []);
   assert.ok(allSegments(LEVELS, ALL_LETTERS).includes(line));
+});
+
+test('the two new lines of the launch are ready to record', () => {
+  const said = allSegments(LEVELS, ALL_LETTERS);
+  for (const line of ['W kosmosie nie ma powietrza, dlatego mamy kaski!', 'Ziemia jest okrągła jak piłka.']) assert.ok(said.includes(line), line);
 });

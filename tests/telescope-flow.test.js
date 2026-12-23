@@ -51,6 +51,7 @@ registerHooks({ load(url, context, next) {
     export const setProgress = (n) => globalThis.__progress.push(n);
     export const setRounds = () => {};
     export const celebrate = (options) => { globalThis.__celebration = options; };`;
+  if (url.endsWith('/src/audio.js')) source += ' export const preload = async () => {}, atHand = () => true;';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
 

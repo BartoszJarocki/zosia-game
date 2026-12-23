@@ -149,12 +149,14 @@ const SPACE_DESTINATIONS = {
 
 export const SPACE_LINES = {
   helmets: ['Zakładamy kaski!'],
+  air: ['W kosmosie nie ma powietrza, dlatego mamy kaski!'],
   board: ['Wsiadamy do rakiety!'],
   countdown: ['Odliczamy! Pięć, cztery, trzy, dwa, jeden!'],
   start: ['Naciśnij START!'],
   startAgain: ['Naciśnij wielki guzik START!'],
   lift: ['Start! Lecimy!'],
   earth: ['To nasza Ziemia!'],
+  round: ['Ziemia jest okrągła jak piłka.'],
   map: ['Dokąd lecimy?'],
   again: ['Lecimy dalej czy do domu?'],
   home: ['Wracamy do domu!'],

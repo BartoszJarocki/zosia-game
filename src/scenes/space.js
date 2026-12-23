@@ -8,8 +8,8 @@ import { makeRocket, makeLaunchPad } from '../world/rocket.js';
 import { FACT_SHOWS } from '../world/space-facts.js';
 import { sparkle } from '../fx/particles.js';
 import { bakeInside } from '../fx/optimize.js';
-import { say, sfx, hush, unlockAudio } from '../audio.js';
-import { SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS } from '../lang/pl.js';
+import { say, sfx, hush, unlockAudio, preload, atHand } from '../audio.js';
+import { T, SPACE_LINES, SPACE_INVITE, SPACE_TO, SPACE_FACTS } from '../lang/pl.js';
 import { PLANETS } from '../levels/telescope.js';
 import { PLACES, placesIn } from '../places.js';
 import { mapDecision, suggestStop } from '../session/map.js';
@@ -118,6 +118,21 @@ const LANDSCAPE = {
 export const ROAD_ORDER = Object.keys(LANDSCAPE);
 
 const PAD_VIEW = { pos: new THREE.Vector3(0, 7, 16), look: new THREE.Vector3(-0.7, 2.5, 0), minWidth: 12 };
+// The first trip of a sitting: where she and Chase stand on the pad, their seats at the rocket's window, and times in ms.
+const PAD_SPOTS = [new THREE.Vector3(-2, 0.35, 1.3), new THREE.Vector3(-3.8, 0.35, 1.1)];
+const SEATS = [new THREE.Vector3(-0.35, 2.5, 0.9), new THREE.Vector3(0.35, 2.5, 0.9)];
+const STROLL = new THREE.Vector3(1.2, 0, 0.4);
+const HOVER = 1.25;       // how high a helmet waits over its head
+const LEAD_MS = 300;      // the paw wipe is nearly open
+const HELMETS_MS = 1500;  // her time to tap the helmets on after "Zakładamy kaski!", before they go on by themselves
+const WALK_MS = 3000;     // the stroll to the rocket and the hop aboard
+const LEAP_MS = 2200;     // …of which the hop
+// "Wsiadamy do rakiety!" follows an air line no longer than this. After a longer one there is no time for it:
+// START would come more than 3 s later than it did before the air line.
+const BOARD_FITS_MS = 4200;
+const LOOK_MS = 400;      // her time to tap a numeral before it says itself
+const COUNT = [5, 4, 3, 2, 1];
+const EARTH_BIG = 0.5;    // how much of its full size Earth has when the lines about it begin
 const RINGS = {
   saturn: { tilt: [0.5, 0, -0.32], ring: { inner: 1.3, outer: 2.1, stops: [[0.62, 0.72, '#c9a25e'], [0.72, 0.84, '#f4dc9c'], [0.87, 0.96, '#e3bf78'], [0.96, 1, '#f6e7bf']] } },
   uranus: { tilt: [0.1, 0.65, -1.77], ring: { inner: 1.45, outer: 1.75, stops: [[0.83, 0.88, '#e6fbff'], [0.94, 1, '#e6fbff']] } },
@@ -714,8 +729,8 @@ export class Space extends AreaMap {
     this.rocket.scale.setScalar(1.8);
     this.launchRoot.add(this.crew);
     this.crew.visible = true;
-    this.girl.position.set(-2, 0.35, 1.3);
-    this.pup.position.set(-3.8, 0.35, 1.1);
+    this.girl.position.copy(PAD_SPOTS[0]);
+    this.pup.position.copy(PAD_SPOTS[1]);
     this.helmets.forEach((h) => { h.visible = false; });
     this.launchEarth = makePlanet({ id: 'earth', glow: '#a8ddff' }, camera.quaternion, 5);
     this.launchEarth.position.set(-4.5, 22, -12);
@@ -723,33 +738,113 @@ export class Space extends AreaMap {
     this.launchRoot.add(this.launchEarth);
     this.rocket.userData.window.material.map = null;
     this.rocket.userData.window.material.color.set('#8edbff');
-    this.launchUi = launchHud();
+    this.launchUi = launchHud({ onNumber: () => this.onNumber?.() });
   }
 
   async prepareLaunch() {
-    await wait(800);
+    // (the map's stops lie unseen round the pad, and one of them would take a tap meant for a helmet)
+    this.mapTaps = this.tappables;
+    this.tappables = [];
+    preload(COUNT.flatMap((n) => T.number(n))); // (for a tap in the countdown, also before the app has stored them)
+    const helmetsOn = this.offerHelmets();
+    await wait(LEAD_MS);
     if (!this.alive) return;
-    this.helmets.forEach((h) => { h.visible = true; });
     await Promise.all([say(SPACE_LINES.helmets), hop(this.girl, 0.3, 600), hop(this.pup, 0.3, 600)]);
     if (!this.alive) return;
-    const from = [this.girl.position.clone(), this.pup.position.clone()];
-    await Promise.all([say(SPACE_LINES.board), animate(2200, (t) => {
-      [this.girl, this.pup].forEach((who, i) => {
-        who.position.lerpVectors(from[i], new THREE.Vector3(i ? 0.35 : -0.35, 2.5, 0.9), t);
-        who.position.y += Math.sin(t * Math.PI) * 0.55;
-        who.scale.setScalar(1 - t * 0.8);
-        who.userData.idle(performance.now() / 1000);
-      });
-    })]);
+    const began = performance.now();
+    const why = say(SPACE_LINES.air);
+    await wait(HELMETS_MS);
     if (!this.alive) return;
-    this.board();
-    let numeral = null;
-    await Promise.all([say(SPACE_LINES.countdown), animate(6200, (t) => {
-      const n = Math.max(1, 5 - Math.floor(Math.max(0, t * 6.2 - 1.2)));
-      if (n !== numeral) { numeral = n; this.launchUi.number(n); }
-    }, ease.linear)]);
+    helmetsOn();
+    // (the walk runs under the line, and their faces are in the window as soon as they are aboard)
+    const aboard = this.walkAboard().then(() => {
+      if (!this.alive) return;
+      this.board();
+      this.tappables = [];
+    });
+    await why;
+    if (this.alive && performance.now() - began <= BOARD_FITS_MS) await say(SPACE_LINES.board);
+    await aboard;
+    if (!this.alive) return;
+    await this.countdown();
     if (!this.alive) return;
     this.offerStart();
+  }
+
+  /** A helmet waits over each head. A tap on a hero, or on the helmet, puts it on. Returns what puts the rest on. */
+  offerHelmets() {
+    const on = [false, false];
+    const wear = (i) => {
+      if (on[i]) return;
+      on[i] = true;
+      const helmet = this.helmets[i], glass = helmet.children[0].material, from = helmet.position.y;
+      glass.opacity = 0.16;
+      animate(300, (t) => { helmet.position.y = from * (1 - t); }, ease.in);
+    };
+    [this.girl, this.pup].forEach((who, i) => {
+      const helmet = this.helmets[i];
+      helmet.visible = true;
+      helmet.position.y = HOVER;
+      helmet.children[0].material.opacity = 0.35; // (brighter while it waits for her)
+      who.userData.tapHeight = 2.4;
+      this.tappable(who, () => {
+        if (on[i]) return;
+        sfx.pop();
+        wear(i);
+        hop(who, 0.25);
+      });
+    });
+    const still = this.onUpdate((dt, t) => {
+      if (on[0] && on[1]) return still();
+      this.helmets.forEach((helmet, i) => { if (!on[i]) helmet.position.y = HOVER + Math.sin(t * 3 + i * 2) * 0.08; });
+    });
+    return () => [0, 1].forEach(wear);
+  }
+
+  /** A stroll to the rocket and the hop aboard. */
+  walkAboard() {
+    return animate(WALK_MS, (t) => {
+      const at = t * WALK_MS, stroll = ease.inOut(Math.min(1, at / (WALK_MS - LEAP_MS))), leap = ease.inOut(Math.max(0, at - (WALK_MS - LEAP_MS)) / LEAP_MS);
+      [this.girl, this.pup].forEach((who, i) => {
+        const foot = PAD_SPOTS[i].clone().add(STROLL);
+        if (leap) {
+          who.position.lerpVectors(foot, SEATS[i], leap);
+          who.position.y += Math.sin(leap * Math.PI) * 0.55;
+        } else {
+          who.position.lerpVectors(PAD_SPOTS[i], foot, stroll);
+          who.position.y += Math.abs(Math.sin(stroll * Math.PI * 3)) * 0.15;
+        }
+        who.scale.setScalar(1 - leap * 0.8);
+        who.userData.idle(performance.now() / 1000);
+      });
+    }, ease.linear);
+  }
+
+  /**
+   * Five to one. Left alone, one line counts them all. Once she taps a numeral, that line stops and each number from
+   * then on is said on its own, once: under her finger, or by itself if she only looks. Until those numbers are in
+   * memory a tap leaves the line alone.
+   */
+  async countdown() {
+    let numeral = 0, since = 0, hers = false, talk = say(SPACE_LINES.countdown);
+    const said = new Set();
+    const tell = () => { said.add(numeral); talk = say(T.number(numeral)); };
+    this.onNumber = () => {
+      if (!numeral || said.has(numeral)) return;
+      // (numbers still loading would cut each other off: the long line goes on instead)
+      if (!hers && !atHand(COUNT.slice(-numeral).flatMap((n) => T.number(n)))) return;
+      hers = true;
+      tell();
+    };
+    await animate(6200, (t) => {
+      const ms = t * 6200;
+      const n = Math.max(1, 5 - Math.floor(Math.max(0, ms / 1000 - 1.2)));
+      if (n !== numeral) { numeral = n; since = ms; this.launchUi.number(n); }
+      if (hers && !said.has(n) && ms - since >= LOOK_MS) tell();
+    }, ease.linear);
+    // (the last number is heard out before "Naciśnij START!")
+    for (let heard; this.alive && heard !== talk;) await (heard = talk);
+    this.onNumber = null;
   }
 
   /** The crew is in the rocket: their faces in its window. */
@@ -773,7 +868,12 @@ export class Space extends AreaMap {
   }
 
   async liftOff() {
-    say(SPACE_LINES.lift);
+    const go = say(SPACE_LINES.lift);
+    let seeEarth;
+    const earthBig = new Promise((resolve) => { seeEarth = resolve; });
+    // (both lines about Earth are said while it is big on the screen, the rocket still climbing)
+    const told = this.quick ? null : go.then(() => earthBig).then(() => this.alive && say(SPACE_LINES.earth))
+      .then(() => this.alive && say(SPACE_LINES.round));
     sfx.whoosh();
     this.rocket.userData.flame.visible = true;
     const blue = new THREE.Color('#9cddff'), violet = new THREE.Color('#101944');
@@ -783,11 +883,13 @@ export class Space extends AreaMap {
       this.view.look.lerpVectors(PAD_VIEW.look, new THREE.Vector3(-1, 27, 0), t);
       this.view.pos.lerpVectors(PAD_VIEW.pos, new THREE.Vector3(0, 33, 22), t);
       this.launchEarth.visible = t > 0.45;
-      this.launchEarth.scale.setScalar(Math.max(0.01, (t - 0.45) / 0.55));
+      const size = Math.max(0.01, (t - 0.45) / 0.55);
+      if (size >= EARTH_BIG) seeEarth();
+      this.launchEarth.scale.setScalar(size);
     }, ease.inOut);
     if (!this.alive) return;
     if (!this.quick) {
-      await say(SPACE_LINES.earth);
+      await told;
       await wait(700);
       if (!this.alive) return;
     }
@@ -796,6 +898,7 @@ export class Space extends AreaMap {
       if (!this.alive) return;
       this.launchRoot.visible = false;
       this.map.visible = true;
+      if (this.mapTaps) this.tappables = this.mapTaps;
       this.parkVehicle();
       this.changeState('waiting');
       this.direct(SPACE_LINES.map);

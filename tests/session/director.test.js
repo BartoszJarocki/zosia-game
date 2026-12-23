@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SESSION, DOMAIN, createSession, isStale, noteEvent, nextStep, callFinale, completeMission, suggestNext, summary } from '../../src/session/director.js';
+import { SESSION, DOMAIN, createSession, isStale, noteEvent, nextStep, callFinale, completeMission, suggestNext, suggestTrip, noteTrip, shorten, windDown, summary } from '../../src/session/director.js';
 
 const KINDS = ['letters', 'balloons', 'name', 'cones', 'stones', 'counting', 'lookout'];
 const first = () => 0; // rng: always the first candidate
@@ -119,4 +119,68 @@ test('summary keeps the biggest mastery changes of the session (for the grown-up
   completeMission(s, 'letters', 1);
   assert.deepEqual(summary(s).changes.map((c) => c.item), ['B', '4']);
   assert.equal(summary(createSession(0)).changes, undefined, 'nothing moved: no field');
+});
+
+/** A sitting after one island game: what she is offered now is the second suggestion. */
+const second = (first = 'letters') => {
+  const s = createSession(100);
+  completeMission(s, first, 200);
+  return s;
+};
+
+test('the second suggestion of a sitting is the rocket, and only the second', () => {
+  const s = createSession(100);
+  assert.equal(suggestTrip(s), null, 'the first is a game on the island');
+  completeMission(s, 'letters', 200);
+  assert.equal(suggestTrip(s), 'rocket');
+  assert.equal(suggestTrip(s), 'rocket', 'and again after she leaves a game unfinished');
+  noteTrip(s, 'space');
+  assert.equal(suggestTrip(s), null, 'she has been on a trip: no second invitation');
+  const long = createSession(100, { targetMissions: 5 });
+  completeMission(long, 'letters', 200);
+  completeMission(long, 'cones', 300);
+  assert.equal(suggestTrip(long), null, 'the third is a game again');
+});
+
+test('after a sitting that went to space, it is the harbour', () => {
+  const played = createSession(1);
+  completeMission(played, 'mars', 2);
+  const s = second();
+  assert.equal(suggestTrip(s, [summary(played), summary(s)]), 'harbour', 'a game in space');
+  assert.equal(suggestTrip(s, [], { id: 50, areas: ['space'] }), 'harbour', 'a trip with no game');
+  assert.equal(suggestTrip(s, [summary(s)], { id: 50, areas: ['sea', 'space'] }), 'harbour', 'both ways');
+  assert.equal(suggestTrip(s, [summary(played)], { id: 50, areas: ['sea'] }), 'rocket', 'only the sitting before this one counts, and it went to sea');
+  assert.equal(suggestTrip(s, [{ id: 60, missions: ['letters'] }], { id: 50, areas: ['space'] }), 'rocket', 'a later sitting stayed on the island');
+});
+
+test('a save from before trips were noted, or a broken one, still gives the rocket', () => {
+  const s = second();
+  for (const saved of [[], [{ id: 1, missions: ['letters'], finale: false }], [{ id: 1 }], [summary(s)]]) {
+    assert.equal(suggestTrip(s, saved), 'rocket', JSON.stringify(saved));
+  }
+  assert.equal(suggestTrip(s, [], {}), 'rocket');
+});
+
+test('a tired child, the finale and free play get no trip', () => {
+  const tired = second();
+  tired.attention = { state: 'tired' };
+  assert.equal(suggestTrip(tired), null);
+  tired.attention = { state: 'finish' };
+  assert.equal(suggestTrip(tired), null);
+
+  const short = createSession(0);
+  shorten(short); // tired during the first game: the finale comes next
+  completeMission(short, 'letters', 1);
+  assert.equal(nextStep(short), 'finale');
+  assert.equal(suggestTrip(short), null);
+
+  const done = second();
+  completeMission(done, 'cones', 300);
+  assert.equal(suggestTrip(done), null, 'the finale is due');
+  completeMission(done, 'lookout', 400);
+  assert.equal(suggestTrip(done), null, 'free play');
+
+  const early = second();
+  windDown(early);
+  assert.equal(suggestTrip(early), null, 'wound down');
 });

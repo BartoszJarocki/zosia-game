@@ -3,7 +3,7 @@ import { Stage, animate, ease, camera, renderer } from '../engine.js';
 import { mat, mesh, rbox, star } from '../models.js';
 import { say, hush } from '../audio.js';
 import { PLACES, placesIn } from '../places.js';
-import { getVisited, recordVisit } from '../progress.js';
+import { getVisited, recordVisit, recordTrip } from '../progress.js';
 import { getSession, checkAttention } from '../session/session.js';
 import { firstTrip, noteTrip } from '../session/director.js';
 
@@ -161,6 +161,7 @@ export class AreaMap extends Stage {
     if (this.state === 'launch') {
       const first = firstTrip(getSession(), this.area);
       noteTrip(getSession(), this.area);
+      recordTrip(getSession()); // (at once: she may stop for the day without finishing a game)
       this.startLaunch(first);
     } else {
       this.parkVehicle();
