@@ -46,7 +46,7 @@ registerHooks({ load(url, context, next) {
     export const post = { tier: 'medium' };
     export const ease = new Proxy({}, { get: () => (x) => x });
     export const animate = async (ms, fn) => { for (const t of [0, 0.25, 0.5, 0.75, 1]) fn(t); };
-    export const wait = () => (globalThis.__held ? new Promise(() => {}) : new Promise(setImmediate));
+    export const wait = () => (globalThis.__held ? new Promise((end) => globalThis.__waits.push(end)) : new Promise(setImmediate));
     export const hop = async () => {};
     export const shakeNo = () => {};
     export const addSkyAndLights = () => {};
@@ -96,7 +96,7 @@ const started = (from) => voice.lines.slice(from).map((l) => l.text);
 const tapBubble = async () => { globalThis.__bubble.onTap(); await flush(); };
 
 async function mission(t, Scene, level) {
-  Object.assign(globalThis, { __held: false, __bounces: 0 });
+  Object.assign(globalThis, { __held: false, __waits: [], __bounces: 0 });
   Object.assign(voice, { lines: [], now: null });
   CONFIG.level = level;
   startSession();
@@ -567,3 +567,49 @@ test('on Balloon Hill, a tap on the bubble lets "Tak! Jeden!" finish', async (t)
   await tapBubble();
   assert.deepEqual([started(lines), count.cut], [[], false]);
 });
+
+test('at the Reef, three quick wrong taps while she is praised get the question once, and then the answer', async (t) => {
+  const s = await mission(t, ReefMission, 1);
+  let looked;
+  s.pointAlong = () => new Promise((end) => { looked = end; }); // (in the game the two hops end after "Tutaj!" has)
+  s.talk = s.say(['Brawo!']);
+  s.round(1);
+  await until(() => s.learn.current && thing('choice')(s), 'something to tap');
+  const lines = voice.lines.length, asked = s.prompt;
+  for (let i = 0; i < 3; i++) { const o = thing('choice')(s); o.userData.onTap(o); await flush(); }
+  await hearAll();
+  looked?.();
+  await flush();
+  await hearAll();
+  assert.match(spoken(lines).join(' '), wholeThenOnce([...asked, ...T.here()]));
+});
+
+const tapWrong = (key) => async (s) => { const o = thing(key)(s); o.userData.onTap(o); await flush(); };
+for (const [place, Scene, level, shows, newer] of [
+  ['the Reef', ReefMission, 1, 'pointAlong', tapWrong('choice')],
+  ['the Reef, where it goes', ReefMission, 4, 'pointAlong', tapWrong('choice')],
+  ['the Lighthouse, by its dots', LighthouseMission, 1, 'pointAlong', tapWrong('num')],
+  ['the Lighthouse, one more', LighthouseMission, 4, 'showFlashes', tapBubble],
+]) {
+  test(`at ${place}, a line said to its end while she is still being shown is not followed by the clue's question`, async (t) => {
+    const s = await mission(t, Scene, level);
+    s.round(0);
+    await until(() => { if (voice.now) voice.finish(); return s.aid?.queued === false && !s.speaking; }, 'the question, heard');
+    let shown;
+    s[shows] = () => new Promise((end) => { shown = end; });
+    for (const seconds of [6, 10, 17]) {
+      s.aid.quietFrom = performance.now() - seconds * 1000 - 1;
+      s.tickAssist();
+      await flush();
+      await hearAll();
+    }
+    const before = voice.lines.length;
+    await newer(s);
+    await hearAll();
+    assert.ok(voice.lines.length > before, 'something newer was said');
+    const after = voice.lines.length;
+    shown();
+    await flush();
+    assert.deepEqual(started(after), []);
+  });
+}
