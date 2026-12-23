@@ -57,8 +57,8 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      Name Train's (the engine, a wagon)
    - **a place opens once a sitting:** her first visit tells the whole opening (where we are, a fact, a story, the
      long first question). A later visit goes to the question, and she plays while the rocket is still landing. A
-     new kind of question is still explained in full, and so is an opening she left before it ended. After a break
-     of 15 minutes everything is told again.
+     new kind of question is still explained in full, and so is an opening she left or cut before its story ended.
+     After a break of 15 minutes everything is told again.
    - **every tap answers:** a finger that lands again within 0.12 s and 40 px is one tap, right or wrong. A tap
      on something she can tap while the game cannot act on it yet gets a short tick and a little bounce of that
      thing: it is not an answer and cuts no voice. Taps that count ("Mrugnij trzy razy!") are never lost: each
@@ -283,8 +283,8 @@ while Chase bounces and the voice says them, then the word ("Zo! Sia! Zosia!"), 
 or as faint letters on the wagons). A finished word turns into its thing before the train leaves: KOT a kitten
 hops onto the last wagon, DOM a little house pops up, MAMA, TATA and the family names a heart floats up
 ("Buziaczek dla Kasi!"), and her own name makes her cheer (the pictures live in `src/scenes/name.js`, the lines
-in `src/lang/pl.js`). From the last letter until the train is gone she can tap the engine (it toots) and the wagons
-(they hop with their letters).
+in `src/lang/pl.js`). From the moment the last letter is on its wagon until the train is gone she can tap the engine
+(it toots) and the wagons (they hop with their letters).
 
 The `whose` levels are about whole names: three trains roll in with name boards and she finds the one asked for
 ("Który pociąg jest Zosi?"): her own name first, then MAMA or TATA, then a family name. A wrong train says
@@ -804,6 +804,9 @@ new letters and more comets to catch with a little more speed (3), then lookalik
   letter in the bubble
 - **Between letters** the next comets come while she is praised, and their letter is asked when the praise ends. No
   clue talks over her count.
+- **Before she can know the letter** (from level 2, until she has heard it) a tap on a comet only bounces it, with a
+  tick: nothing is counted and nothing is said. Level 1 shows the letter, so a tap during the praise counts, and what
+  she is told back waits for the praise to end.
 
 ### 💡 The Lighthouse · `lighthouse`
 
@@ -882,6 +885,7 @@ and an octopus take turns hiding on, under, in and next to them.
   place in the bubble, to match with what she sees; `hear` gives the words only (the bubble shows the animal).
   `place`: the animal waits above the scene and three large bright rings mark places ("Połóż kraba pod
   kamieniem."). She taps a ring and the animal swims there.
+- **the hello** tells one of three facts about sea animals, a different one from the sitting before.
 - **words**: `na`, `pod`, `w`, `obok`. Only real places are used: on the rock, under the rock (in the hollow,
   only its eyes showing in the dark), in the shell, and next to the rock or the shell. `na` is only on the rock
   and `w` only in the shell, so they never share a spot. Where the scene can, another animal (or ring) is on the
