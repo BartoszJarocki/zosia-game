@@ -29,7 +29,7 @@ The bubble is hidden while the finished picture fills with colour and Chase name
 | 5 (new) | 4-5 | down | numeral | 2 | "Liczymy od tyłu!" then "Pięć! Cztery! A dalej?" |
 | 6 (new) | 3-4 | twos | numeral | 2 | "Liczymy co dwa!" then "Dwa! Cztery! A dalej?" |
 
-Down: the first star carries the biggest numeral (5 4 3 2 1 along the picture), a rocket countdown. Twos: 2 4 6 8. The rule line is said with the first question of each picture only. Chase says the last three numbers. Twos stops at 4 stars so the numeral is one digit.
+Down: the first star carries the biggest numeral (5 4 3 2 1 along the picture), a rocket countdown. Twos: 2 4 6 8. The rule line is said with the first question of each picture only. Chase says the last three numbers. Twos stops at 5 stars: Chase's numbers stop at ten (level 6 reaches 8; level 7, added later, is 4-5 stars by twos).
 
 ## What changes from today
 - The bubble no longer shows the answer (rule 2 failed at every level).

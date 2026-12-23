@@ -166,8 +166,9 @@ at `childAge` in `src/config.js` (3.5).
 
 Each level changes one thing, so half a year is about one level: 3 starts one level below 3.5 and keeps to
 the letters of her name, MAMA and TATA; 4 starts at the first level with letters from the whole alphabet or
-numbers past 5 (one level above 3.5 where a place has neither); 5 starts one level below the top, so there is
-always a star to earn.
+numbers past 5 (one level above 3.5 where a place has neither). No start in the table is a place's top level, so
+there is always a star to earn: at 5 most places start one level below the top, and some lower (Kitty Park, Name
+Train, Mercury, the Moon, Mars, the Black Hole, Comet Catch and Star Pictures).
 
 - **Columns** are ages. An age between two columns uses the younger one (4½ starts like 4); younger than
   every column starts at level 1.
@@ -522,7 +523,7 @@ floaty, about one a second to count along; the ones she makes are quick hops, ov
 | 5 | jump, howMany | 4–9 | 4–8 | no | no | 4 |
 
 - **types**: each kind comes up at least once, with extra rounds repeating one. Kinds alternate when
-  there are two, and the last round is always `jump` with auto on, including levels 3 and 4.
+  there are two, and the last round is always `jump` with auto on, including levels 3 to 5.
   `jump` asks "Skocz trzy razy!": she taps Chase once per jump, and each landing is counted aloud.
   A tap while he is in the air is counted too: he jumps again as soon as he lands. `howMany` asks her to watch him jump silently, then
   "Ile było skoków?": she can tap each footprint pair to count it and choose the numeral. The other
@@ -541,7 +542,8 @@ floaty, about one a second to count along; the ones she makes are quick hops, ov
   but unscored, so every level includes howMany; levels 1 and 2 have two (four rounds). Manual jumps practise producing a number (`counting`);
   howMany practises `quantity`.
 - After her first footprints of a visit Chase says, in the praise's place, "Na Księżycu nie ma wiatru. Ślady
-  zostają!". The footprints stay in view until it is said.
+  zostają!". The footprints stay in view until it is said. Cut off (she puts the app away), it comes after her
+  next footprints; a clip that never loads holds the round a few seconds, and praise is back from then on.
 - **size**: the footprints are as wide as 1.44 world units (a footprint pair is about 80 px on the iPad)
   where the round leaves few of them, and narrower only when a long row has to fit. Chase is drawn 1.4 times
   the size of the other pups.
@@ -795,6 +797,7 @@ Comets with letters glide slowly past. Catch every comet with the asked letter, 
 
 Level 1 shows the asked letter in the bubble to match; from level 2 she has to know it by name (2), then
 new letters and more comets to catch with a little more speed (3), then lookalikes (4) and four to catch among eight (5).
+They fly evenly spaced, and the spacing holds for as long as the round does, so no two heads ever touch.
 
 - **ask** — `match`: the letter is in the speech bubble and is named ("Złap komety z literą Be!"): find the same.
   `name`: the bubble shows only a question mark, the letter is only said. Help shows its picture word in the bubble
