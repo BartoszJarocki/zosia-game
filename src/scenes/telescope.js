@@ -100,8 +100,8 @@ export class TelescopeMission extends Mission {
       this.tappable(obj, () => {
         hop(obj, 0.3, 400);
         const name = SPACE_FACTS[kind].slice(0, 1);
-        if (!this.telling) return this.say(name);
-        this.fact = name; // (her tap cut the fact: the name goes before the question in its place)
+        if (!this.aid || !(this.telling || this.speaking)) return this.say(name);
+        this.fact = name; // (her tap cut the fact or the question: the name goes first, then the question)
         this.ask(this.prompt);
       });
       things.push(obj);

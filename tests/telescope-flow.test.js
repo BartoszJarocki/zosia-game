@@ -192,6 +192,7 @@ test('a place on the road says its name when tapped, and is not an answer', asyn
   const round = s.round(1);
   const venus = roadThings(s).find((o) => o.userData.road === 'venus');
   assert.ok(s.tappables.includes(venus));
+  await toQuestion(); // (the question has been said)
   await venus.userData.onTap();
   assert.equal(globalThis.__lines.at(-1), 'To jest Wenus.');
   assert.equal(s.learn.current.wrong, 0);
@@ -451,6 +452,31 @@ test('the place she has just answered is not asked about again as her visit', as
   const round = s.round(4);
   assert.equal(s.last, 'jupiter', 'picked as without a visit');
   await answer(s, round);
+  stop(s);
+});
+
+test('a road place tapped while the question is being said does not leave it cut', async () => {
+  const s = scene(6);
+  s.pick = () => 'space:venus';
+  globalThis.__held = true;
+  const round = s.round(1);
+  const venus = roadThings(s).find((o) => o.userData.road === 'venus');
+  venus.userData.onTap(); // (a name alone is not awaited here: it is still being said)
+  globalThis.__cut(); // (the name is over)
+  await toQuestion();
+  assert.deepEqual(globalThis.__lines, ['Co jest po Wenus?', 'To jest Wenus.', 'Co jest po Wenus?']);
+  globalThis.__cut(); // (heard to the end)
+  await toQuestion();
+  venus.userData.onTap();
+  globalThis.__cut();
+  await toQuestion();
+  assert.equal(globalThis.__lines.at(-1), 'To jest Wenus.', 'a question she has heard is not said again');
+  s.choices.find((o) => o.userData.place === 'earth').userData.onTap(); // (not awaited: "Tak!" is still being said)
+  venus.userData.onTap(); // (the road is still up)
+  await toQuestion();
+  assert.equal(globalThis.__lines.at(-1), 'To jest Wenus.', 'no question once it is answered');
+  globalThis.__cut?.();
+  await round;
   stop(s);
 });
 
