@@ -150,6 +150,7 @@ test('missionStatus: good runs to the next star, the last run, gentler or not, p
   assert.equal(top.next, 'top level');
   assert.equal(top.gentle, true);
   assert.equal(missionStatus({ level: 5, max: 6, good: 3, lastAcc: 1, runs: 9, need: 1 }).next, '0 of 1 good runs to the next star', 'a saved top with a level added above it: the star is still to be won');
+  assert.equal(missionStatus({ level: 7, max: 10, good: 3, lastAcc: 1, runs: 9, need: 1, gated: true }).next, '1 of 1 good runs to the next star', 'behind a closed gate she has had her good run');
   assert.equal(missionStatus({ level: 1, max: 4, lastAcc: 1, runs: 0 }).last, null);
   assert.equal(missionStatus({ level: 1, max: 4, lastAcc: 1, runs: 0, starts: 2 }).played, 'Started');
 });
