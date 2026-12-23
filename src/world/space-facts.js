@@ -17,22 +17,26 @@ export const YEARS = { mercury: 0.24, venus: 0.62, earth: 1, mars: 1.88, jupiter
 
 /**
  * Eight planets round a small Sun, in their order. Distances, sizes and speeds are squeezed: with the true ones most
- * planets would be too small to see, or would seem to stand still. who: the planet she visits, with a ring round it.
+ * planets would be too small to see, or would seem to stand still. They start (FROM) where none touches another on her
+ * screen for 50 s. Some orbits lie a little nearer to her than others (NEAR), so a planet that catches up later passes in
+ * front or behind, never through. A change of size, distance or speed needs new starts: tests/space-facts.test.js says so.
+ * who: the planet she visits, with a ring round it.
  */
 function planetsRoundSun(who) {
   return ({ copy }) => {
     const g = new THREE.Group(), sun = copy('sun');
-    const SUN = 0.33, FLAT = 0.48, DEPTH = 0.12, AT = [0.95, 1.12, 1.28, 1.46, 1.72, 2.07, 2.4, 2.68], FROM = [2, 5.4, 0.9, 2.5, 3.9, 2.9, 4.5, 5.8];
-    const lines = AT.map((r) => new THREE.RingGeometry(r - 0.007, r + 0.007, 128));
-    const lanes = untouchable(new THREE.Mesh(mergeGeometries(lines), new THREE.MeshBasicMaterial({ color: '#7f93dd', side: THREE.DoubleSide })));
+    const SUN = 0.32, FLAT = 0.405, AT = [1.09, 1.36, 1.48, 1.72, 2, 2.23, 2.67, 2.81];
+    const NEAR = [0.02, -0.12, 0.08, -0.28, -0.06, 0.36, -0.3, 0], FROM = [0.56, 0.11, 4.81, 3.69, 3.15, 0.29, 3.04, 5.07];
+    const lines = AT.map((r, i) => new THREE.RingGeometry(r - 0.007, r + 0.007, 128).scale(1, FLAT, 1).translate(0, 0, NEAR[i]));
+    const lanes = untouchable(new THREE.Mesh(mergeGeometries(lines), new THREE.MeshBasicMaterial({
+      color: '#7f93dd', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetUnits: 16000 }))); // (so far back that no line crosses a planet)
     lines.forEach((line) => line.dispose());
-    lanes.geometry.applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, FLAT, 0, 0, 0, -DEPTH, 1, 0, 0, 0, 0, 1));
     const planets = PLANETS.map((kind, i) => {
       const planet = copy(kind), size = 0.086 * (RADIUS_KM[kind] / RADIUS_KM.earth) ** 0.22;
       g.add(planet);
       return (t, open) => {
         const angle = FROM[i] + t * TAU / (12 * YEARS[kind] ** (1 / 3));
-        planet.position.set(Math.cos(angle) * AT[i], Math.sin(angle) * AT[i] * FLAT, -Math.sin(angle) * AT[i] * DEPTH).multiplyScalar(open);
+        planet.position.set(Math.cos(angle) * AT[i], Math.sin(angle) * AT[i] * FLAT, NEAR[i]).multiplyScalar(open);
         planet.scale.setScalar(mix(kind === who ? 1 : 0.001, size, open));
         if (kind === who) { mark.position.copy(planet.position); mark.scale.setScalar(size * open + 0.001); }
       };
@@ -44,7 +48,7 @@ function planetsRoundSun(who) {
     g.userData.wide = who ? 3.2 : 0;
     g.userData.move = (t) => {
       const open = smooth(t, 0, 1.4);
-      g.position.x = who ? 0 : 0.65 * open;
+      g.position.set(who ? 0 : 0.65 * open, -0.11 * open, 0);
       sun.scale.setScalar(mix(who ? 0.001 : 1, SUN, open));
       lanes.scale.setScalar(Math.max(0.001, open));
       planets.forEach((move) => move(t, open));
