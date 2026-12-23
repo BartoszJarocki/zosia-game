@@ -139,13 +139,13 @@ export class TelescopeMission extends Mission {
 
   doneLine() { return T.telescopeDone(); }
 
-  /** A fact about the place in its turn (T.telescopeFact), noted for the rest of the sitting. */
+  /** A fact about the place in its turn (T.telescopeFact). Its start is noted here; ask() notes that she heard it. */
   factAbout(kind, next) {
-    const told = (getSession().told ||= []);
-    const fact = T.telescopeFact(kind, next, told);
+    const session = getSession(), begun = (session.begun ||= []);
+    const fact = T.telescopeFact(kind, next, session.told, begun);
     for (const line of fact) {
-      if (told.includes(line)) told.splice(told.indexOf(line), 1);
-      told.push(line);
+      if (begun.includes(line)) begun.splice(begun.indexOf(line), 1);
+      begun.push(line);
     }
     return fact;
   }
@@ -164,7 +164,9 @@ export class TelescopeMission extends Mission {
     this.prompt = segments;
     const q = this.learn.current, told = this.say(fact), line = this.factLine = this.sayToken;
     told.then(async () => {
-      if (document.hidden) return; // (put away mid-fact: her next tap brings the question)
+      // cut, or put away mid-fact: not heard, so it is not told yet and her next tap brings the question
+      if (document.hidden || !this.alive || this.leaving || this.sayToken !== line) return;
+      (getSession().told ||= []).push(...fact);
       await wait(CONFIG.voicePause);
       if (this.alive && !this.leaving && this.sayToken === line && this.learn.current === q) this.askAlone(segments);
     });
@@ -185,7 +187,8 @@ export class TelescopeMission extends Mission {
     super.replay();
   }
 
-  /** With no question left, the fact goes before the ending, so the celebration does not wait for it. */
+  /** With no question left, the fact goes before the ending, so the celebration does not wait for it. It is never
+   *  counted as heard: a tap may cut it, and the ending is one line with the reward. */
   ending(run) { return [...(this.found ? this.factAbout(this.found) : []), ...super.ending(run)]; }
 
   round(r) {

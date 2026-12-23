@@ -77,7 +77,7 @@ performance.now = () => realNow() + skew;
 const later = (ms = 400) => { skew += ms; };
 const scene = (level) => {
   CONFIG.level = level;
-  getSession().told = []; // (each test hears the facts from the first)
+  Object.assign(getSession(), { told: [], begun: [] }); // (each test hears the facts from the first)
   globalThis.__lines = [];
   globalThis.__hops = [];
   globalThis.__held = false;
@@ -373,6 +373,86 @@ test('put away while the fact is told: her first tap back brings the question, t
   stop(s);
 });
 
+test('where a picture or the road shows the question, a tap right after the bubble brought it counts', async () => {
+  for (const [level, first, next] of [[1, 'earth', 'saturn'], [6, 'space:venus', 'space:mars']]) {
+    const { s, round } = await whileTelling(level, first, next);
+    globalThis.__bubble.onTap();
+    globalThis.__held = false;
+    later(2);
+    await s.choices.find((o) => o.userData.place === s.last).userData.onTap();
+    assert.equal(s.answers.length, 2, `level ${level}`);
+    await round;
+    stop(s);
+  }
+});
+
+/** Level 2, Saturn answered each time: the fact ahead of each later question, cut by her tap or heard to its end. */
+async function saturnFacts(cuts, { ending = false } = {}) {
+  startSession();
+  const s = scene(2);
+  s.pick = () => 'saturn';
+  await answer(s, s.round(0));
+  if (ending) s.ending({ gained: 0, badgeNew: false });
+  const facts = [];
+  for (const cut of cuts) {
+    globalThis.__lines = [];
+    globalThis.__held = cut;
+    const round = s.round(1);
+    facts.push(SPACE_FACTS.saturn.indexOf(globalThis.__lines[0]));
+    if (cut) {
+      await s.choices[0].userData.onTap(); // (only brings the question)
+      globalThis.__held = false;
+      later();
+    }
+    await answer(s, round);
+  }
+  stop(s);
+  return facts;
+}
+
+test('a fact cut by her tap is not told: it comes again, and the line that leans on it waits', async () => {
+  assert.deepEqual(await saturnFacts([true, false, false, false]), [2, 1, 2, 3]);
+});
+
+test('tapping through every time, she still hears different facts begin', async () => {
+  assert.deepEqual(await saturnFacts([true, true, true, true]), [2, 1, 2, 1]);
+});
+
+test('the fact that opens the ending does not count as told', async () => {
+  assert.deepEqual(await saturnFacts([false, false], { ending: true }), [1, 2]);
+});
+
+test('said again after help or a wrong tap, the question keeps the clock it has', async () => {
+  const timed = async (s, round) => {
+    const events = [];
+    const off = learning.subscribe((e) => events.push(e));
+    globalThis.__bubble.onTap();
+    await toQuestion();
+    later(800);
+    await answer(s, round);
+    off(); stop(s);
+    return events.at(-1).latencyMs;
+  };
+
+  const idle = await whileTelling(2, 'mars', 'saturn'); // (put away mid-fact: the idle help says the question)
+  document.hidden = true;
+  globalThis.__cut();
+  await toQuestion();
+  document.hidden = false;
+  globalThis.__held = false;
+  for (let i = 0; i < 3; i++) { later(10000); idle.s.tickAssist(); await flush(); }
+  assert.ok(globalThis.__lines.includes('Gdzie jest Saturn?'), 'the help has said it');
+  assert.ok(await timed(idle.s, idle.round) > 30000);
+
+  const wrong = await whileTelling(6, 'space:venus', 'space:mars'); // (a wrong tap cuts the fact)
+  await wrong.s.choices.find((o) => o.userData.place !== wrong.s.last).userData.onTap();
+  globalThis.__held = false;
+  globalThis.__cut();
+  await toQuestion();
+  later(5000);
+  assert.ok(await timed(wrong.s, wrong.round) > 5000);
+});
+
 test('leaving while the fact is told leaves the question unsaid', async () => {
   const { s } = await whileTelling(2, 'mars', 'saturn');
   s.leaveTo(() => {});
@@ -511,7 +591,7 @@ test('a road place tapped while the question is being said does not leave it cut
   stop(s);
 });
 
-test('the facts of a place take turns: one not heard in this sitting first, then the one heard longest ago', async () => {
+test('the facts of a place take turns: one not heard in this sitting first, then the one begun longest ago', async () => {
   const heard = async () => {
     await playRun(2, (s) => { s.pick = () => 'mars'; });
     return globalThis.__lines.filter((line) => SPACE_FACTS.mars.indexOf(line) > 0);

@@ -203,10 +203,10 @@ const ANSWERS = {
   mercury: { venus: [3], moon: [1] },
   venus: { venus: [2, 3], mercury: [3], sun: [1], blackhole: [2] }, // ("najbliżej Słońca", "ciepło", "gorący" before "najgorętsza?")
   earth: { neptune: [2], saturn: [3], uranus: [3] }, // ("niż na Ziemi", "tak duże jak dom", "twardej ziemi")
-  moon: { earth: [2], mars: [2] },
+  moon: { earth: [2], mars: [2], sun: [2] }, // ("Wokół Słońca krąży" before "co krąży wokół Ziemi?")
   mars: { mars: [1], jupiter: [2] }, // (the Red Spot: "czerwona" just before "która jest czerwona?")
   jupiter: { jupiter: [3] },
-  saturn: { saturn: [1, 2], neptune: [3] },
+  saturn: { saturn: [1, 2], neptune: [3], uranus: [2] }, // ("też ma pierścienie" before the big rings)
   uranus: { uranus: [1] },
   neptune: { neptune: [1] },
   comet: { comet: [1] },

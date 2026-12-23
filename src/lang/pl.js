@@ -354,7 +354,7 @@ const reefPlace = (word, on) => REEF_PLACES[`${word}:${on}`];
 // right before, because it says what is asked, names the answer or leads her to another one (naming its own place does
 // not count: "Tak! To jest ..." just has) · after: the line it leans on, told earlier in the sitting.
 const TELESCOPE_FACT_LINES = {
-  sun: [{ line: 2 }, { line: 1, not: ['sun', 'venus'] }, { line: 3 }], // ("daje nam światło i ciepło" is the question again)
+  sun: [{ line: 2, not: ['moon'] }, { line: 1, not: ['sun', 'venus'] }, { line: 3 }], // ("krąży" before "co krąży?"; "światło i ciepło")
   mercury: [{ line: 3, not: ['sun', 'venus'] }, { line: 2 }], // ("najbliżej Słońca" before "która jest najgorętsza?")
   venus: [{ line: 2, not: ['venus', 'sun'] }, { line: 1 }, { line: 3, not: ['venus', 'mercury', 'sun'] }],
   earth: [{ line: 3, not: ['sun'] }, { line: 2, not: ['moon'] }],
@@ -362,7 +362,7 @@ const TELESCOPE_FACT_LINES = {
   mars: [{ line: 1, not: ['mars'] }, { line: 2, not: ['moon'] }, { line: 3 }], // ("dwa małe księżyce", "co krąży?")
   jupiter: [{ line: 2, not: ['mars'] }, { line: 3, not: ['jupiter'] }], // ("Czerwona", "która jest czerwona?")
   saturn: [{ line: 2, not: ['saturn'] }, { line: 3, not: ['earth'], after: 2 }, { line: 1, not: ['saturn'] }], // ("jak dom")
-  uranus: [{ line: 2 }, { line: 1, not: ['uranus'] }, { line: 3, not: ['earth'] }], // ("ziemi")
+  uranus: [{ line: 2, not: ['saturn'] }, { line: 1, not: ['uranus'] }, { line: 3, not: ['earth'] }], // ("ziemi")
   neptune: [{ line: 2, not: ['earth'] }, { line: 3, not: ['saturn'] }, { line: 1, not: ['neptune', 'sun'] }],
   pluto: [{ line: 1 }, { line: 3 }],
   blackhole: [{ line: 1 }, { line: 2, not: ['sun', 'venus'] }],
@@ -376,12 +376,13 @@ export const T = {
   telescopeFeature: (kind) => [TELESCOPE_FEATURES[kind]],
   telescopeOrder: (kind) => [`Co jest po ${TELESCOPE_AFTER[kind]}?`],
   telescopeRight: (kind) => [`Tak! To jest ${TELESCOPE_NAMES[kind]}.`],
-  /** One fact about kind, or none. next: the place asked right after, where only words ask for it. told: the lines of
-   *  this sitting, the latest last: one she has not heard comes first, then the one she heard longest ago. */
-  telescopeFact: (kind, next, told = []) => TELESCOPE_FACT_LINES[kind]
+  /** One fact about kind, or none. next: the place asked right after, where only words ask for it. told: the lines she
+   *  has heard to the end in this sitting. begun: the lines started, the latest last. One not told comes first, then the
+   *  one begun longest ago. */
+  telescopeFact: (kind, next, told = [], begun = told) => TELESCOPE_FACT_LINES[kind]
     .filter((f) => !f.not?.includes(next) && (!f.after || told.includes(SPACE_FACTS[kind][f.after])))
     .map((f) => SPACE_FACTS[kind][f.line])
-    .sort((a, b) => told.indexOf(a) - told.indexOf(b))
+    .sort((a, b) => told.includes(a) - told.includes(b) || begun.indexOf(a) - begun.indexOf(b))
     .slice(0, 1),
   telescopeDone: () => ['Brawo! Znasz już kosmos!'],
   starsStart: () => ['Jesteśmy wśród gwiazd! Połączymy gwiazdki i zobaczymy obrazek.'],
