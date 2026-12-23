@@ -43,11 +43,12 @@ export function questionFor(level, item, rng = Math.random) {
 /**
  * The last question of a run after she has been to places this sitting: about one of them, one she has not been asked
  * about if there is one. It asks what is special there, or its name where there is no such question and in a gentler
- * run. null (ask as usual) with no visit, and where the run only matches pictures.
+ * run. Never about just, the place she has this moment answered. null (ask as usual) with no other visit, and where the
+ * run only matches pictures.
  */
-export function visitQuestion(level, visited = {}, asked = {}, rng = Math.random) {
+export function visitQuestion(level, visited = {}, asked = {}, rng = Math.random, just = null) {
   if (level.ask === 'match') return null;
-  const been = SPACE_PLACES.filter((kind) => visited[kind]);
+  const been = SPACE_PLACES.filter((kind) => visited[kind] && kind !== just);
   if (!been.length) return null;
   const fresh = been.filter((kind) => !asked[kind]);
   const from = fresh.length ? fresh : been;

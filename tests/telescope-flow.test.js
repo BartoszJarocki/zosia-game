@@ -431,6 +431,19 @@ test('a fact that would answer the next question gives way to another one about 
   }
 });
 
+test('the place she has just answered is not asked about again as her visit', async () => {
+  startSession();
+  getSession().visited = { mars: 1 };
+  const s = scene(5);
+  s.pick = () => 'mars';
+  await answer(s, s.round(3));
+  s.pick = () => 'jupiter';
+  const round = s.round(4);
+  assert.equal(s.last, 'jupiter', 'picked as without a visit');
+  await answer(s, round);
+  stop(s);
+});
+
 test('the question comes a breath after the fact', async (t) => {
   t.after(() => { delete globalThis.__wait; });
   const waits = [];

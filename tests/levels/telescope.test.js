@@ -160,6 +160,13 @@ test('with no visit, and where a run only matches pictures, nothing is asked abo
   }
 });
 
+test('the place she has just answered is not asked about again', () => {
+  const visited = { mars: 1, moon: 1 };
+  for (let i = 0; i < 100; i++) assert.equal(visitQuestion(levels[4], visited, {}, rng, 'mars').target, 'moon');
+  assert.equal(visitQuestion(levels[4], visited, { moon: true }, rng, 'mars').target, 'moon', 'even if asked about before');
+  assert.equal(visitQuestion(levels[4], { mars: 1 }, {}, rng, 'mars'), null);
+});
+
 test('of several places, one she has not been asked about, and any of them once she has been asked about all', () => {
   const visited = { mars: 1, uranus: 2, moon: 1 };
   const targets = (asked) => new Set(Array.from({ length: 200 }, () => visitQuestion(levels[1], visited, asked, rng).target));
