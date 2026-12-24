@@ -2,7 +2,7 @@ import { sfx, say, soundsStarted } from './audio.js';
 import { freshTap } from './input/bounce.js';
 import { tappedBeside } from './input/drag.js';
 import { answer } from './input/answer.js';
-import { T, SPACE_FACTS, SPACE_TO, TELESCOPE_NAMES, PLANET_ORDER_LINES, PLANET_CHANT, PLANET_CHANT_AT } from './lang/pl.js';
+import { T, SPACE_FACTS, TELESCOPE_NAMES, PLANET_ORDER_LINES, PLANET_CHANT, PLANET_CHANT_AT } from './lang/pl.js';
 import { PLANETS } from './levels/telescope.js';
 import { CONFIG } from './config.js';
 import { PLACES } from './places.js';
@@ -48,6 +48,13 @@ export const ICON = {
       <path d="M50 1Q38 9 33 25H67Q62 9 50 1Z" fill="#f45343"/>
       <circle cx="50" cy="45" r="11" fill="#73d5ff"/>
     </g>
+  </svg>`,
+  boat: `<svg viewBox="0 0 100 100" stroke="#234a7a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+    <path d="M48 8V62" fill="none"/>
+    <path d="M54 12Q86 30 88 58H54Z" fill="#fff9ed"/>
+    <path d="M42 20Q20 36 16 58H42Z" fill="#f45343"/>
+    <path d="M8 66H92Q88 90 70 90H30Q12 90 8 66Z" fill="#ffce73"/>
+    <path d="M20 77H80" stroke="#e69b4a" fill="none"/>
   </svg>`,
   check: `<svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M16 50L40 75L85 24" stroke="#165e57" stroke-width="27"/>
@@ -231,9 +238,11 @@ function spaceMap(hud, { labels, onStop }) {
   return map;
 }
 
-function spaceVisit(hud, { stop, orbit, nextPlanet, onReplay, onNext, onBack, onPlay, onLand }) {
-  const name = spaceName(stop);
-  const lines = SPACE_FACTS[stop];
+/**
+ * The card of a stop, on the space map and in the bay. lines: its name line, then its facts. next: where the last fact
+ * leads ({ label, icon }), or nothing for the tick back to the map. orbit: the row of planets, which only space has.
+ */
+function visitCard(hud, { stop, name = spaceName(stop), lines = SPACE_FACTS[stop], orbit = [], next: leads, onReplay, onNext, onBack, onPlay, onLand }) {
   const order = orbit.includes(stop) ? `<div class="planet-order" role="group" aria-label="Kolejność planet od Słońca">
     ${orbit.map((k) => `<button aria-label="${spaceName(k)}" ${k === stop ? 'aria-current="true"' : ''}>
       <i class="${k}"></i>
@@ -309,8 +318,8 @@ function spaceVisit(hud, { stop, orbit, nextPlanet, onReplay, onNext, onBack, on
     dots.forEach((dot, i) => dot.classList.toggle('on', i + 1 === index));
     if (index === lines.length - 1) {
       visit.classList.add('last-fact');
-      next.setAttribute('aria-label', nextPlanet ? SPACE_TO[nextPlanet] : 'Zakończ i wróć do mapy');
-      next.innerHTML = nextPlanet ? ICON.rocket : ICON.check;
+      next.setAttribute('aria-label', leads?.label ?? 'Zakończ i wróć do mapy');
+      next.innerHTML = ICON[leads?.icon ?? 'check'];
     }
   }
   fact(1);
@@ -318,9 +327,9 @@ function spaceVisit(hud, { stop, orbit, nextPlanet, onReplay, onNext, onBack, on
 }
 
 export function spaceHud(options) {
-  const { onHome, onBack, onTelescope, visiting, suggested, backIcon = '🚀', stop } = options;
+  const { onHome, onBack, onTelescope, visiting, suggested, backIcon = '🚀', stop, area = 'space' } = options;
   clear();
-  const hud = el(`<div class="space-hud">
+  const hud = el(`<div class="space-hud in-${area}">
     <div class="topbar"><button class="round-btn space-home hold" aria-label="Do domu (przytrzymaj)">${ICON.home}${RING}</button>
     <button class="round-btn space-parent hold" aria-label="${PARENT_HOLD.label}" title="${PARENT_HOLD.label}">${ICON.paw()}${RING}</button></div>
     ${visiting && !stop ? `<button class="round-btn space-back" aria-label="Wróć do mapy">${backIcon}</button>`
@@ -330,7 +339,7 @@ export function spaceHud(options) {
   const cancelParent = holdToLeave(hud.querySelector('.space-parent'), () => onParent?.(), PARENT_HOLD.ms);
   cancelHold = () => { cancelHome(); cancelParent(); };
   ui.append(hud);
-  if (stop) return spaceVisit(hud, options);
+  if (stop) return visitCard(hud, options);
   if (visiting) press(hud.querySelector('.space-back'), onBack);
   else if (onTelescope) press(hud.querySelector('.space-telescope'), onTelescope);
   if (options.labels) return spaceMap(hud, options);

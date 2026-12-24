@@ -110,6 +110,47 @@ export function mergeSiblings(root) {
   return removed;
 }
 
+const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+
+/** Only a colour: no picture, no light of its own, and not a colour that changes later (material.userData.own). */
+const plain = (m) => m.isMeshStandardMaterial && !m.transparent && !m.flatShading && !m.metalness && !m.userData.own && !texKeys.some((k) => m[k]) && !m.emissive.getHex() && m.side === THREE.FrontSide;
+
+/** Paint the plain colours of these meshes into one mesh, so many colours are one drawing. */
+function paintInto(parent, meshes, matrixOf) {
+  const geos = meshes.map((m) => {
+    const g = prep(m, matrixOf(m)), n = g.attributes.position.count, own = g.attributes.color, { r, g: gr, b } = m.material.color;
+    const colors = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) colors.set([r * (own ? own.getX(i) : 1), gr * (own ? own.getY(i) : 1), b * (own ? own.getZ(i) : 1)], i * 3);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    return g;
+  });
+  const merged = mergeGeometries(geos, false);
+  geos.forEach((g) => g.dispose());
+  if (!merged) return;
+  meshes.forEach(discard);
+  parent.add(new THREE.Mesh(merged, painted));
+}
+
+/** Merge the parts of one model or picture, built after its scene was optimized. Parts that move (userData.dynamic) stay apart. */
+export function mergeModel(root) {
+  root.updateMatrixWorld(true); // (a merge reads where each part stands)
+  const groups = [];
+  root.traverse((o) => { if (o.children.length > 1 && (!hasFns(o) || o === root)) groups.push(o); });
+  for (const g of groups) {
+    const parts = g.children.filter((c) => mergeable(c) && plain(c.material) && !c.castShadow && !c.receiveShadow);
+    if (parts.length > 1) paintInto(g, parts, (m) => m.matrix);
+  }
+  return mergeSiblings(root);
+}
+
+/** One drawing for a thing whose parts never move: all its plain colours are painted into one mesh, whatever group they are in. */
+export function paintWhole(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), parts = [];
+  root.traverseVisible((o) => { if (o !== root && o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && plain(o.material) && !o.castShadow) parts.push(o); });
+  if (parts.length > 1) paintInto(root, parts, (m) => new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+}
+
 /** Bake the static contents of a moving group (e.g. a street that scrolls) into group-local meshes. */
 export function bakeInside(group) {
   group.updateMatrixWorld(true);

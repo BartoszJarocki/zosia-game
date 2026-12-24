@@ -111,6 +111,9 @@ export class AreaMap extends Stage {
     this.suggested = null;
     this.nudgeAt = null;
     this.nudges = 0;
+    this.shows = new Map(); // the pictures of facts heard on this trip, kept so hearing one again is instant
+    this.show = null;
+    this.frame = new THREE.Group(); // where a picture is shown
   }
 
   changeState(next, visiting = null) {
@@ -236,7 +239,7 @@ export class AreaMap extends Stage {
     }
     if (this.state === 'flying' && kind === this.heading) return;
     if (!['waiting', 'flying'].includes(this.state)) return;
-    if (kind === this.home && (!this.config.visitFirst || this.suggested === kind)) return this.returnHome();
+    if (kind === this.home && this.suggested === kind) return this.returnHome();
     if (this.state === 'flying') hush(); // a new course: the line for the old stop stops
     this.changeState('flying');
     this.heading = kind;
@@ -286,20 +289,17 @@ export class AreaMap extends Stage {
     const session = getSession();
     session.lastActiveAt = Date.now();
     const visited = (session.visited ||= {});
-    const first = this.lines.more && !this.order.some((k) => visited[k]);
+    const first = !this.order.some((k) => visited[k]);
     visited[kind] = (visited[kind] || 0) + 1;
-    if (PLACES[kind].game) {
-      if (!this.config.visitFirst) return this.game.startMission(kind);
-    } else recordVisit(kind);
+    if (!PLACES[kind].game) recordVisit(kind);
     const revision = this.revision;
     this.hideOtherStops(kind);
     await this.moveView(this.visitView(kind));
     if (!this.alive || revision !== this.revision) return;
-    const lines = this.facts[kind];
-    this.factIndex = lines.length > 1 ? 1 : 0;
+    this.factIndex = 1;
     this.showHud();
     this.activity();
-    const intro = lines.slice(0, 2);
+    const intro = this.facts[kind].slice(0, 2);
     say(first ? [...intro, ...this.lines.more] : intro, (i) => {
       if (i === this.factIndex && !this.cameraMove) this.showFact(); // (not on the way back to the map)
     });
@@ -320,6 +320,71 @@ export class AreaMap extends Stage {
     this.showFact();
     say(this.facts[this.visiting][this.factIndex]);
   }
+
+  /** The picture of the fact she hears now takes the place of the last one. */
+  showFact() {
+    this.clearShow();
+    this.hud?.fact(this.factIndex);
+    const kind = this.visiting, build = this.config.shows?.[kind]?.[this.factIndex], key = `${kind} ${this.factIndex}`;
+    if (!build) return;
+    if (!this.shows.has(key)) this.shows.set(key, build(this.artOf(kind)));
+    this.show = this.shows.get(key);
+    this.showStart = performance.now();
+    this.show.userData.move(0);
+    this.bodies[kind].add(this.frame.add(this.show));
+    this.fitShow();
+    if (this.show.userData.alone) this.standAside(true);
+  }
+
+  clearShow() {
+    if (!this.show) return;
+    if (this.show.userData.alone) this.standAside(false);
+    this.show.removeFromParent();
+    this.show = null;
+  }
+
+  /** The stop makes room for a picture that shows it in another place or size, and comes back after it. */
+  standAside(aside) {
+    for (const o of this.frame.parent.children) if (o !== this.frame && o !== this.marker) o.visible = !aside;
+  }
+
+  moveShow(now) {
+    if (!this.show) return;
+    this.fitShow();
+    this.show.userData.move((now - this.showStart) / 1000);
+  }
+
+  /** The picture and the card of a stop go before the map comes back. */
+  endVisit() {
+    this.hud?.remove();
+    this.hud = null;
+    this.clearShow();
+    if (this.marker) this.marker.visible = true;
+  }
+
+  /** On its card a stop shows neither its badge nor its house: the card has a button for each. */
+  hideMarker(kind) {
+    this.marker = this.bodies[kind].children.find((o) => o.userData.badge || o.userData.home);
+    if (this.marker) this.marker.visible = false;
+  }
+
+  /** What the buttons of a stop's card do. nextStop: where the arrow leads after the last fact (null: back to the map). */
+  cardButtons(stop, nextStop) {
+    const active = () => this.alive && this.visiting === stop && !this.cameraMove;
+    return {
+      onNext: () => {
+        if (!active()) return;
+        if (this.factIndex < this.facts[stop].length - 1) return this.fact();
+        return this.backToMap(nextStop);
+      },
+      onReplay: () => { if (active()) this.replay(); },
+      onPlay: PLACES[stop]?.game ? () => { if (active()) this.game.startMission(stop); } : null,
+      onLand: stop === this.home ? () => { if (active()) return this.returnHome(); } : null,
+    };
+  }
+
+  /** (so the pictures that are not on screen are freed with the rest) */
+  releaseShows() { for (const show of this.shows.values()) this.scene.add(show); }
 
   showMap() {
     this.road.visible = true;
@@ -468,7 +533,7 @@ export class AreaMap extends Stage {
 
   reshape() {}
 
-  showFact() {}
+  fitShow() {}
 
   react() {}
 

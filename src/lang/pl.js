@@ -309,6 +309,7 @@ export const SEA_LINES = {
   home: ['Wracamy na wyspę!'],
   goodnight: ['Robi się późno. Wracamy na wyspę.'],
   inviteHome: ['Czas wracać na wyspę!'],
+  more: ['Dotknij obrazka, a opowiem ci więcej!'],
 };
 
 const SEA_DESTINATIONS = {
@@ -319,15 +320,61 @@ const SEA_DESTINATIONS = {
 export const SEA_INVITE = Object.fromEntries(Object.entries(SEA_DESTINATIONS).map(([kind, to]) => [kind, [`Może popłyniemy ${to}?`]]));
 export const SEA_TO = Object.fromEntries(Object.entries(SEA_DESTINATIONS).map(([kind, to]) => [kind, `Płyniemy ${to}!`]));
 
+/** Each stop of the bay: its name line, then three facts (as SPACE_FACTS). Each was checked against two sources. */
 export const SEA_FACTS = {
-  island: ['To nasza wyspa.'],
-  buoy: ['Boja pokazuje łódkom drogę.'],
-  shallows: ['Tu jest płytko.', 'Widać piasek na dnie.'],
-  seal: ['Foka odpoczywa na kamieniu.'],
-  lighthouse: ['Latarnia świeci w nocy, żeby łódki trafiły do domu.', 'Każda latarnia mruga po swojemu.'],
-  gulls: ['Mewy szukają ryb.'],
-  reef: ['Pod wodą mieszkają kraby i rozgwiazdy.'],
-  port: ['W porcie łódki odpoczywają.'],
+  island: [
+    'To nasza wyspa.',
+    'Dookoła wyspy jest woda.',
+    'Fale przynoszą na plażę muszelki.',
+    'Z daleka wyspa wydaje się malutka.',
+  ],
+  buoy: [
+    'To jest boja.',
+    'Boja pokazuje łódkom drogę.',
+    'Łańcuch trzyma boję, żeby nie odpłynęła.',
+    'Ta boja w nocy świeci, żeby łódki ją widziały.',
+  ],
+  shallows: [
+    'To jest plaża.',
+    'Przy plaży woda jest płytka.',
+    'Piasek to drobniutkie kamyki i kawałki muszelek.',
+    'Woda w morzu jest słona.',
+  ],
+  seal: [
+    'To jest foka.',
+    'Foka odpoczywa na kamieniu.',
+    'Po lądzie foka sunie na brzuchu.',
+    'Foka nurkuje, a potem wypływa, żeby nabrać powietrza.',
+  ],
+  lighthouse: [
+    'To jest latarnia morska.',
+    'Latarnia świeci w nocy, żeby łódki trafiły do domu.',
+    'Każda latarnia mruga po swojemu.',
+    'Latarnia jest wysoka, żeby jej światło było widać z daleka.',
+  ],
+  gulls: [
+    'To są mewy.',
+    'Mewy szukają ryb.',
+    'Mewa umie latać, chodzić i pływać.',
+    'Małe mewy są szare i mają ciemne plamki.',
+  ],
+  reef: [
+    'To jest rafa.',
+    'Krab chodzi bokiem.',
+    'Ośmiornica ma osiem ramion.',
+    'Koral wygląda jak krzaczek, ale to malutkie zwierzątka.',
+  ],
+  port: [
+    'To jest port.',
+    'W porcie łódki odpoczywają.',
+    'Falochron zatrzymuje duże fale.',
+    'Każda łódka ma imię.',
+  ],
+};
+/** What the card of a stop is called. */
+export const SEA_NAMES = {
+  island: 'Nasza wyspa', buoy: 'Boja', shallows: 'Plaża', seal: 'Foka',
+  lighthouse: 'Latarnia morska', gulls: 'Mewy', reef: 'Rafa', port: 'Port',
 };
 
 /** The reef: the exact Polish place forms and animal forms, kept as data. */
@@ -438,7 +485,7 @@ export const T = {
   lighthouseTooMany: () => ['Za dużo! Policz jeszcze raz!'],
   lighthouseCountHelp: () => ['Dotknij latarni i policz mrugnięcia!'],
   lighthouseDone: () => ['Brawo! Wszystkie łódki są w domu!'],
-  shallowsStart: () => [...SEA_FACTS.shallows],
+  shallowsStart: () => ['Tu jest płytko.', 'Widać piasek na dnie.'],
   shallowsDrop: () => ['Wrzuć to do wody!'],
   shallowsAsk: () => ['Pływa czy tonie?'],
   shallowsWhere: () => ['Gdzie to położymy?'],

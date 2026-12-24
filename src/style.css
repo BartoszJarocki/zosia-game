@@ -407,6 +407,12 @@ svg { display: block; }
   content: ''; display: inline-block; vertical-align: middle; margin: 0 .42em .12em; width: .43em; aspect-ratio: 1;
   background: #ffe580; clip-path: polygon(50% 0, 62% 35%, 100% 50%, 62% 64%, 50% 100%, 38% 64%, 0 50%, 38% 35%);
 }
+/* the bay: the same card on the sea, its title in the colours of the water, with a wave on each side */
+.in-sea .space-heading h1 { text-shadow: 0 .06em #1d6fb0, 0 .11em #0f3f6e, 0 .15em .42em #0b3558; }
+.in-sea .space-heading h1::before, .in-sea .space-heading h1::after {
+  width: 1em; aspect-ratio: 2; clip-path: none; margin: 0 .35em .06em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30' fill='none' stroke='%23fff3b8' stroke-width='6' stroke-linecap='round'%3E%3Cpath d='M4 11q6.5-9 13 0t13 0 13 0 13 0'/%3E%3Cpath d='M12 24q5-7 10 0t10 0 10 0' stroke='%23bdf6ff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 .planet-order {
   display: flex; align-items: center; font-size: min(5.1vmin, 6vw, 52px); margin-block: -.65vmin;
   background: radial-gradient(circle, #cce5ffab 24%, transparent 28%) center / .25em .25em repeat-x;

@@ -114,8 +114,16 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      is (1 to 11). Other sizes, distances and speeds are squeezed to fit the screen and a child's patience. Among the
      orbits, where the planets are so large, some orbits lie a little in front of others: planets that meet pass each
      other and never run into each other, as in the real sky.
+   - The sea map works the same way: each of the 8 stops opens on a card with its name and three spoken facts, and a
+     picture for each fact. A chain holds the buoy, the seal comes up to breathe, a tall tower's light reaches a boat
+     that a low one's does not, an octopus lights up its eight arms one by one. Most pictures are in a white frame over
+     the water; the boat round the island and the way between the buoys happen on the water itself. Two facts have no
+     picture of their own, because the stop is the picture: the seal resting on its rock and the boats resting in the
+     port. The green boat takes her to the next stop.
+   - For the parent: the bend of the sea in the lighthouse picture is far stronger than the real one, sand grains are
+     drawn much bigger than they are, and salt water dries in seconds instead of days.
    - The red play button starts the game on that stop. The blue arrow goes back to the map.
-     Earth's house takes her to the island. When the crew invites her home, tapping Earth takes her
+     Earth's house takes her to the island, and so does the house on the island's card at sea. When the crew invites her home, tapping Earth takes her
      straight there.
 5. **A session** — the island suggests where to go next, sometimes as a little story (a kitten stuck up a
    tree, balloons escaping); after 2 missions the Lookout's alarm calls everyone in for the finale; after it, she can keep

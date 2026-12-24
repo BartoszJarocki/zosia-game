@@ -67,7 +67,7 @@ const { say, unlockAudio } = await import('../src/audio.js');
 
 /** One visit to Mars: its row of planets, and which of them are lit now. */
 function visit() {
-  const { fact } = spaceHud({ visiting: true, stop: 'mars', orbit: ['sun', ...PLANETS], nextPlanet: 'jupiter', onHome() {}, onBack() {}, onReplay() { say('replay'); }, onNext() {} });
+  const { fact } = spaceHud({ visiting: true, stop: 'mars', orbit: ['sun', ...PLANETS], next: { label: 'Lecimy na Jowisza!', icon: 'rocket' }, onHome() {}, onBack() {}, onReplay() { say('replay'); }, onNext() {} });
   const page = hud.children.at(-1).children.at(-1), row = page.querySelectorAll('.planet-order button');
   return { fact, replay: page.querySelector('.space-replay'), dot: (kind) => row.find((b) => b.kind === kind),
     lit: () => row.filter((b) => b.querySelector('i').lights.some((l) => l.stays && !l.cancelled && l.from <= now)).map((b) => b.kind) };

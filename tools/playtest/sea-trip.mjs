@@ -75,17 +75,6 @@ for (const s of stops) {
 for (const { kind } of stops.filter((s) => s.kind !== 'island')) {
   const target = (await st(() => window.__pup.getStage().stopsOnScreen())).find((x) => x.kind === kind);
   await page.mouse.click(target.x, target.y);
-  if (GAME_STOPS.has(kind)) {
-    if (!(await until((k) => window.__pup.getStage()?.kind === k, kind, 120000))) { fail(`${kind}: the mission never started`); continue; }
-    report.games.push({ kind, game: true });
-    report.stops[kind].game = true;
-    await page.waitForTimeout(1200);
-    await snap(`mission-${kind}`);
-    await st(() => window.__pup.game.home());
-    if (!(await until(() => { const s = window.__pup.getStage(); return s?.kind === 'sea-map' && s.state === 'waiting'; }, null, 120000))) fail(`${kind}: never returned to the bay map`);
-    await page.waitForTimeout(500);
-    continue;
-  }
   if (!(await until((k) => { const g = window.__pup.getStage(); return g.state === 'visiting' && g.visiting === k && document.querySelector('.space-back'); }, kind, 60000))) { fail(`${kind}: never arrived`); continue; }
   await page.waitForTimeout(1200);
   await snap(`visit-${kind}`);
@@ -94,6 +83,18 @@ for (const { kind } of stops.filter((s) => s.kind !== 'island')) {
   else await page.mouse.click(shown.x, shown.y);
   await page.waitForTimeout(600);
   await snap(`react-${kind}`);
+  if (GAME_STOPS.has(kind)) {
+    if (!(await press('.space-play'))) { fail(`${kind}: no play button on its card`); continue; }
+    if (!(await until((k) => window.__pup.getStage()?.kind === k, kind, 120000))) { fail(`${kind}: the mission never started`); continue; }
+    report.games.push({ kind, game: true });
+    report.stops[kind].game = true;
+    await page.waitForTimeout(1200);
+    await snap(`mission-${kind}`);
+    await st(() => window.__pup.game.home());
+    if (!(await until(() => { const g = window.__pup.getStage(); return g?.kind === 'sea-map' && g.state === 'waiting'; }, null, 120000))) fail(`${kind}: never returned to the bay map`);
+    await page.waitForTimeout(500);
+    continue;
+  }
   if (!(await press('.space-back'))) { fail(`${kind}: no back-to-map button`); continue; }
   if (!(await until(() => window.__pup.getStage().state === 'waiting', null, 30000))) fail(`${kind}: never came back to the map`);
   await page.waitForTimeout(500);
@@ -102,8 +103,14 @@ for (const { kind } of stops.filter((s) => s.kind !== 'island')) {
 const island = (await st(() => window.__pup.getStage().stopsOnScreen())).find((x) => x.kind === 'island');
 if (!island) fail('no island stop on the bay map');
 else {
+  const invited = await st(() => window.__pup.getStage().suggested === 'island'); // (then the boat goes straight home)
   await page.mouse.click(island.x, island.y);
-  if (!(await until(() => { const s = window.__pup.getStage(); return s?.area === 'island' && s.markers && !s.silent; }, null, 60000))) fail('tapping the island never brought her home');
+  if (!invited) {
+    await until(() => document.querySelector('.space-land') && !window.__pup.getStage().cameraMove);
+    await snap('visit-island');
+    if (!(await press('.space-land'))) fail('no house on the card of the island');
+  }
+  if (!(await until(() => { const s = window.__pup.getStage(); return s?.area === 'island' && s.markers && !s.silent; }, null, 60000))) fail('the island never brought her home');
   await page.waitForTimeout(1500);
   await snap('home');
 }
