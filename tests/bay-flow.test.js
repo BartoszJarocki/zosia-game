@@ -144,51 +144,32 @@ test('the parked boat stands inside the ring of stops, clear of every pad', () =
   s.exit();
 });
 
-test('the boat visits every look-only stop, starts the sea missions, comes back, leaves an idle visit and sails home', async () => {
+test('the boat opens the card of every stop, starts a game only from the play button, comes back, leaves an idle visit and sails home', async () => {
   const landed = [];
   const missions = [];
   const s = new Bay({ hub() { landed.push(1); }, startMission(kind) { missions.push(kind); } });
   s.enter(); s.collect(); optimizeScene(s.scene); frame(s);
-  for (const kind of SEA_ORDER.filter((k) => !['island', 'lighthouse', 'shallows', 'reef', 'port'].includes(k))) {
+  for (const kind of SEA_ORDER) {
+    if (kind === 'island') s.suggested = null; // (when home is the idea, the boat goes straight home)
     await s.tapStop(kind); frame(s);
-    assert.equal(s.state, 'visiting');
+    assert.equal(s.state, 'visiting', kind);
     assert.equal(s.visiting, kind);
-    assert.equal(getVisited()[kind], 1);
-    const arrival = globalThis.__lines.at(-1);
-    s.fact();
-    assert.equal(globalThis.__lines.at(-1), arrival, `${kind} repeats its only line`);
+    assert.deepEqual(missions, [], `${kind} opens on its card`);
+    assert.equal(getVisited()[kind], PLACES[kind].game ? undefined : 1);
+    const { visiting, stop, onPlay, onLand } = globalThis.__hud;
+    assert.deepEqual([visiting, stop], [true, kind]);
+    assert.equal(Boolean(onPlay), PLACES[kind].game, `${kind}: play button`);
+    assert.equal(Boolean(onLand), kind === 'island', `${kind}: home button`);
+    if (onPlay) { onPlay(); assert.deepEqual(missions.splice(0), [kind]); }
     await s.backToMap(); frame(s);
     assert.equal(s.state, 'waiting');
     assert.equal(s.visiting, null);
   }
-  await s.tapStop('shallows'); frame(s);
-  assert.deepEqual(missions, ['shallows']);
-  assert.equal(s.state, 'visiting');
-  assert.equal(s.visiting, 'shallows');
-  await s.backToMap(); frame(s);
-  assert.equal(s.state, 'waiting');
-  await s.tapStop('lighthouse'); frame(s);
-  assert.deepEqual(missions, ['shallows', 'lighthouse']);
-  assert.equal(s.state, 'visiting');
-  assert.equal(s.visiting, 'lighthouse');
-  await s.backToMap(); frame(s);
-  assert.equal(s.state, 'waiting');
-  await s.tapStop('reef'); frame(s);
-  assert.deepEqual(missions, ['shallows', 'lighthouse', 'reef']);
-  assert.equal(s.state, 'visiting');
-  assert.equal(s.visiting, 'reef');
-  await s.backToMap(); frame(s);
-  assert.equal(s.state, 'waiting');
-  await s.tapStop('port'); frame(s);
-  assert.deepEqual(missions, ['shallows', 'lighthouse', 'reef', 'port']);
-  assert.equal(s.state, 'visiting');
-  assert.equal(s.visiting, 'port');
-  await s.backToMap(); frame(s);
-  assert.equal(s.state, 'waiting');
   await s.tapStop('seal'); frame(s);
   s.idleAt = performance.now() - 1; frame(s);
   await flush();
   assert.equal(s.state, 'waiting');
+  s.suggested = 'island';
   await s.tapStop('island');
   assert.equal(landed.length, 1);
   assert.equal(s.state, 'returning');

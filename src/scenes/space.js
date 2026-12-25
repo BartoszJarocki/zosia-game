@@ -400,12 +400,12 @@ const SPACE = {
   kind: 'space-map',
   area: 'space',
   home: 'earth',
-  visitFirst: true,
   order: ROAD_ORDER,
   layout: LAYOUTS.landscape,
   lines: SPACE_LINES,
   to: SPACE_TO,
   facts: SPACE_FACTS,
+  shows: FACT_SHOWS,
   invite: SPACE_INVITE,
   decide: mapDecision,
   suggest: suggestStop,
@@ -414,9 +414,7 @@ const SPACE = {
 export class Space extends AreaMap {
   constructor(game, opts = {}) {
     super(game, SPACE, opts);
-    this.shows = new Map(); // the pictures of facts heard on this trip, kept so hearing one again is instant
-    this.show = null;
-    this.frame = new THREE.Group(); // where a picture is shown: in the middle of the stop, facing her
+    this.frame.quaternion.copy(MAP_FACE); // (in the middle of the stop, facing her)
   }
 
   addBackdrop() { addSpace(this.scene); }
@@ -536,10 +534,7 @@ export class Space extends AreaMap {
   shrinkVehicle(t) { this.vehicle.scale.setScalar(1.05 - t * 0.5); }
 
   showMap() {
-    this.hud?.remove();
-    this.hud = null;
-    this.clearShow();
-    if (this.marker) this.marker.visible = true;
+    this.endVisit();
     const planet = this.bodies[this.at], from = planet.position.clone();
     if (this.lay(layoutFor(innerWidth, innerHeight))) { // (turned during the visit: the camera goes with her planet, so it does not jump)
       const moved = planet.position.clone().sub(from);
@@ -554,8 +549,7 @@ export class Space extends AreaMap {
     this.hud = null;
     this.road.visible = false;
     Object.entries(this.bodies).forEach(([k, g]) => { g.visible = k === kind; });
-    this.marker = this.bodies[kind].children.find((o) => o.userData.badge || o.userData.home);
-    if (this.marker) this.marker.visible = false;
+    this.hideMarker(kind);
     this.rocket.visible = kind === 'sun';
   }
 
@@ -593,34 +587,9 @@ export class Space extends AreaMap {
     };
   }
 
-  /** The picture of the fact she hears now takes the place of the last one. */
-  showFact() {
-    this.clearShow();
-    this.hud?.fact(this.factIndex);
-    const kind = this.visiting, build = FACT_SHOWS[kind]?.[this.factIndex], key = `${kind} ${this.factIndex}`;
-    if (!build) return;
-    if (!this.shows.has(key)) this.shows.set(key, build(this.artOf(kind)));
-    this.show = this.shows.get(key);
-    this.showStart = performance.now();
-    this.show.userData.move(0);
-    this.frame.quaternion.copy(this.face);
-    this.bodies[kind].add(this.frame.add(this.show));
-    this.fitShow();
-    if (this.show.userData.alone) this.standAside(true);
-  }
-
-  clearShow() {
-    if (!this.show) return;
-    if (this.show.userData.alone) this.standAside(false);
-    this.show.removeFromParent();
-    this.show = null;
-  }
-
-  /** The planet makes room for a picture that shows it in another place or size, and comes back after it. */
   standAside(aside) {
-    const body = this.frame.parent;
-    for (const o of body.children) if (o !== this.frame && o !== this.marker) o.visible = !aside;
-    this.rocket.visible = !aside && body === this.bodies.sun;
+    super.standAside(aside);
+    this.rocket.visible = !aside && this.visiting === 'sun';
   }
 
   /** On a narrow screen a wide picture shrinks until it fits. */
@@ -650,19 +619,11 @@ export class Space extends AreaMap {
     const stop = this.visiting;
     const index = ORBIT.indexOf(stop);
     const nextPlanet = index < 0 ? null : ORBIT[index + 1];
-    const active = () => this.alive && this.visiting === stop && !this.cameraMove;
     this.hud = spaceHud({
       labels: stop ? null : mapLabels(this.view, this.layout), onStop: (kind) => this.tapStop(kind),
-      stop, orbit: ORBIT, nextPlanet, visiting: !!stop, suggested: this.suggested === 'telescope',
+      stop, orbit: ORBIT, next: nextPlanet && { label: SPACE_TO[nextPlanet], icon: 'rocket' }, visiting: !!stop, suggested: this.suggested === 'telescope',
       onHome: () => this.returnHome(), onBack: () => this.backToMap(), onTelescope: () => this.openTelescope(),
-      onNext: () => {
-        if (!active()) return;
-        if (this.factIndex < this.facts[stop].length - 1) return this.fact();
-        return this.backToMap(nextPlanet);
-      },
-      onReplay: () => { if (active()) this.replay(); },
-      onPlay: PLACES[stop]?.game ? () => { if (active()) this.game.startMission(stop); } : null,
-      onLand: stop === this.home ? () => { if (active()) return this.returnHome(); } : null,
+      ...this.cardButtons(stop, nextPlanet),
     });
   }
 
@@ -680,16 +641,13 @@ export class Space extends AreaMap {
       else spin.rotation[g.userData.spinAxis || 'y'] += dt * (kind === 'venus' ? -0.07 : 0.12);
     }
     this.rocket.userData.flame.scale.y = 1 + Math.sin(t * 24) * 0.15;
-    if (this.show) {
-      this.fitShow();
-      this.show.userData.move((now - this.showStart) / 1000);
-    }
+    this.moveShow(now);
   }
 
   releaseWorld() {
     this.launchUi?.remove();
     this.portrait.dispose();
-    for (const show of this.shows.values()) this.scene.add(show); // (so the ones not on screen are freed with the rest)
+    this.releaseShows();
     const textures = new Set();
     this.scene.traverse((o) => {
       for (const m of [o.material].flat().filter(Boolean)) {
