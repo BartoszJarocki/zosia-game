@@ -109,3 +109,8 @@ test('an old v4 save (before treats, parcels, guests…) loads: what she had sta
 test('migration: a fresh player starts with an empty island', () => {
   assert.deepEqual(migrate(null).state.world, emptyWorld());
 });
+
+test('the garden keeps its letters, each once; an older save has an empty one', () => {
+  assert.deepEqual(normalizeWorld({}).garden, []);
+  assert.deepEqual(normalizeWorld({ garden: ['B', 'B', 'K', 7, 'long', null] }).garden, ['B', 'K']);
+});

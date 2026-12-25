@@ -1,7 +1,9 @@
 // World rewards: the only place that changes Adventure Bay's saved state.
 // Owns duplicate prevention (world.js), milestone interpretation (world.js) and persistence (progress.js).
 // Scenes never touch the world directly: missions report "finished", the hub reads and shows.
-import { getWorld, saveProgress } from '../progress.js';
+import { getSkills, getWorld, saveProgress } from '../progress.js';
+import { knows } from '../learning/mastery.js';
+import { WORDS } from '../config.js';
 import { applyReward, milestoneRewards } from './world.js';
 import { recordEvent } from './events.js';
 
@@ -31,6 +33,16 @@ export function noteTold(kind) {
   told[kind] = before + 1;
   saveProgress();
   return before;
+}
+
+/** Every letter she has come to know by its name gets a flower in the garden. Returns the new ones. */
+export function growGarden() {
+  const { garden } = getWorld(), skills = getSkills();
+  const fresh = Object.keys(WORDS).filter((l) => knows(skills, 'letterAudio', l) && !garden.includes(l));
+  if (!fresh.length) return [];
+  garden.push(...fresh);
+  saveProgress();
+  return fresh;
 }
 
 /** Rewards the hub hasn't shown yet (and forget them: they are being shown now). */

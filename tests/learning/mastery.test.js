@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evidence, applyEvent, masteryBefore, masteryOf, averageMastery } from '../../src/learning/mastery.js';
+import { evidence, applyEvent, masteryBefore, masteryOf, averageMastery, knows } from '../../src/learning/mastery.js';
 
 const ev = (o) => ({ mission: 'letters', skill: 'letterAudio', item: 'B', correct: true, firstTry: true, assistLevel: 0, scored: true, latencyMs: 1000, attempt: 1, at: 1000, ...o });
 const masteries = (events) => { const skills = {}; return events.map((e) => applyEvent(skills, e).mastery); };
@@ -98,4 +98,17 @@ test('confusions are capped', () => {
   const skills = {};
   for (const c of 'ABCDEFGHIJKL') applyEvent(skills, ev({ correct: false, errorType: 'wrongChoice', chosen: c }));
   assert.ok(Object.keys(skills.letterAudio.B.confusions).length <= 8);
+});
+
+test('she knows a letter after three clean answers, not after one lucky tap, and not when she only sees it', () => {
+  const skills = {}, answer = (over) => applyEvent(skills, { skill: 'letterAudio', item: 'B', correct: true, firstTry: true, assistLevel: 0, options: 3, latencyMs: 2000, at: 1, ...over });
+  answer();
+  assert.equal(masteryOf(skills, 'letterAudio', 'B') >= 0.4, true, 'one tap already reaches the mark');
+  assert.equal(knows(skills, 'letterAudio', 'B'), false);
+  answer(); answer();
+  assert.equal(knows(skills, 'letterAudio', 'B'), true);
+  for (let i = 0; i < 6; i++) answer({ skill: 'letterVisual', item: 'C' });
+  assert.equal(knows(skills, 'letterAudio', 'C'), false);
+  for (let i = 0; i < 9; i++) answer({ item: 'D', firstTry: i % 3 === 0 });
+  assert.equal(knows(skills, 'letterAudio', 'D'), false, 'right one time in three is a guess');
 });

@@ -329,3 +329,29 @@ export function waterTexture(base = '#38bdf8', repeat = 8) {
   cache.set(key, t);
   return t;
 }
+
+const pictureCache = new Map();
+/** A picture (emoji) on a rounded card. */
+export function pictureTexture(emoji, bg) {
+  const key = emoji + bg;
+  if (pictureCache.has(key)) return pictureCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.roundRect(0, 0, 256, 256, 36); g.fill();
+  g.fillStyle = bg;
+  g.beginPath(); g.roundRect(12, 12, 232, 232, 28); g.fill();
+  g.font = '170px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(emoji, 128, 142);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  pictureCache.set(key, tex);
+  return tex;
+}
+/** Free them all (when a place that shows them closes). */
+export function freePictures() {
+  for (const tex of pictureCache.values()) tex.dispose();
+  pictureCache.clear();
+}

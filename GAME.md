@@ -31,6 +31,12 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    - **After a game** one of them stirs by itself, once, when Chase has finished talking: the one she knows least, the
      nearest first. Chase and Zosia turn to look. Nothing glows and nothing asks for a tap; if she taps it, it tells
      her what she saw. Once a session, a rescued kitten trots over to be petted instead.
+   - **The letter garden**, on the lawn by Kitty Park, grows one flower for every letter she knows by its name:
+     asked for it at least three times without seeing it, with a mastery of 0.4 or more (the mark of the letter levels'
+     `needs`). A new one comes up when she is back on the island ("Zobacz! W ogródku urósł nowy kwiatek!"), and that is
+     said instead of the line about a new kitten or parcel. Each letter has its own spot, in the order of the
+     alphabet; all 22 fit, and a flower never goes away, even after a bad day. A tap says the letter with its word
+     and shows both ("Be jak banan!"); the next tap says its other word.
    - **A tap that hits nothing** opens a flower in the grass (seven at most: then the first one moves), makes rings on
      the sea, or puffs a little dust on a road or the sand. No pop and no sparkles.
    - For the parent: an egg hatches after about two weeks, a caterpillar takes weeks to become a butterfly, an apple

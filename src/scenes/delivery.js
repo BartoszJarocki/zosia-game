@@ -4,7 +4,7 @@ import { dragging } from '../input/drag.js';
 import { rbox, mat, mesh } from '../models.js';
 import { makeBush } from '../world/nature.js';
 import { makeHouse, makeFence, makeLamp } from '../world/props.js';
-import { glyphTexture, TILE_COLORS } from '../textures.js';
+import { glyphTexture, TILE_COLORS, freePictures, pictureTexture } from '../textures.js';
 import { WORDS, showLetter } from '../config.js';
 import { sfx } from '../audio.js';
 import * as ui from '../ui.js';
@@ -24,27 +24,6 @@ const SEEN_MS = 700; // the parcel in its mailbox, in view, before the boxes go
 const SOUNDALIKE = { B: 'P', P: 'B', D: 'T', T: 'D', G: 'K', K: 'G', S: 'Z', Z: 'S', W: 'F', F: 'W', M: 'N', N: 'M' };
 /** The row of pl.js LETTER_ROWS each mode speaks from: how it names the letter. */
 const ROW_OF_MODE = { pictureSound: 'name', soundLetter: 'written' };
-
-const pictureCache = new Map();
-/** A picture (emoji) on a rounded card. */
-function pictureTexture(emoji, bg) {
-  const key = emoji + bg;
-  if (pictureCache.has(key)) return pictureCache.get(key);
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ffffff';
-  g.beginPath(); g.roundRect(0, 0, 256, 256, 36); g.fill();
-  g.fillStyle = bg;
-  g.beginPath(); g.roundRect(12, 12, 232, 232, 28); g.fill();
-  g.font = '170px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(emoji, 128, 142);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  pictureCache.set(key, tex);
-  return tex;
-}
 
 /** A cardboard parcel with a picture card on the front. */
 function makeParcel(emoji, bg) {
@@ -82,7 +61,7 @@ export class DeliveryMission extends Mission {
 
   exit() {
     super.exit();
-    pictureCache.forEach((tex) => tex.dispose()); // (parcels that shrank away are out of the scene)
+    freePictures(); // (parcels that shrank away are out of the scene)
   }
 
   build() {
