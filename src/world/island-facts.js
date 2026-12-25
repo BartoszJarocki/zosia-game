@@ -516,6 +516,38 @@ function floatsAndSinks() {
 
 const lighthouse = { copy: () => makeTower(1) };
 /** The picture of each fact: [thing][index of its line in ISLAND_FACTS]. The lighthouse has the bay's. */
+/** The cloud comes, and white flakes sink out of it. The grass turns white. */
+function snowFalls() {
+  const FLOOR = -0.62, g = stage({ sand: FLOOR, ground: GRASS, draw: (c) => meadow(c, -0.42) }), { box } = g.userData;
+  const cloud = moving(makeCloud({ scale: 0.32, seed: 13 })), tone = grey(cloud), girl = moving(makeGirl()), tree = makeTree({ type: 'pine', scale: 0.34, seed: 3 });
+  cloud.scale.z = 0.12;
+  girl.scale.setScalar(0.3);
+  at(tree, 0.95, FLOOR, 0.14); tree.scale.z = 0.1;
+  const lies = moving(part(new THREE.BoxGeometry(3.1, 0.18, 0.4), mat('#f7fbff', { roughness: 1 }))), N = 40, white = flat('#ffffff'), geo = ball(0.024, 8);
+  const flakes = Array.from({ length: N }, () => { const f = moving(part(geo, white)); box.add(f); return f; });
+  box.add(cloud, girl, tree, lies);
+  Object.assign(g.userData, { cloud, lies, flakes, lasts: 7 });
+  return g.userData.begin((t) => {
+    const now = t % 13, dark = smooth(now, 0.6, 1.8) * (1 - smooth(now, 11, 12.6)), strong = smooth(now, 1, 2.4) * (1 - smooth(now, 10.4, 11.6));
+    at(cloud, mix(-0.6, 0.05, smooth(now, 0, 1.6)), 0.5, 0.2);
+    cloud.scale.set(0.42 * smooth(now, 0, 0.5) * (1 - smooth(now, 12.4, 13)) + 0.001, 0.32, 0.12);
+    tone.color.set('#ffffff').lerp(new THREE.Color('#9aa9c0'), dark);
+    tone.emissiveIntensity = mix(0.3, 0.06, dark);
+    flakes.forEach((f, i) => {
+      const k = (t * 0.32 + ((i * 0.5698) % 1)) % 1;
+      f.visible = i / N < strong;
+      at(f, mix(-1.1, 1.15, (i * 0.7549) % 1) + Math.sin(t * 1.4 + i) * 0.05, mix(0.4, FLOOR + 0.05, k), 0.16 + (i % 3) * 0.1);
+    });
+    at(girl, -0.55, FLOOR + 0.02, 0.24); girl.rotation.y = 0.35; girl.userData.idle(t);
+    const high = smooth(now, 2.4, 7) * (1 - smooth(now, 12, 13));
+    lies.visible = high > 0.01;
+    lies.scale.y = Math.max(0.01, high);
+    at(lies, 0, FLOOR + 0.05 * high - 0.004, 0.24);
+  });
+}
+/** Shown instead of the first picture in winter (lang/pl.js WINTER_FACTS). */
+export const WINTER_SHOWS = { cloud: snowFalls };
+
 export const ISLAND_SHOWS = {
   windmill: [windTurnsTheSails, grainToFlour],
   butterfly: [drinksNectar, wasACaterpillar],

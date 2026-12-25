@@ -106,13 +106,14 @@ export function makeLookout({ slide = 'spiral' } = {}) {
 }
 
 // ---------- houses ----------
-export function makeHouse(wall = '#fde68a', roof = '#ef4444', { chimney = true } = {}) {
+export function makeHouse(wall = '#fde68a', roof = '#ef4444', { chimney = true, snow = false } = {}) {
   const h = new THREE.Group();
   const trim = std('#ffffff', { roughness: 0.5 });
   h.add(m(rbox(2.2, 1.8, 2, 0.1), std(wall), { y: 0.9 }));
   // pitched roof from two rounded slabs
   for (const side of [-1, 1]) h.add(m(rbox(1.5, 0.16, 2.4, 0.06), std(roof, { roughness: 0.55 }), { x: side * 0.6, y: 2.15, rz: side * -0.62 }));
   h.add(gable(2.1, 1.78, 0.75, 1.9, std(wall)));
+  if (snow) for (const side of [-1, 1]) h.add(m(rbox(1.42, 0.12, 2.3, 0.05), std('#f7fbff'), { x: side * 0.62, y: 2.25, rz: side * -0.62, shadow: false })); // (it lies on the roof)
   if (chimney) h.add(m(rbox(0.35, 0.8, 0.35, 0.05), std('#b45309'), { x: 0.6, y: 2.5, z: -0.4 }));
   // door + windows with frames + flower box
   h.add(m(rbox(0.6, 1.0, 0.1, 0.06), std('#8b4513'), { y: 0.5, z: 1.02 }));

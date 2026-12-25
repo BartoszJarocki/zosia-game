@@ -100,6 +100,7 @@ export const STORY_LINES = {
   eventHungry: ['counting', `${pup} ma ochotę na smakołyki!`],
   eventParcels: ['delivery', 'Ojej! Listonosz zgubił paczki!'],
   eventAnts: ['picnic', 'Zobacz! Mrówki idą na piknik!'],
+  eventBird: ['picnic', 'Zobacz! Ptaszek przyleciał na piknik!'],
   eventWheel: ['garage', 'Ojej! Autko zgubiło koło!'],
   eventLift: ['lookout', 'Winda w Bazie już działa! Kto chce się przejechać?'],
   eventRocket: ['rocket', 'Rakieta jest gotowa do startu!'],
@@ -401,6 +402,15 @@ export const ISLAND_FACTS = {
   house: ['Kot myje się językiem.', 'W ciemności kot widzi lepiej niż my.'],
   boat: ['Wiatr dmucha w żagiel i łódka płynie.', 'Patyk pływa, a kamień tonie.'],
 };
+/** In winter the first fact of these is another one: it is what she sees. */
+export const WINTER_FACTS = { cloud: 'Zimą z chmury pada śnieg.' };
+/** What Chase says about the season when she comes to the island: one of the two, by the day. Each is there to be seen. */
+export const SEASON_LINES = {
+  spring: ['Jest wiosna. Kwitną drzewa.', 'Jest wiosna. Drzewa mają nowe liście.'],
+  summer: ['Jest lato. Na jabłoni rosną jabłka.', 'Jest lato. Na łące jest dużo kwiatów.'],
+  autumn: ['Jest jesień. Liście zmieniają kolor.', 'Jest jesień. Liście spadają z drzew.'],
+  winter: ['Jest zima. Pada śnieg.', 'Jest zima. Wiele drzew nie ma liści.'],
+};
 /** What the card of a stop is called. */
 export const SEA_NAMES = {
   island: 'Nasza wyspa', buoy: 'Boja', shallows: 'Plaża', seal: 'Foka',
@@ -647,6 +657,7 @@ export const T = {
   lookCarefully: () => ['Popatrz uważnie!'],
   // Adventure Bay changes (said the first time the hub shows them), by reward type (adventure/world.js REWARDS)
   worldNew: (type) => (WORLD_LINES[type] ? [WORLD_LINES[type]] : []),
+  season: (season, day) => [SEASON_LINES[season][day % 2]],
   // the letter garden: a letter she has come to know
   gardenNew: (letters) => (letters.length > 1 ? ['Zobacz! W ogródku urosły nowe kwiatki!'] : ['Zobacz! W ogródku urósł nowy kwiatek!', ...T.letterLike(letters[0])]),
   // hub events: little stories that point at a place
@@ -934,6 +945,7 @@ export function allSegments(levels, allLetters) {
   Object.keys(HOME_TASKS).forEach((k) => add(T.homeTask(k)));
   Object.keys(STORY_LINES).forEach((line) => add(T[line]()));
   add(T.gardenNew(['A'])); add(T.gardenNew(['A', 'B']));
+  add(Object.values(SEASON_LINES).flat()); add(Object.values(WINTER_FACTS));
   add(T.conesDots(true)); add(T.conesDots(false)); add(T.countDots()); add(T.conesGoal()); add(T.conesSaved());
   const marsMax = Math.max(...levels.mars.map((l) => l.max));
   nums.slice(0, marsMax).forEach((n) => { add(T.marsAsk(n)); add(T.marsRepeat(n)); });

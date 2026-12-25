@@ -14,7 +14,7 @@ test('events tell the director\'s suggestion as a story', () => {
 });
 
 test('every place Chase can send her to has a story of its own, and only three are a rescue', () => {
-  for (const place of placesIn('island')) assert.equal(pickEvent({ step: 'mission', suggested: place })?.mission, place, place);
+  for (const season of ['spring', 'summer', 'autumn', 'winter']) for (const place of placesIn('island')) assert.equal(pickEvent({ step: 'mission', suggested: place, season })?.mission, place, `${place} in ${season}`);
   assert.equal(new Set(EVENTS.map((e) => e.id)).size, EVENTS.length);
   assert.deepEqual(EVENTS.filter((e) => e.rescue).map((e) => e.id), ['lookout-alarm', 'lost-kitten', 'balloons-escaping']);
 });

@@ -6,6 +6,7 @@
 //   mission   the place it points at
 //   line      T[line]() says it (lang/pl.js); the short ones are followed by "Może na pocztę? Dotknij gwiazdki!"
 //   rescue    someone needs help: the drive there has the siren and the police lights
+//   seasons   only then is it true (ants sleep through the winter); left out: all year
 
 const suggests = (place) => ({ step, suggested }) => step === 'mission' && suggested === place;
 const story = (id, mission, line, more) => ({ id, mission, line, when: suggests(mission), ...more });
@@ -19,7 +20,8 @@ export const EVENTS = Object.freeze([
   story('ducklings', 'stones', 'eventDucks'),
   story('hungry-chase', 'counting', 'eventHungry'),
   story('parcels-lost', 'delivery', 'eventParcels'),
-  story('ants', 'picnic', 'eventAnts'),
+  story('ants', 'picnic', 'eventAnts', { seasons: ['spring', 'summer', 'autumn'] }),
+  story('bird-guest', 'picnic', 'eventBird', { seasons: ['winter'] }),
   story('wheel-lost', 'garage', 'eventWheel'),
   story('lift-runs', 'lookout', 'eventLift'),
   story('rocket-ready', 'rocket', 'eventRocket'),
@@ -28,10 +30,10 @@ export const EVENTS = Object.freeze([
 
 /**
  * The event to show in the hub now, or null (at most one at a time).
- * @param {{ step: 'mission'|'finale'|'free', suggested: string|null }} ctx  from the session director
+ * @param {{ step: 'mission'|'finale'|'free', suggested: string|null, season?: string }} ctx  from the session director, and world/season.js
  */
 export function pickEvent(ctx) {
-  return EVENTS.find((e) => e.when(ctx)) || null;
+  return EVENTS.find((e) => e.when(ctx) && (!e.seasons || e.seasons.includes(ctx.season ?? 'summer'))) || null;
 }
 
 export const eventById = (id) => EVENTS.find((e) => e.id === id) || null;

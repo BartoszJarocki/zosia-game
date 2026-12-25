@@ -65,11 +65,13 @@ const { addStory } = await import('../src/scenes/hub-stories.js');
 const { EVENTS } = await import('../src/adventure/events.js');
 const { ISLAND_SHOWS, CATERPILLAR, HATCH, DRINKS, APPLE, SEED, DROP, TRIP } = await import('../src/world/island-facts.js');
 const { FRAME } = await import('../src/world/fact-stage.js');
-const { startSession, getSession, missionDone } = await import('../src/session/session.js');
+const { dev, startSession, getSession, missionDone } = await import('../src/session/session.js');
 const { getSkills, getWorld } = await import('../src/progress.js');
 const { letterPicture, GARDEN_SPOTS } = await import('../src/scenes/hub-garden.js');
 const { wordChoices } = await import('../src/config.js');
-const { ISLAND_FACTS, T, allSegments } = await import('../src/lang/pl.js');
+const { SEASONS, seasonOf } = await import('../src/world/season.js');
+const { WINTER_SHOWS } = await import('../src/world/island-facts.js');
+const { ISLAND_FACTS, SEASON_LINES, WINTER_FACTS, T, allSegments } = await import('../src/lang/pl.js');
 const { LEVELS, ALL_LETTERS } = await import('../src/levels/data.js');
 const { camera } = await import('../src/engine.js');
 const { optimizeScene } = await import('../src/fx/optimize.js');
@@ -81,13 +83,16 @@ const later = (hub, ms) => { clock += ms; hub.living.move(); };
 const KINDS = Object.keys(ISLAND_FACTS);
 
 /** The island as she stands on it, seen from its home camera on a w x h screen. */
-async function island([w, h] = [1180, 820], { told = {}, played = [] } = {}) {
+async function island([w, h] = [1180, 820], { told = {}, played = [], season = 'summer', greet = false } = {}) {
+  dev.season = season; // (never the day the tests run on)
   globalThis.innerWidth = w; globalThis.innerHeight = h;
   startSession();
   getWorld().told = told;
   played.forEach((kind) => missionDone(kind));
-  const hub = new Hub({ startMission() {}, map() {} });
-  hub.enter(); hub.collect(); optimizeScene(hub.scene);
+  const hub = new Hub({ startMission() {}, map() {} }, { greet });
+  if (greet) globalThis.__lines = [];
+  hub.enter(); hub.collect();
+  const greeting = globalThis.__lines; optimizeScene(hub.scene);
   camera.aspect = w / h;
   const { pos, look, minWidth } = hub.view, dir = pos.clone().sub(look), d = Math.max(dir.length(), minWidth / 2 / Math.tan(THREE.MathUtils.degToRad(21)) / camera.aspect);
   camera.position.copy(look).addScaledVector(dir.normalize(), d);
@@ -95,6 +100,7 @@ async function island([w, h] = [1180, 820], { told = {}, played = [] } = {}) {
   hub.scene.updateMatrixWorld(true);
   await flush();
   globalThis.__lines = []; globalThis.__sounds = [];
+  hub.greeting = greeting;
   return hub;
 }
 const thing = (hub, kind) => hub.living.things[kind][0].obj;
@@ -299,12 +305,12 @@ test('a miss opens a flower in the grass, rings on the sea, dust on the road and
   hub.exit();
 });
 
-const at = (kind, i) => { const p = ISLAND_SHOWS[kind][i](); return { ...p.userData, move: p.userData.move, root: p }; };
+const at = (kind, i) => { const p = (i === 'winter' ? WINTER_SHOWS[kind] : ISLAND_SHOWS[kind][i])(); return { ...p.userData, move: p.userData.move, root: p }; };
 const inside = (o, box) => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).applyMatrix4(box.matrixWorld.clone().invert()); };
 
 test('no picture lets a thing out past its white rim', () => {
   const out = {}; // the worst of each picture, all in one message
-  for (const kind of KINDS) for (const i of [0, 1]) {
+  for (const [kind, i] of [...KINDS.flatMap((kind) => [[kind, 0], [kind, 1]]), ['cloud', 'winter']]) {
     const p = at(kind, i), v = new THREE.Vector3();
     for (let t = 0; t < 14; t += 0.35) {
       p.move(t);
@@ -459,4 +465,65 @@ test('the picture of a letter stays inside its frame', () => {
       assert.ok(Math.abs(v.x) < FRAME.open.x && Math.abs(v.y) < FRAME.open.y, `${t}`);
     }
   }
+});
+
+// ---------- the seasons ----------
+test('the season is the one of the Polish school calendar', () => {
+  const on = (m, d) => seasonOf(new Date(2027, m - 1, d));
+  assert.deepEqual([on(3, 20), on(3, 21), on(6, 21), on(6, 22), on(9, 22), on(9, 23), on(12, 21), on(12, 22), on(12, 31), on(1, 1)],
+    ['winter', 'spring', 'spring', 'summer', 'summer', 'autumn', 'autumn', 'winter', 'winter', 'winter']);
+});
+
+test('nothing moves with the season: every place, star, house and tree stands where it stood', () => {
+  const plan = (season) => {
+    dev.season = season;
+    startSession();
+    getWorld().garden = [];
+    const hub = new Hub({ startMission() {}, map() {} }, { silent: true }), all = [];
+    hub.enter();
+    const note = (name, o) => all.push(`${name} ${[...o.position.toArray(), ...o.scale.toArray(), o.rotation.y].map((n) => n.toFixed(3)).join(' ')}`);
+    for (const [kind, g] of Object.entries(hub.placeGroups)) if (g) note(kind, g);
+    for (const o of hub.scene.children) if (['round', 'birch', 'pine', 'apple'].includes(o.name)) note(o.name, o);
+    hub.exit();
+    return all;
+  };
+  const summer = plan('summer');
+  assert.ok(summer.length > 15);
+  for (const season of SEASONS) assert.deepEqual(plan(season), summer, season);
+});
+
+test('Chase names the season when she arrives, not when she comes back from a game', async () => {
+  const segments = new Set(allSegments(LEVELS, ALL_LETTERS));
+  for (const season of SEASONS) {
+    assert.equal(SEASON_LINES[season].length, 2);
+    for (const line of SEASON_LINES[season]) assert.ok(segments.has(line), line);
+    let hub = await island(undefined, { season, greet: true });
+    assert.ok(SEASON_LINES[season].includes(hub.greeting[0]), `${season}: ${hub.greeting[0]}`);
+    hub.exit();
+    globalThis.__lines = [];
+    hub = await island(undefined, { season, played: ['letters'] });
+    assert.ok(!hub.greeting.some((line) => SEASON_LINES[season].includes(line)), season);
+    hub.exit();
+  }
+});
+
+test('in winter nothing says what is not so: no butterflies, flowers, ants or ducklings, and the cloud snows', async () => {
+  const hub = await island(undefined, { season: 'winter' });
+  assert.equal(hub.living.things.butterfly, undefined);
+  assert.ok(!hub.living.onScreen().includes('butterfly'), 'so none is picked to stir after a game');
+  const cloud = thing(hub, 'cloud');
+  cloud.userData.onTap(cloud);
+  await flush();
+  assert.deepEqual(globalThis.__lines, [WINTER_FACTS.cloud]);
+  assert.ok(allSegments(LEVELS, ALL_LETTERS).includes(WINTER_FACTS.cloud));
+  assert.ok(!globalThis.__sounds.includes('rain'));
+  let grown = 0;
+  const before = hub.scene.children.length;
+  hub.touchGround(new THREE.Vector3(4, 0, 9.4));
+  hub.scene.traverse((o) => { if (o.userData.open) grown++; });
+  assert.ok(hub.scene.children.length > before && grown === 0, 'a puff of snow, no flower');
+  hub.exit();
+  const { pickEvent } = await import('../src/adventure/events.js');
+  assert.equal(pickEvent({ step: 'mission', suggested: 'picnic', season: 'winter' }).id, 'bird-guest');
+  assert.equal(pickEvent({ step: 'mission', suggested: 'picnic', season: 'autumn' }).id, 'ants');
 });

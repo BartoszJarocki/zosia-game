@@ -24,6 +24,8 @@ import { addWorld, KITTEN_LAWN } from './hub-world.js';
 import { addStory } from './hub-stories.js';
 import { addGarden, GARDEN_SPOTS } from './hub-garden.js';
 import { addLiving, LIVING_SPOTS } from './hub-living.js';
+import { LAWN, seasonOf } from '../world/season.js';
+import { makeFalling } from '../world/falling.js';
 import { pickMoment, momentDue } from '../adventure/after-game.js';
 import { pickEvent, eventById } from '../adventure/events.js';
 import { makeGarageLandmark } from '../world/garage-props.js';
@@ -36,6 +38,11 @@ import { PLACES, placesIn } from '../places.js';
 
 const START = new THREE.Vector3(0, 0, 0);
 const HOME_VIEW = { pos: new THREE.Vector3(0, 27, 31), look: new THREE.Vector3(0, 2.2, 1.2) };
+const HILLS = {
+  spring: { color: '#63c25d' }, summer: { color: '#58b957' },
+  autumn: { color: '#b7a04c', shade: '#a8773f', leaves: ['#e39a35', '#d4662f', '#e2bd43', '#c14b33'] },
+  winter: { color: '#e6eef7', shade: '#cfdcea', leaves: ['#f3f8fd', '#dfe9f3', '#ffffff', '#d5e1ee'], pines: '#a9c5c4' },
+};
 const portrait = () => innerHeight > innerWidth;
 const PAW_BASE = 1.5; // the paw is this much bigger than its star
 
@@ -71,6 +78,7 @@ export class Hub extends Stage {
     super();
     this.game = game;
     this.area = 'island';
+    this.season = dev.season || seasonOf(new Date());
     this.greet = greet;
     this.silent = silent; // behind the start screen: slow orbit, no talking
     this.invite = []; // what the hub is offering ("Może do Kociego Parku? Dotknij gwiazdki!"), until she picks a place
@@ -82,7 +90,7 @@ export class Hub extends Stage {
   }
 
   enter() {
-    const s = this.scene;
+    const s = this.scene, { season } = this, lawn = LAWN[season], winter = season === 'winter';
     addSkyAndLights(s, { shadowSize: 27, sunPos: [16, 28, 18], fogNear: 90, fogFar: 260 });
 
     // sea: turquoise shallows fading to deep blue, sun glints, shore foam
@@ -97,10 +105,10 @@ export class Hub extends Stage {
     foam.mesh.userData.tick = foam.update;
     s.add(foam.mesh);
     s.add(mesh(new THREE.CylinderGeometry(26.4, 27.4, 1, 128), mat('#f4d88f', { roughness: 1 }), { y: -0.55 }));
-    s.add(mesh(new THREE.CylinderGeometry(24, 24.8, 1, 128), groundMat('#5dbb4f', 34), { y: -0.44 }));
+    s.add(mesh(new THREE.CylinderGeometry(24, 24.8, 1, 128), groundMat(lawn.ground, 34), { y: -0.44 }));
 
     // the mainland across the bay + lighthouse + boats (the lighthouse and the back of the bay are in view: she can tap them)
-    s.add(makeHills({ radius: 105, count: 16, height: [9, 22], color: '#58b957', seed: 7, trees: detail() > 0.5 }));
+    s.add(makeHills({ radius: 105, count: 16, height: [9, 22], seed: 7, trees: detail() > 0.5, ...HILLS[season] }));
     const rock = makeRock({ scale: 4, seed: 3 });
     rock.position.set(18.5, -1, -21.5);
     s.add(rock);
@@ -166,11 +174,11 @@ export class Hub extends Stage {
     const builders = { rocket: makeLaunchPad, harbour: makeHarbour, letters: makeLetterPark, balloons: makeBalloonHill, name: makeNameTrain, cones: makeConeRoad, stones: makeRiver, counting: makeTreatHouse, delivery: makePostOffice, picnic: makePicnic, garage: makeGarageLandmark };
     this.starMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.placeGroups = {};
-    for (const kind of placesIn('island')) this.addPlace(kind, (this.placeGroups[kind] = builders[kind]?.())); // (the Lookout is already standing)
+    for (const kind of placesIn('island')) this.addPlace(kind, (this.placeGroups[kind] = builders[kind]?.(season))); // (the Lookout is already standing)
     this.addKeepsakes();
     this.addShells();
     const houses = HOUSES.map(([x, z, w, r]) => {
-      const h = makeHouse(w, r);
+      const h = makeHouse(w, r, { snow: winter });
       h.position.set(x, 0, z);
       h.scale.setScalar(1.15);
       h.lookAt(new THREE.Vector3(x * 0.4, 0, 40));
@@ -196,19 +204,21 @@ export class Hub extends Stage {
     const keepOut = [[0, -10.5, 5], [0, 0, 4], KITTEN_LAWN, ...HOUSES.map(([x, z]) => [x, z, 2]), ...placesIn('island').filter((kind) => PLACES[kind].game).map((kind) => [...LAYOUT[kind].at, 4]), [harbourX, harbourZ, 4.6], ...shellClear];
     const clear = (x, z, pad = 1) => keepOut.every(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) > kr + pad) && !nearRoad(x, z);
     const nearLiving = (x, z) => [...Object.values(LIVING_SPOTS), ...Object.values(GARDEN_SPOTS)].some(([lx, lz, r = 0.8]) => Math.hypot(x - lx, z - lz) < r);
-    const rnd = seeded(20261028);
+    const rnd = seeded(20261028), leafy = []; // [x, z, spread, height] of the trees that shed their leaves
     let seed = 1;
     for (let i = 0; i < 140; i++) {
       const a = rnd() * Math.PI * 2, r = 5 + Math.sqrt(rnd()) * 18;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (!clear(x, z, 1.2) || (z > 9 && Math.abs(x) < 17) || (z > 4 && Math.abs(x) > 17)) continue;
-      if (i % 4 === 0) { const b = makeBush({ seed: seed++, scale: 0.8 + rnd() * 0.4 }); b.position.set(x, 0, z); if (!nearRocket(x, z) && !nearHarbour(x, z) && !nearLiving(x, z)) s.add(b); continue; }
-      const t = makeTree({ scale: 0.95 + rnd() * 0.6, seed: seed++ });
+      if (i % 4 === 0) { const b = makeBush({ season, seed: seed++, scale: 0.8 + rnd() * 0.4 }); b.position.set(x, 0, z); if (!nearRocket(x, z) && !nearHarbour(x, z) && !nearLiving(x, z)) s.add(b); continue; }
+      const t = makeTree({ season, scale: 0.95 + rnd() * 0.6, seed: seed++ });
       t.position.set(x, 0, z);
-      if (!nearRocket(x, z) && !nearHarbour(x, z) && !nearLiving(x, z)) s.add(t);
+      if (!nearRocket(x, z) && !nearHarbour(x, z) && !nearLiving(x, z)) { s.add(t); if (t.name !== 'pine') leafy.push([x, z + 0.6, 2 * t.scale.y, 2.5 * t.scale.y]); }
     }
+    const falls = makeFalling(season, { detail: detail(), trees: leafy });
+    if (falls) s.add(falls);
     const k = detail();
-    const meadow = makeMeadowDetail({ radius: 23.6, blades: Math.round(9000 * k), flowers: Math.round(260 * k) + 60, keepOut: keepOut.map(([x, z, r]) => [x, z, r - 0.5]), reject: nearRoad, seed: 5 });
+    const meadow = makeMeadowDetail({ radius: 23.6, blades: Math.round(9000 * k * lawn.blades), flowers: Math.round((260 * k + 60) * lawn.flowers), tints: lawn.tints, keepOut: keepOut.map(([x, z, r]) => [x, z, r - 0.5]), reject: nearRoad, seed: 5 });
     // Clear only the new pad and road without changing the seeded scenery elsewhere.
     const instance = new THREE.Matrix4(), at = new THREE.Vector3();
     meadow.traverse((o) => {
@@ -221,7 +231,7 @@ export class Hub extends Stage {
       o.instanceMatrix.needsUpdate = true;
     });
     s.add(meadow);
-    for (let i = 0; i < 4; i++) s.add(makeButterfly({ center: [(i - 1.5) * 8, 4 + (i % 2) * 6], radius: 4, height: 1.4, color: ['#f472b6', '#fbbf24', '#60a5fa', '#a78bfa'][i] }));
+    if (season === 'spring' || season === 'summer') for (let i = 0; i < 4; i++) s.add(makeButterfly({ center: [(i - 1.5) * 8, 4 + (i % 2) * 6], radius: 4, height: 1.4, color: ['#f472b6', '#fbbf24', '#60a5fa', '#a78bfa'][i] }));
     for (let i = 0; i < 4; i++) s.add(makeBird({ radius: 34 + i * 5, height: 20 + i * 2, speed: 0.08 + i * 0.01, seed: i * 1.7 }));
     for (let i = 0; i < 8; i++) {
       const c = makeCloud({ scale: 2.4 + rnd() * 1.8, seed: i * 13 });
@@ -289,7 +299,7 @@ export class Hub extends Stage {
     const games = placesIn('island').filter((kind) => PLACES[kind].game);
     this.suggested = (games.includes(forced) && forced) || suggestTrip(session, getSessions().recent, getLastTrip()) || suggestNext(session, games);
     // …told as a little story when there is one ("Ojej! Kotek potrzebuje pomocy!")
-    const event = pickEvent({ step, suggested: this.suggested });
+    const event = pickEvent({ step, suggested: this.suggested, season });
     session.pendingEvent = event?.id || null;
     const shown = event && addStory(this, event);
     if (this.suggested) this.highlight(shown?.focus ?? this.markers[this.suggested]);
@@ -310,7 +320,8 @@ export class Hub extends Stage {
     } else if (step === 'mission') {
       line = [...(this.greet ? T.greet() : finished ? [pick(T.hubAgain())] : T.hubBack()), ...invite]; // no "Brawo!" after a quit
     } else if (finished) line = [pick(T.hubAgain())]; // free play: one gentle line after each mission
-    line = [...this.worldLines, ...line]; // "Zobacz! …" first
+    const about = this.greet && !end ? T.season(season, new Date().getDate()) : []; // (while the camera comes down to the island)
+    line = [...about, ...this.worldLines, ...line]; // "Zobacz! …" first
     const talk = line.length ? say(line) : Promise.resolve();
     this.cutShort = invite.length > 0; // (until she has heard the whole of it)
     talk.then(() => { this.cutShort &&= !!this.living.open; });
@@ -836,10 +847,10 @@ function makeNameTrain() {
   return g;
 }
 
-function makePostOffice() {
+function makePostOffice(season) {
   const g = new THREE.Group();
   g.add(pad(3.2, '#fde68a'));
-  const h = makeHouse('#fef3c7', '#dc2626', { chimney: false });
+  const h = makeHouse('#fef3c7', '#dc2626', { chimney: false, snow: season === 'winter' });
   h.position.set(0, 0, -0.9);
   g.add(h);
   // a red mailbox and a couple of parcels

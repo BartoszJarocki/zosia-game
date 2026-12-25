@@ -37,6 +37,14 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      said instead of the line about a new kitten or parcel. Each letter has its own spot, in the order of the
      alphabet; all 22 fit, and a flower never goes away, even after a bad day. A tap says the letter with its word
      and shows both ("Be jak banan!"); the next tap says its other word.
+   - **The island wears the season** of the iPad's date, by the school calendar (21 March, 22 June, 23 September,
+     22 December). Spring: trees in blossom and new leaves. Summer: apples on the tree and a lawn full of flowers.
+     Autumn: yellow and red leaves that fall. Winter: snow on the ground and the roofs, bare trees, falling snow. When she
+     arrives, Chase says one sentence about what she can see ("Jest zima. Pada śnieg."), one of two by the day.
+     No place, house or tree moves. In winter the butterfly and the flowers are gone, a tap on the lawn puffs snow, the
+     cloud snows ("Zimą z chmury pada śnieg.") and a bird comes to the picnic instead of the ants; from autumn on the
+     ducklings are grown. The letter garden blooms all year: it shows what she knows, not the weather. The games
+     themselves stay in summer.
    - **A tap that hits nothing** opens a flower in the grass (seven at most: then the first one moves), makes rings on
      the sea, or puffs a little dust on a road or the sand. No pop and no sparkles.
    - For the parent: an egg hatches after about two weeks, a caterpillar takes weeks to become a butterfly, an apple
