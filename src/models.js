@@ -217,6 +217,7 @@ export function makeKitten(fur = '#fb923c') {
     ears[0].rotation.z = 0.37 + 0.2 * Math.max(0, Math.sin(time * 1.8)) ** 24;
     ears[1].rotation.z = -0.37 - 0.2 * Math.max(0, Math.sin(time * 1.8 - 0.55)) ** 24;
   };
+  k.userData.parts = { body, head, tail, eyes };
   return k;
 }
 

@@ -6,8 +6,8 @@ import { mergeModel } from '../fx/optimize.js';
 
 const TAU = Math.PI * 2;
 const smooth = THREE.MathUtils.smoothstep;
-const ball = (r, seg = 16) => new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7));
-const rod = (from, to, r, material, seg = 6) => {
+export const ball = (r, seg = 16) => new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7));
+export const rod = (from, to, r, material, seg = 6) => {
   const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
   const m = mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), seg), material, { shadow: false });
   m.position.copy(a).add(b).multiplyScalar(0.5);

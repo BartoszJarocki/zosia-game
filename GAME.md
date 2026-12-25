@@ -21,6 +21,18 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    When he asks her to touch the kitten in the tree, the paw moves there instead.
    Both the kitten and the park star open Kitty Park. The level stars are on the mission screen and the celebration, not on the island.
    The badge shelf in the corner shows what she has earned.
+   - **Eight things on the island tell her something true:** the windmill, the butterfly on the flowers, the bird on
+     its nest, the cloud over the lawn, the lighthouse, the apple tree, every house with its kitten, and the sailing boats.
+     A tap makes the thing stir for a reason she can see (the cloud rains and the flowers under it open), Chase
+     says one sentence ("Wiatr kręci wiatrakiem.") and a picture shows it happening. A tap on the thing
+     or on its picture tells the second fact. The picture leaves by itself, and at once when she sets off. If her
+     tap cut off the invitation, Chase says it again after the fact. At night they sleep: a tap gets the sleepy answer.
+   - **A tap that hits nothing** opens a flower in the grass (seven at most: then the first one moves), makes rings on
+     the sea, or puffs a little dust on a road or the sand. No pop and no sparkles.
+   - For the parent: an egg hatches after about two weeks, a caterpillar takes weeks to become a butterfly, an apple
+     ripens over a summer and an apple tree grows for years. The pictures show each in about ten seconds. A cat needs
+     some light to see: it sees in the dark far better than we do, not in full darkness. In the picture of the
+     mill, the grain, the stones and the flour stand close together; in a real mill they are on separate floors.
 3. **A mission** — short: a few rounds (the `rounds` column below; paw prints at the top fill in).
    The speech bubble shows what to look for, and tapping it repeats the question. While the question, a "no"
    or a clue is being said, a tap says nothing new and the line plays to its end. The bubble bounces, and in the

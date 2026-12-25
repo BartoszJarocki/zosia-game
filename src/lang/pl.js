@@ -374,6 +374,20 @@ export const SEA_FACTS = {
     'Każda łódka ma imię.',
   ],
 };
+/**
+ * The island: two true things about each of eight things she can tap there, each with its picture (world/island-facts.js).
+ * Not places to go: a tap says one line, the next tap the other.
+ */
+export const ISLAND_FACTS = {
+  windmill: ['Wiatr kręci wiatrakiem.', 'Wiatrak miele ziarno na mąkę.'],
+  butterfly: ['Motyl pije nektar z kwiatów.', 'Motyl był kiedyś gąsienicą.'],
+  bird: ['Ptak buduje gniazdo z gałązek.', 'Z jajek wykluwają się pisklęta.'],
+  cloud: ['Z chmury pada deszcz.', 'Kwiat pije wodę korzeniami.'],
+  lighthouse: SEA_FACTS.lighthouse.slice(1, 3),
+  tree: ['Z kwiatu jabłoni rośnie jabłko.', 'W jabłku są pestki. Z pestki może wyrosnąć drzewo.'],
+  house: ['Kot myje się językiem.', 'W ciemności kot widzi lepiej niż my.'],
+  boat: ['Wiatr dmucha w żagiel i łódka płynie.', 'Patyk pływa, a kamień tonie.'],
+};
 /** What the card of a stop is called. */
 export const SEA_NAMES = {
   island: 'Nasza wyspa', buoy: 'Boja', shallows: 'Plaża', seal: 'Foka',
@@ -969,6 +983,7 @@ export function allSegments(levels, allLetters) {
   Object.keys(TELESCOPE_FEATURES).forEach((kind) => add(T.telescopeFeature(kind)));
   Object.keys(TELESCOPE_AFTER).forEach((kind) => add(T.telescopeOrder(kind)));
   [T.binocularsStart, T.binocularsDone].forEach((f) => add(f()));
+  Object.values(ISLAND_FACTS).forEach((lines) => add(lines));
   Object.keys(SEA_THING_NAMES).forEach((kind) => { add(T.binocularsName(kind)); add(T.binocularsThis(kind)); add(T.binocularsFeature(kind)); });
   // Jupiter: every stripe row's repeating stripes, said aloud, and the row up to its blank as a help prefix
   ['AB', 'ABB', 'ABC', 'gap'].flatMap(stripeRows).forEach(({ row, gap }) => {
