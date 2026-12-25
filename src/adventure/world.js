@@ -46,11 +46,12 @@ export const MILESTONES = {
  * @property {string[]} rewards          reward ids already applied (duplicate prevention)
  * @property {string[]} unseen           rewards the hub hasn't shown her yet
  * @property {Record<string, number>} told  how many facts she has heard about each living thing of the island
+ * @property {string[]} garden           the letters with a flower in the garden: once she knew it, it stays
  */
 export function emptyWorld() {
   const w = {};
   for (const r of Object.values(REWARDS)) w[r.field] = r.flag ? false : 0;
-  return { ...w, completedEvents: [], rewards: [], unseen: [], told: {} };
+  return { ...w, completedEvents: [], rewards: [], unseen: [], told: {}, garden: [] };
 }
 
 /** Fill in anything missing or broken (old, hand-edited or partial saves). Returns a clean copy. */
@@ -63,7 +64,8 @@ export function normalizeWorld(w) {
     base[r.field] = r.flag ? v === true : Number.isInteger(v) && v >= 0 ? Math.min(v, r.max) : 0;
   }
   const told = Object.fromEntries(Object.entries(w.told && typeof w.told === 'object' ? w.told : {}).filter(([, n]) => Number.isInteger(n) && n > 0));
-  return { ...base, told, completedEvents: list(w.completedEvents), rewards: list(w.rewards), unseen: list(w.unseen) };
+  const garden = [...new Set(list(w.garden))].filter((l) => l.length === 1);
+  return { ...base, told, garden, completedEvents: list(w.completedEvents), rewards: list(w.rewards), unseen: list(w.unseen) };
 }
 
 export const rewardType = (id) => String(id).replace(/-\d+$/, '');

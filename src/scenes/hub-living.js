@@ -58,18 +58,21 @@ class Living {
     this.panel.visible = false;
     this.frame.add(this.tail, this.panel);
     hub.scene.add(this.frame);
-    hub.tappable(this.panel, () => this.open && this.tellNext(this.open.kind, this.open.obj), { directOnly: true });
+    hub.tappable(this.panel, () => this.open?.again?.(), { directOnly: true });
   }
 
   /** obj answers taps with the facts of kind; stir() is what it does itself. */
   tell(kind, obj, stir) {
     (this.things[kind] ||= []).push({ obj, stir });
+    this.answer(obj, () => { stir(); this.tellNext(kind, obj); });
+  }
+
+  /** obj answers taps with tell(), unless the island is asleep or she is on her way. */
+  answer(obj, tell) {
     this.hub.tappable(obj, () => {
       const { hub } = this;
       if (hub.night) return hub.asleep && hub.sleepy(T.asleep());
-      if (hub.busy) return;
-      stir();
-      this.tellNext(kind, obj);
+      if (!hub.busy) tell();
     });
   }
 
@@ -95,18 +98,25 @@ class Living {
     return this.spot(thing.obj);
   }
 
-  async tellNext(kind, obj) {
-    const i = noteTold(kind) % ISLAND_FACTS[kind].length, open = this.show(kind, i, obj); // (kept between days: she goes on where she was)
-    await say([ISLAND_FACTS[kind][i]]);
+  tellNext(kind, obj) {
+    const i = noteTold(kind) % ISLAND_FACTS[kind].length; // (kept between days: she goes on where she was)
+    return this.explain(kind, i, obj, { lines: [ISLAND_FACTS[kind][i]], again: () => this.tellNext(kind, obj) });
+  }
+
+  /** Say the lines and show their picture. again(): what a tap on the picture does. */
+  async explain(kind, i, obj, { lines, make, again }) {
+    const open = this.show(kind, i, obj, make);
+    open.again = again;
+    await say(lines);
     if (this.open !== open || !this.hub.alive) return;
     open.until = Math.max(open.until, performance.now() + PICTURE.after * 1000);
     if (this.hub.cutShort) { this.hub.cutShort = false; say(this.hub.invite); } // (her tap cut off the invitation: once more)
   }
 
-  show(kind, i, obj) {
+  show(kind, i, obj, make = ISLAND_SHOWS[kind]?.[i]) {
     this.clear();
     const key = `${kind} ${i}`;
-    if (!this.shows.has(key)) this.shows.set(key, ISLAND_SHOWS[kind][i]());
+    if (!this.shows.has(key)) this.shows.set(key, make());
     const picture = this.shows.get(key), from = performance.now();
     this.frame.add(picture);
     this.frame.visible = this.panel.visible = true;

@@ -66,7 +66,9 @@ const { EVENTS } = await import('../src/adventure/events.js');
 const { ISLAND_SHOWS, CATERPILLAR, HATCH, DRINKS, APPLE, SEED, DROP, TRIP } = await import('../src/world/island-facts.js');
 const { FRAME } = await import('../src/world/fact-stage.js');
 const { startSession, getSession, missionDone } = await import('../src/session/session.js');
-const { getWorld } = await import('../src/progress.js');
+const { getSkills, getWorld } = await import('../src/progress.js');
+const { letterPicture, GARDEN_SPOTS } = await import('../src/scenes/hub-garden.js');
+const { wordChoices } = await import('../src/config.js');
 const { ISLAND_FACTS, T, allSegments } = await import('../src/lang/pl.js');
 const { LEVELS, ALL_LETTERS } = await import('../src/levels/data.js');
 const { camera } = await import('../src/engine.js');
@@ -384,5 +386,77 @@ test('the stick stays on top of the water and the stone lies on the bottom', () 
     p.move(t);
     assert.ok(Math.abs(p.stick.position.y - p.level) < 0.07, 'the stick');
     assert.ok(p.stone.position.y - p.floor < 0.13, 'the stone');
+  }
+});
+
+// ---------- the letter garden ----------
+const flowerOf = (hub, l) => hub.tappables.find((o) => o.position.x === GARDEN_SPOTS[l][0] && o.position.z === GARDEN_SPOTS[l][1]);
+const learn = (l, mastery = 0.7, attempts = 5) => { (getSkills().letterAudio ||= {})[l] = { mastery, attempts }; };
+
+test('a letter she has come to know grows a flower, once, and it stays', async () => {
+  getWorld().garden = []; getSkills().letterAudio = {};
+  learn('K'); learn('M', 0.2); learn('S', 0.9, 1);
+  const quiet = new Hub({ startMission() {}, map() {} }, { silent: true });
+  quiet.enter();
+  assert.deepEqual(getWorld().garden, [], 'nothing grows behind the start screen, where she would miss it');
+  quiet.exit();
+  let hub = await island();
+  assert.deepEqual(getWorld().garden, ['K']);
+  assert.deepEqual(hub.worldLines, ['Zobacz! W ogródku urósł nowy kwiatek!', 'Ka jak kot!']);
+  assert.ok(flowerOf(hub, 'K') && !flowerOf(hub, 'M') && !flowerOf(hub, 'S'));
+  hub.exit();
+  learn('K', 0.1);
+  hub = await island();
+  assert.deepEqual(hub.worldLines, [], 'told once');
+  assert.ok(flowerOf(hub, 'K'), 'a bad day takes no flower away');
+  hub.exit();
+});
+
+test('a tap on a flower says its letter with a word and shows both; the next tap, its other word', async () => {
+  getWorld().garden = [...ALL_LETTERS]; getSkills().letterAudio = {};
+  const hub = await island(), segments = new Set(allSegments(LEVELS, ALL_LETTERS));
+  for (const l of ALL_LETTERS) {
+    const words = wordChoices(l), said = [];
+    globalThis.__lines = said;
+    const obj = flowerOf(hub, l);
+    obj.userData.onTap(obj);
+    await flush();
+    for (let i = 1; i < words.length; i++) { hub.living.panel.userData.onTap(hub.living.panel); await flush(); }
+    assert.deepEqual([...said].sort(), words.flatMap(([w]) => T.letterLike(l, w)).sort(), l);
+    for (const line of said) assert.ok(segments.has(line), line);
+  }
+  hub.exit();
+});
+
+test('all 22 flowers stand on the screen in both shapes, with no star in front, and no letter covers another', async () => {
+  assert.deepEqual(Object.keys(GARDEN_SPOTS).join(''), ALL_LETTERS);
+  getWorld().garden = [...ALL_LETTERS];
+  for (const size of [[1180, 820], [1024, 1366]]) {
+    const hub = await island(size), ray = new THREE.Raycaster(), at = [];
+    const others = hub.tappables.filter((o) => !Object.keys(GARDEN_SPOTS).some((l) => flowerOf(hub, l) === o) && !o.userData.directOnly && !o.userData.zone);
+    for (const l of ALL_LETTERS) {
+      const [x, z] = GARDEN_SPOTS[l], p = new THREE.Vector3(x, 1, z).project(camera), px = [(p.x + 1) / 2 * size[0], (1 - p.y) / 2 * size[1]];
+      assert.ok(Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.95, `${l} at ${size}`);
+      ray.setFromCamera(new THREE.Vector2(p.x, p.y), camera);
+      const own = ray.intersectObject(flowerOf(hub, l))[0], first = ray.intersectObjects(others, true)[0];
+      assert.ok(own && (!first || own.distance < first.distance), `${l} at ${size}: something stands in front`);
+      const wide = (new THREE.Vector3(x + 0.6, 1, z).project(camera).x - p.x) / 2 * size[0]; // (a letter is at most this wide, on a heart of 0.7)
+      for (const [m, q] of at) assert.ok(Math.hypot(q[0] - px[0], q[1] - px[1]) > wide, `${l} and ${m} at ${size}`);
+      at.push([l, px]);
+    }
+    hub.exit();
+  }
+  getWorld().garden = [];
+});
+
+test('the picture of a letter stays inside its frame', () => {
+  const g = letterPicture('W', '🐍'), v = new THREE.Vector3();
+  for (let t = 0; t < 5; t += 0.25) {
+    g.userData.move(t);
+    g.updateMatrixWorld(true);
+    for (const o of [g.userData.sign, g.userData.thing]) for (let i = 0; i < 4; i++) {
+      v.fromBufferAttribute(o.geometry.attributes.position, i).applyMatrix4(o.matrixWorld);
+      assert.ok(Math.abs(v.x) < FRAME.open.x && Math.abs(v.y) < FRAME.open.y, `${t}`);
+    }
   }
 });

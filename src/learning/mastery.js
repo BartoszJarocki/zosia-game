@@ -103,6 +103,13 @@ export function masteryBefore(stat, ev) {
   return round3(clamp01((stat.mastery - r * x) / (1 - r)));
 }
 
+/** What counts as knowing one letter: the mark the letter levels' `needs` use, over enough answers that it is not one lucky tap. */
+export const KNOWN = { mastery: 0.4, attempts: 3 };
+export function knows(skills, skill, item) {
+  const s = skills?.[skill]?.[String(item)];
+  return !!s && s.mastery >= KNOWN.mastery && s.attempts >= KNOWN.attempts;
+}
+
 /** Mastery of one item (0 when never seen). */
 export function masteryOf(skills, skill, item) {
   return skills?.[skill]?.[String(item)]?.mastery ?? 0;

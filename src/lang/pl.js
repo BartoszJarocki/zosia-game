@@ -647,6 +647,8 @@ export const T = {
   lookCarefully: () => ['Popatrz uważnie!'],
   // Adventure Bay changes (said the first time the hub shows them), by reward type (adventure/world.js REWARDS)
   worldNew: (type) => (WORLD_LINES[type] ? [WORLD_LINES[type]] : []),
+  // the letter garden: a letter she has come to know
+  gardenNew: (letters) => (letters.length > 1 ? ['Zobacz! W ogródku urosły nowe kwiatki!'] : ['Zobacz! W ogródku urósł nowy kwiatek!', ...T.letterLike(letters[0])]),
   // hub events: little stories that point at a place
   eventKitten: () => ['Ojej! Kotek potrzebuje pomocy! Dotknij kotka!'],
   eventBalloons: () => ['Ojej! Baloniki uciekają! Dotknij balonika!'],
@@ -931,6 +933,7 @@ export function allSegments(levels, allLetters) {
   [...NO, ...YES_STEP, ...RIVER_ON, ...Object.values(WORLD_LINES)].forEach((line) => add([line]));
   Object.keys(HOME_TASKS).forEach((k) => add(T.homeTask(k)));
   Object.keys(STORY_LINES).forEach((line) => add(T[line]()));
+  add(T.gardenNew(['A'])); add(T.gardenNew(['A', 'B']));
   add(T.conesDots(true)); add(T.conesDots(false)); add(T.countDots()); add(T.conesGoal()); add(T.conesSaved());
   const marsMax = Math.max(...levels.mars.map((l) => l.max));
   nums.slice(0, marsMax).forEach((n) => { add(T.marsAsk(n)); add(T.marsRepeat(n)); });

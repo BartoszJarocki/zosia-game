@@ -6,7 +6,7 @@ import { makeTree, makeBush, makeRock, makeCloud, makeHills, makeMeadowDetail, m
 import { makeLookout, makeHouse, makePupHouse, makeLighthouse, makeBoat, makeWindmill, makeFence } from '../world/props.js';
 import { makeWater, makeShoreFoam } from '../world/water.js';
 import { dust } from '../fx/particles.js';
-import { glyphTexture, labelTexture, discTexture, keep } from '../textures.js';
+import { glyphTexture, labelTexture, discTexture, keep, freePictures } from '../textures.js';
 import { groundMat } from '../scenery.js';
 import { CONFIG } from '../config.js';
 import { getWorld, getVisited, getSessions, getLastTrip } from '../progress.js';
@@ -19,9 +19,10 @@ import { nextStep, suggestNext, suggestTrip, callFinale, ending, sayGoodbye, fir
 import { homeTaskKind } from '../session/home-task.js';
 import { PAW_PARTS } from '../paw.js';
 import { STRAY } from '../input/stray.js';
-import { takeUnseen } from '../adventure/rewards.js';
+import { growGarden, takeUnseen } from '../adventure/rewards.js';
 import { addWorld, KITTEN_LAWN } from './hub-world.js';
 import { addStory } from './hub-stories.js';
+import { addGarden, GARDEN_SPOTS } from './hub-garden.js';
 import { addLiving, LIVING_SPOTS } from './hub-living.js';
 import { pickMoment, momentDue } from '../adventure/after-game.js';
 import { pickEvent, eventById } from '../adventure/events.js';
@@ -179,6 +180,9 @@ export class Hub extends Stage {
     this.living = addLiving(this, { boats, lighthouse: lh, windmill: this.placeGroups.balloons?.windmill, houses, nearRoad });
     // what she has done shows on the island (new things are revealed, but not behind the start screen)
     ({ lines: this.worldLines, objs: this.worldObjs } = addWorld(this, getWorld(), this.silent ? [] : takeUnseen(), { places: this.placeGroups, houses }));
+    const grown = this.silent ? [] : growGarden();
+    addGarden(this, this.living, getWorld().garden, grown);
+    if (grown.length) this.worldLines = T.gardenNew(grown); // (what she has learned comes before what she has collected)
 
     // trees, bushes, grass — kept off the roads, places, houses and the kittens' lawn; the same every visit
     // (the shells' arc stays open, with its sightline to the home camera)
@@ -191,7 +195,7 @@ export class Hub extends Stage {
     });
     const keepOut = [[0, -10.5, 5], [0, 0, 4], KITTEN_LAWN, ...HOUSES.map(([x, z]) => [x, z, 2]), ...placesIn('island').filter((kind) => PLACES[kind].game).map((kind) => [...LAYOUT[kind].at, 4]), [harbourX, harbourZ, 4.6], ...shellClear];
     const clear = (x, z, pad = 1) => keepOut.every(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) > kr + pad) && !nearRoad(x, z);
-    const nearLiving = (x, z) => Object.values(LIVING_SPOTS).some(([lx, lz, r]) => Math.hypot(x - lx, z - lz) < r);
+    const nearLiving = (x, z) => [...Object.values(LIVING_SPOTS), ...Object.values(GARDEN_SPOTS)].some(([lx, lz, r = 0.8]) => Math.hypot(x - lx, z - lz) < r);
     const rnd = seeded(20261028);
     let seed = 1;
     for (let i = 0; i < 140; i++) {
@@ -346,6 +350,7 @@ export class Hub extends Stage {
   exit() {
     this.starMat.dispose();
     this.living?.drop();
+    freePictures(); // (the garden's)
     clearInterval(this.idleTimer);
     this.night?.restore(); // (the windows' glass is shared with every scene)
   }
