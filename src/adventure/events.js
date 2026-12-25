@@ -1,16 +1,29 @@
 // Adventure Bay events: little stories on the island that point at a place ("Ojej! Kotek potrzebuje pomocy!").
-// They are narrative recommendations, never locks: every place stays tappable, and an event is just a
-// friendlier way to say what the session director suggests. Pure, so it is testable.
+// They are a friendlier way to say what the session director suggests, never locks: every place stays tappable.
+// Every place she can be sent to has one. Drawn by scenes/hub-stories.js. Pure, so it is testable.
 //
-//   id                 mission    when
-//   lookout-alarm      lookout    the session's finale is due (the alarm calls everyone to the Lookout)
-//   lost-kitten        letters    the director suggests Kitty Park
-//   balloons-escaping  balloons   the director suggests Balloon Hill
+//   id        what happens on the island
+//   mission   the place it points at
+//   line      T[line]() says it (lang/pl.js); the short ones are followed by "Może na pocztę? Dotknij gwiazdki!"
+//   rescue    someone needs help: the drive there has the siren and the police lights
+
+const suggests = (place) => ({ step, suggested }) => step === 'mission' && suggested === place;
+const story = (id, mission, line, more) => ({ id, mission, line, when: suggests(mission), ...more });
 
 export const EVENTS = Object.freeze([
-  { id: 'lookout-alarm', mission: 'lookout', line: 'eventAlarm', when: ({ step }) => step === 'finale' },
-  { id: 'lost-kitten', mission: 'letters', line: 'eventKitten', when: ({ step, suggested }) => step === 'mission' && suggested === 'letters' },
-  { id: 'balloons-escaping', mission: 'balloons', line: 'eventBalloons', when: ({ step, suggested }) => step === 'mission' && suggested === 'balloons' },
+  { id: 'lookout-alarm', mission: 'lookout', line: 'eventAlarm', rescue: true, when: ({ step }) => step === 'finale' },
+  story('lost-kitten', 'letters', 'eventKitten', { rescue: true }),
+  story('balloons-escaping', 'balloons', 'eventBalloons', { rescue: true }),
+  story('train-waits', 'name', 'eventTrain'),
+  story('car-blocked', 'cones', 'eventCar'),
+  story('ducklings', 'stones', 'eventDucks'),
+  story('hungry-chase', 'counting', 'eventHungry'),
+  story('parcels-lost', 'delivery', 'eventParcels'),
+  story('ants', 'picnic', 'eventAnts'),
+  story('wheel-lost', 'garage', 'eventWheel'),
+  story('lift-runs', 'lookout', 'eventLift'),
+  story('rocket-ready', 'rocket', 'eventRocket'),
+  story('seal-visits', 'harbour', 'eventSeal'),
 ]);
 
 /**

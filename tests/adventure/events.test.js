@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EVENTS, pickEvent, eventById, recordEvent } from '../../src/adventure/events.js';
 import { emptyWorld } from '../../src/adventure/world.js';
+import { placesIn } from '../../src/places.js';
 
 test('the finale is called by the Lookout alarm', () => {
   assert.equal(pickEvent({ step: 'finale', suggested: 'lookout' }).id, 'lookout-alarm');
@@ -10,7 +11,12 @@ test('the finale is called by the Lookout alarm', () => {
 test('events tell the director\'s suggestion as a story', () => {
   assert.equal(pickEvent({ step: 'mission', suggested: 'letters' }).id, 'lost-kitten');
   assert.equal(pickEvent({ step: 'mission', suggested: 'balloons' }).id, 'balloons-escaping');
-  assert.equal(pickEvent({ step: 'mission', suggested: 'cones' }), null, 'no story: just the suggestion');
+});
+
+test('every place Chase can send her to has a story of its own, and only three are a rescue', () => {
+  for (const place of placesIn('island')) assert.equal(pickEvent({ step: 'mission', suggested: place })?.mission, place, place);
+  assert.equal(new Set(EVENTS.map((e) => e.id)).size, EVENTS.length);
+  assert.deepEqual(EVENTS.filter((e) => e.rescue).map((e) => e.id), ['lookout-alarm', 'lost-kitten', 'balloons-escaping']);
 });
 
 test('free play: no events', () => {

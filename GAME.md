@@ -142,8 +142,11 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    - The red play button starts the game on that stop. The blue arrow goes back to the map.
      Earth's house takes her to the island, and so does the house on the island's card at sea. When the crew invites her home, tapping Earth takes her
      straight there.
-5. **A session** — the island suggests where to go next, sometimes as a little story (a kitten stuck up a
-   tree, balloons escaping); after 2 missions the Lookout's alarm calls everyone in for the finale; after it, she can keep
+5. **A session** — the island suggests where to go next as a little story, and each place has its own: a kitten is stuck
+   up a tree, balloons escape, the train waits for its letters, a car stands before the cones, ducklings swim on the river,
+   Chase thinks of a bone, the postman has lost his parcels, ants march to the picnic, a car has lost a wheel, the
+   Lookout's lift is running, the rocket is under steam, a seal has come to the harbour. Tapping what she sees goes there,
+   like the star; after 2 missions the Lookout's alarm calls everyone in for the finale; after it, she can keep
    playing anything she likes. The second suggestion of a session is a trip, so that she finds the games in space
    and at sea: the paw bounces by the rocket ("Może do rakiety?"), or by the harbour when her last session went to
    space (her last session is the last one in which she finished a game or set off on a trip). A session in which she has already been on a trip has no such suggestion, and neither does a tired child.
