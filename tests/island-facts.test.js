@@ -1,0 +1,308 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+
+const noop = () => {};
+globalThis.window = { addEventListener: noop, removeEventListener: noop, innerWidth: 1180, innerHeight: 820 };
+globalThis.innerWidth = 1180;
+globalThis.innerHeight = 820;
+globalThis.location = { search: '' };
+globalThis.document = {
+  addEventListener: noop, removeEventListener: noop, hidden: false,
+  getElementById: () => ({ classList: { add: noop, remove: noop, toggle: noop } }),
+  createElement() {
+    const canvas = { width: 0, height: 0 };
+    const ctx = new Proxy({ canvas, createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }), measureText: () => ({ width: 30 }) },
+      { get: (o, k) => k in o ? o[k] : noop });
+    canvas.getContext = () => ctx;
+    return canvas;
+  },
+};
+const saved = new Map();
+globalThis.localStorage = { getItem: (k) => saved.get(k), setItem: (k, v) => saved.set(k, v) };
+globalThis.__lines = [];
+globalThis.__sounds = [];
+
+const engine = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8');
+const stage = engine.slice(engine.indexOf('export class Stage'), engine.indexOf('\nlet current'));
+registerHooks({ load(url, context, next) {
+  let source;
+  if (url.endsWith('?raw')) source = `export default ${JSON.stringify(readFileSync(new URL(url), 'utf8'))};`;
+  if (url.endsWith('/src/engine.js')) source = `import * as THREE from 'three';
+    export const camera = new THREE.PerspectiveCamera(42, 1180 / 820, 0.1, 500);
+    export const renderer = { domElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1180, height: 820 }) }, info: { autoReset: true, render: { calls: 0 }, reset() {} }, getRenderTarget() { return null; }, setRenderTarget() {}, render() {} };
+    export const post = { tier: 'medium' };
+    export const ease = { inOut: (x) => x, linear: (x) => x, out: (x) => x, in: (x) => x, back: (x) => x, bounce: (x) => x };
+    export const animate = async (ms, fn) => { if (globalThis.__hold) await new Promise(() => {}); fn(0.5); fn(1); };
+    export const wait = () => new Promise(setImmediate);
+    export const hop = async () => {};
+    export const shakeNo = () => {};
+    export function addSkyAndLights(scene) {
+      scene.background = new THREE.Color('#cfeeff');
+      scene.add(new THREE.Mesh(new THREE.SphereGeometry(1), new THREE.ShaderMaterial({ uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } } })));
+      scene.add(new THREE.HemisphereLight(), new THREE.DirectionalLight(), new THREE.DirectionalLight());
+    }
+    ${stage}`;
+  if (url.endsWith('/src/world/portrait.js')) source = `export const portrait = () => ({ texture: null, dispose: () => {} });`;
+  if (url.endsWith('/src/audio.js')) source = `export const preload = async () => {}, atHand = () => true; export const say = async (s) => { globalThis.__lines.push(...[s].flat()); };
+    export const hush = () => {}; export const unlockAudio = () => {}; export const sfx = new Proxy({}, { get: (_, name) => () => { globalThis.__sounds.push(name); } });`;
+  if (url.endsWith('/src/ui.js')) source = `
+    export const badges = { get: () => ({}), add: (kind) => ({ [kind]: 1 }) };
+    export const missionHud = noop; export const hideBubble = noop; export const nudgeBubble = noop;
+    export const setProgress = noop; export const setRounds = noop; export const celebrate = noop; export const confetti = noop;
+    export const bubble = (options) => { globalThis.__bubble = options; };
+    export const spaceHud = noop; export const boatHud = noop; export const launchHud = () => ({ number: noop, start: noop, remove: noop });
+    export const MISSIONS = {};
+    function noop() {}`;
+  return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
+} });
+
+const { Hub } = await import('../src/scenes/hub.js');
+const { LIVING_SPOTS } = await import('../src/scenes/hub-living.js');
+const { ISLAND_SHOWS, CATERPILLAR, HATCH, DRINKS, APPLE, SEED, DROP, TRIP } = await import('../src/world/island-facts.js');
+const { FRAME } = await import('../src/world/fact-stage.js');
+const { startSession } = await import('../src/session/session.js');
+const { ISLAND_FACTS, T, allSegments } = await import('../src/lang/pl.js');
+const { LEVELS, ALL_LETTERS } = await import('../src/levels/data.js');
+const { camera } = await import('../src/engine.js');
+const { optimizeScene } = await import('../src/fx/optimize.js');
+
+const flush = () => new Promise(setImmediate);
+let clock = 1000;
+performance.now = () => clock;
+const later = (hub, ms) => { clock += ms; hub.living.move(); };
+const KINDS = Object.keys(ISLAND_FACTS);
+
+/** The island as she stands on it, seen from its home camera on a w x h screen. */
+async function island([w, h] = [1180, 820]) {
+  globalThis.innerWidth = w; globalThis.innerHeight = h;
+  startSession();
+  const hub = new Hub({ startMission() {}, map() {} });
+  hub.enter(); hub.collect(); optimizeScene(hub.scene);
+  camera.aspect = w / h;
+  const { pos, look, minWidth } = hub.view, dir = pos.clone().sub(look), d = Math.max(dir.length(), minWidth / 2 / Math.tan(THREE.MathUtils.degToRad(21)) / camera.aspect);
+  camera.position.copy(look).addScaledVector(dir.normalize(), d);
+  camera.lookAt(look); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  hub.scene.updateMatrixWorld(true);
+  await flush();
+  globalThis.__lines = []; globalThis.__sounds = [];
+  return hub;
+}
+const thing = (hub, kind) => hub.living.things[kind][0].obj;
+const spritesAndPoints = (hub) => { let n = 0; hub.scene.traverse((o) => { if (o.isPoints || (o.isSprite && o.parent === hub.scene)) n++; }); return n; };
+
+test('eight things, two facts each, every fact with a picture and on the recording list', () => {
+  const segments = allSegments(LEVELS, ALL_LETTERS);
+  assert.equal(KINDS.length, 8);
+  assert.deepEqual(Object.keys(ISLAND_SHOWS), KINDS);
+  for (const kind of KINDS) {
+    assert.equal(ISLAND_FACTS[kind].length, 2, kind);
+    assert.equal(ISLAND_SHOWS[kind].length, 2, `${kind}: a picture for each`);
+    for (const line of ISLAND_FACTS[kind]) { assert.ok(segments.includes(line), line); assert.match(line, /^[A-ZŁŚŻ].*\.$/); assert.ok(line.length < 60, `short enough for her: ${line}`); }
+  }
+});
+
+test('a tap says one fact and opens its picture; the next tap, on the thing or its picture, tells the other', async () => {
+  const hub = await island();
+  for (const kind of KINDS) {
+    globalThis.__lines = [];
+    const obj = thing(hub, kind);
+    obj.userData.onTap(obj);
+    await flush();
+    assert.deepEqual(globalThis.__lines, [ISLAND_FACTS[kind][0]], kind);
+    assert.deepEqual([hub.living.open.kind, hub.living.open.i], [kind, 0]);
+    hub.living.panel.userData.onTap(hub.living.panel);
+    await flush();
+    assert.deepEqual(globalThis.__lines, ISLAND_FACTS[kind], kind);
+    assert.deepEqual([hub.living.open.kind, hub.living.open.i], [kind, 1]);
+    assert.equal(hub.living.frame.children.filter((o) => o.userData.framed).length, 1, 'one picture at a time');
+  }
+  hub.exit();
+});
+
+test('a picture stays until it has shown its fact, then goes by itself; a drive closes it at once', async () => {
+  const hub = await island(), mill = thing(hub, 'windmill');
+  mill.userData.onTap(mill);
+  await flush();
+  later(hub, 5000);
+  assert.ok(hub.living.open, 'still there after 5 s');
+  for (let i = 0; i < 12; i++) later(hub, 1000);
+  assert.equal(hub.living.open, null);
+  assert.equal(hub.living.frame.visible, false);
+  assert.equal(hub.living.panel.visible, false, 'nothing invisible is left to tap');
+  mill.userData.onTap(mill);
+  hub.go('letters');
+  await flush();
+  assert.equal(hub.living.open, null);
+  mill.userData.onTap(mill);
+  assert.equal(hub.living.open, null, 'and none opens while she is on her way');
+  hub.exit();
+});
+
+test('the sleeping island tells no facts', async () => {
+  const hub = await island();
+  hub.sleep({ now: true });
+  globalThis.__lines = [];
+  clock += 10000;
+  const boat = thing(hub, 'boat');
+  boat.userData.onTap(boat);
+  await flush();
+  assert.equal(hub.living.open, null);
+  assert.deepEqual(globalThis.__lines, T.asleep());
+  hub.exit();
+});
+
+test('the invitation she cut short comes again after the fact, and only then', async () => {
+  const hub = await island(), house = thing(hub, 'house');
+  hub.invite = ['Może do Bazy?'];
+  hub.cutShort = true;
+  house.userData.onTap(house);
+  await flush();
+  assert.deepEqual(globalThis.__lines, [ISLAND_FACTS.house[0], 'Może do Bazy?']);
+  house.userData.onTap(house);
+  await flush();
+  assert.deepEqual(globalThis.__lines.slice(2), [ISLAND_FACTS.house[1]]);
+  hub.exit();
+});
+
+test('on every iPad the picture is whole, clear of the thing it is about, and its back stays behind the rim', async () => {
+  for (const size of [[1180, 820], [820, 1180], [1366, 1024], [1024, 1366], [1024, 768]]) {
+    const hub = await island(size), [w, h] = size;
+    for (const kind of KINDS) for (const { obj } of hub.living.things[kind]) {
+      const { spot } = hub.living.show(kind, 0, obj);
+      clock += 1000;
+      hub.living.fit();
+      hub.living.frame.updateWorldMatrix(false, true);
+      const seen = (x, y, z = 0) => { const p = new THREE.Vector3(x, y, z).applyMatrix4(hub.living.frame.matrixWorld).project(camera); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; };
+      const [left, top] = seen(-FRAME.width / 2, FRAME.height / 2), [right, bottom] = seen(FRAME.width / 2, -FRAME.height / 2);
+      assert.ok(left >= 0 && top >= 0 && right <= w && bottom <= h, `${kind} at ${size}: ${[left, top, right, bottom].map(Math.round)}`);
+      assert.ok((right - left) > Math.min(w, h) * 0.5, `${kind} at ${size}: big enough to see`);
+      const p = spot.clone().project(camera), [x, y] = [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h];
+      if (x > 0 && x < w && y > 0 && y < h) assert.ok(x < left || x > right || y < top || y > bottom, `${kind} at ${size}: hides the thing`);
+      const [bl, bt] = seen(-1.74, 1.07, -FRAME.depth), [ol, ot] = seen(-FRAME.open.x, FRAME.open.y);
+      assert.ok(bl >= left - 0.5 && bt >= top - 0.5, `${kind} at ${size}: the back shows outside the frame`);
+      assert.ok(bl <= ol + 0.5 && bt <= ot + 0.5, `${kind} at ${size}: a gap inside the frame`);
+    }
+    hub.exit();
+  }
+});
+
+test('every living thing is on the home screen in both shapes, except the boats, which sail', async () => {
+  for (const size of [[1180, 820], [1024, 1366]]) {
+    const hub = await island(size);
+    for (const kind of KINDS.filter((k) => k !== 'boat')) {
+      const p = thing(hub, kind === 'house' ? 'house' : kind).getWorldPosition(new THREE.Vector3()).project(camera);
+      assert.ok(Math.abs(p.x) < 1 && Math.abs(p.y) < 1, `${kind} at ${size}`);
+    }
+    hub.exit();
+  }
+  for (const [name, [x, z]] of Object.entries(LIVING_SPOTS)) assert.ok(Math.hypot(x, z) < 23, `${name} stands on the grass`);
+});
+
+test('a miss opens a flower in the grass, rings on the sea, dust on the road and the sand: no pop, no sparkles', async () => {
+  const hub = await island(), before = spritesAndPoints(hub);
+  const flowersIn = () => hub.scene.children.filter((o) => o.userData.parts?.crown).length;
+  hub.touchGround(new THREE.Vector3(-2.5, 0, 21));
+  assert.equal(flowersIn(), 1);
+  for (let i = 0; i < 30; i++) hub.touchGround(new THREE.Vector3(-8 + i * 0.5, 0, 19));
+  assert.equal(flowersIn(), 7, 'a handful at most, however much she taps');
+  hub.touchGround(new THREE.Vector3(0, 0, 25.5));
+  assert.equal(flowersIn(), 7, 'no flower in the sand');
+  assert.deepEqual(globalThis.__sounds, [], 'grass and sand are silent');
+  hub.touchGround(new THREE.Vector3(0, 0, 33));
+  assert.deepEqual(globalThis.__sounds, ['splash']);
+  assert.equal(spritesAndPoints(hub), before, 'no sparkles');
+  hub.exit();
+});
+
+const at = (kind, i) => { const p = ISLAND_SHOWS[kind][i](); return { ...p.userData, move: p.userData.move, root: p }; };
+const inside = (o, box) => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).applyMatrix4(box.matrixWorld.clone().invert()); };
+
+test('no picture lets a thing out past its white rim', () => {
+  const out = {}; // the worst of each picture, all in one message
+  for (const kind of KINDS) for (const i of [0, 1]) {
+    const p = at(kind, i), v = new THREE.Vector3();
+    for (let t = 0; t < 14; t += 0.35) {
+      p.move(t);
+      p.root.updateMatrixWorld(true);
+      p.root.traverseVisible((o) => {
+        if (!o.isMesh || o.material.opacity < 0.05 || o === p.box.children[0] || o === p.box.children[1] || !o.geometry.attributes.position) return;
+        const pos = o.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 60));
+        for (let j = 0; j < pos.count; j += step) {
+          v.fromBufferAttribute(pos, j).applyMatrix4(o.matrixWorld);
+          if (v.z < -FRAME.depth) continue; // (behind the painted back)
+          const far = 1 - 0.16 * v.z; // (what is deeper looks smaller; least so on a portrait iPad)
+          const by = Math.max(Math.abs(v.x) / far - FRAME.width / 2, Math.abs(v.y) / far - FRAME.height / 2);
+          if (by > Math.max(0.005, out[`${kind} ${i}`]?.by ?? 0)) out[`${kind} ${i}`] = { by, t, x: v.x, y: v.y, z: v.z };
+        }
+      });
+    }
+  }
+  assert.deepEqual(out, {});
+});
+
+test('the wind turns the sails: none turns after it has gone', () => {
+  const p = at('windmill', 0);
+  p.move(1.2); const a = p.sails.rotation.z; p.move(2.2); const b = p.sails.rotation.z;
+  p.move(5.6); const c = p.sails.rotation.z; p.move(5.95);
+  assert.ok(Math.abs(b - a) > 1.5, 'in the wind');
+  assert.ok(Math.abs(p.sails.rotation.z - c) < 0.02, 'without it');
+});
+
+test('the caterpillar, the chrysalis and the butterfly come one after another', () => {
+  const p = at('butterfly', 1), L = 11, { walks, sleeps, out, flies } = CATERPILLAR, seen = (k) => { p.move(k * L); return [p.worm, p.pupa, p.fly].map((o) => o.visible); };
+  assert.deepEqual(seen(walks / 2), [true, false, false]);
+  assert.deepEqual(seen((sleeps + out) / 2 - 0.02), [false, true, false]);
+  assert.equal(seen(flies)[2], true);
+  assert.equal(seen(flies)[0], false);
+  assert.ok(p.lasts >= L, 'the picture stays until the butterfly has flown');
+});
+
+test('the nest grows by one round with every twig the bird brings', () => {
+  const p = at('bird', 0);
+  for (let n = 0; n < 5; n++) { p.move(TRIP * (n + 0.65)); assert.equal(p.rounds.filter((r) => r.visible).length, n + 1); }
+});
+
+test('three eggs, and three chicks out of them', () => {
+  const p = at('bird', 1);
+  p.move(0.5);
+  assert.deepEqual(p.eggs.map((e) => e.chick.visible), [false, false, false]);
+  p.move(HATCH.first + HATCH.each + 0.8);
+  assert.deepEqual(p.eggs.map((e) => e.chick.visible), [true, true, false]);
+  p.move(HATCH.first + HATCH.each * 2 + 1);
+  assert.deepEqual(p.eggs.map((e) => e.chick.visible), [true, true, true]);
+  assert.ok(p.lasts > HATCH.first + HATCH.each * 2 + 1, 'all three are out before the picture goes');
+});
+
+test('the flower hangs until the water has climbed to it, then stands up and opens', () => {
+  const p = at('cloud', 1), { head, crown } = p.flower.userData.parts;
+  p.move(1);
+  assert.ok(head.rotation.z < -1 && crown.scale.x < 0.4);
+  p.move(DRINKS.opens[1] + 0.5);
+  assert.ok(Math.abs(head.rotation.z) < 0.05 && crown.scale.x > 0.95);
+  assert.ok(DRINKS.climbs[0] > DRINKS.sinks[0] && DRINKS.opens[0] > DRINKS.climbs[0], 'rain, roots, stem, flower');
+});
+
+test('the petals fall before the apple is ripe, and it ends red', () => {
+  const p = at('tree', 0);
+  p.move(1); assert.ok(p.petals.every((o) => o.visible) && !p.apple.visible);
+  p.move(APPLE.grows[1] + 0.6);
+  assert.ok(!p.petals.some((o) => o.visible) && p.apple.visible);
+  assert.ok(p.skin.color.r > 0.6 && p.skin.color.g < 0.1);
+  p.move(SEED.loop);
+  const s = at('tree', 1);
+  s.move(SEED.jumps[1] + 0.6); assert.ok(s.seed.position.y < s.soil, 'the seed is in the earth');
+  assert.equal(s.tree.visible, false);
+  s.move(SEED.tree[1] + 0.2); assert.ok(s.tree.visible);
+});
+
+test('the stick stays on top of the water and the stone lies on the bottom', () => {
+  const p = at('boat', 1);
+  for (let t = DROP.bottom + 0.4; t < 7.4; t += 0.3) {
+    p.move(t);
+    assert.ok(Math.abs(p.stick.position.y - p.level) < 0.07, 'the stick');
+    assert.ok(p.stone.position.y - p.floor < 0.13, 'the stone');
+  }
+});

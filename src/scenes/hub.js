@@ -23,7 +23,7 @@ import { STRAY } from '../input/stray.js';
 import { takeUnseen } from '../adventure/rewards.js';
 import { addWorld, addEvent, KITTEN_LAWN } from './hub-world.js';
 import { runMicroReward } from './hub-micro.js';
-import { addToys } from './hub-toys.js';
+import { addLiving, LIVING_SPOTS } from './hub-living.js';
 import { pickMicroReward, microDue } from '../adventure/micro.js';
 import { pickEvent } from '../adventure/events.js';
 import { makeGarageLandmark } from '../world/garage-props.js';
@@ -99,7 +99,7 @@ export class Hub extends Stage {
     s.add(mesh(new THREE.CylinderGeometry(26.4, 27.4, 1, 128), mat('#f4d88f', { roughness: 1 }), { y: -0.55 }));
     s.add(mesh(new THREE.CylinderGeometry(24, 24.8, 1, 128), groundMat('#5dbb4f', 34), { y: -0.44 }));
 
-    // the mainland across the bay + lighthouse + boats (the lighthouse and the back of the bay are in view: toys)
+    // the mainland across the bay + lighthouse + boats (the lighthouse and the back of the bay are in view: she can tap them)
     s.add(makeHills({ radius: 105, count: 16, height: [9, 22], color: '#58b957', seed: 7, trees: detail() > 0.5 }));
     const rock = makeRock({ scale: 4, seed: 3 });
     rock.position.set(18.5, -1, -21.5);
@@ -177,7 +177,7 @@ export class Hub extends Stage {
       s.add(h);
       return h;
     });
-    this.dropToys = addToys(this, { boats, lighthouse: lh, windmill: this.placeGroups.balloons?.windmill, houses });
+    this.living = addLiving(this, { boats, lighthouse: lh, windmill: this.placeGroups.balloons?.windmill, houses, nearRoad });
     // what she has done shows on the island (new things are revealed, but not behind the start screen)
     ({ lines: this.worldLines, objs: this.worldObjs } = addWorld(this, getWorld(), this.silent ? [] : takeUnseen(), { places: this.placeGroups, houses }));
 
@@ -192,16 +192,17 @@ export class Hub extends Stage {
     });
     const keepOut = [[0, -10.5, 5], [0, 0, 4], KITTEN_LAWN, ...HOUSES.map(([x, z]) => [x, z, 2]), ...placesIn('island').filter((kind) => PLACES[kind].game).map((kind) => [...LAYOUT[kind].at, 4]), [harbourX, harbourZ, 4.6], ...shellClear];
     const clear = (x, z, pad = 1) => keepOut.every(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) > kr + pad) && !nearRoad(x, z);
+    const nearLiving = (x, z) => Object.values(LIVING_SPOTS).some(([lx, lz, r]) => Math.hypot(x - lx, z - lz) < r);
     const rnd = seeded(20261028);
     let seed = 1;
     for (let i = 0; i < 140; i++) {
       const a = rnd() * Math.PI * 2, r = 5 + Math.sqrt(rnd()) * 18;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (!clear(x, z, 1.2) || (z > 9 && Math.abs(x) < 17) || (z > 4 && Math.abs(x) > 17)) continue;
-      if (i % 4 === 0) { const b = makeBush({ seed: seed++, scale: 0.8 + rnd() * 0.4 }); b.position.set(x, 0, z); if (!nearRocket(x, z) && !nearHarbour(x, z)) s.add(b); continue; }
+      if (i % 4 === 0) { const b = makeBush({ seed: seed++, scale: 0.8 + rnd() * 0.4 }); b.position.set(x, 0, z); if (!nearRocket(x, z) && !nearHarbour(x, z) && !nearLiving(x, z)) s.add(b); continue; }
       const t = makeTree({ scale: 0.95 + rnd() * 0.6, seed: seed++ });
       t.position.set(x, 0, z);
-      if (!nearRocket(x, z) && !nearHarbour(x, z)) s.add(t);
+      if (!nearRocket(x, z) && !nearHarbour(x, z) && !nearLiving(x, z)) s.add(t);
     }
     const k = detail();
     const meadow = makeMeadowDetail({ radius: 23.6, blades: Math.round(9000 * k), flowers: Math.round(260 * k) + 60, keepOut: keepOut.map(([x, z, r]) => [x, z, r - 0.5]), reject: nearRoad, seed: 5 });
@@ -212,7 +213,7 @@ export class Hub extends Stage {
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, instance);
         at.setFromMatrixPosition(instance);
-        if (nearRocket(at.x, at.z) || nearHarbour(at.x, at.z)) o.setMatrixAt(i, instance.scale(new THREE.Vector3(0, 0, 0)));
+        if (nearRocket(at.x, at.z) || nearHarbour(at.x, at.z) || nearLiving(at.x, at.z)) o.setMatrixAt(i, instance.scale(new THREE.Vector3(0, 0, 0)));
       }
       o.instanceMatrix.needsUpdate = true;
     });
@@ -310,6 +311,8 @@ export class Hub extends Stage {
     } else if (finished) line = [pick(T.hubAgain())]; // free play: one gentle line after each mission
     line = [...this.worldLines, ...line]; // "Zobacz! …" first
     const talk = line.length ? say(line) : Promise.resolve();
+    this.cutShort = invite.length > 0; // (until she has heard the whole of it)
+    talk.then(() => { this.cutShort &&= !!this.living.open; });
     if (this.suggested) hop(pup, 0.4);
     // the micro reward waits until the hub has finished talking
     talk.then(() => {
@@ -339,7 +342,7 @@ export class Hub extends Stage {
       const [x, y, scale = size] = portrait() ? tall : wide;
       paw.scale.setScalar(scale);
       paw.position.set(x, y + Math.abs(Math.sin(t * 4.5)) * scale * 0.24, 0);
-      paw.material.opacity = this.asleep ? 0 : 1;
+      paw.material.opacity = this.asleep || this.living.open ? 0 : 1; // (not over a picture)
       if (t < next || this.busy || this.asleep) return;
       next = t + 2.4;
       marker.getWorldPosition(at);
@@ -349,7 +352,7 @@ export class Hub extends Stage {
 
   exit() {
     this.starMat.dispose();
-    this.dropToys?.();
+    this.living?.drop();
     clearInterval(this.idleTimer);
     this.night?.restore(); // (the windows' glass is shared with every scene)
   }
@@ -426,6 +429,7 @@ export class Hub extends Stage {
     if (!this.alive || this.busy) return;
     this.busy = true;
     this.invite = [];
+    this.living.clear();
     const p = LAYOUT[kind];
     hush();
     sfx.siren(3);
