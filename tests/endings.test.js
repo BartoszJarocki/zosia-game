@@ -18,7 +18,7 @@ const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k), setItem: (k, v) => saved.set(k, v) };
 
 /** What the stubbed game does: the tests drive these. */
-const heard = { said: [], sirens: 0, hushes: 0, celebration: null, pending: [] };
+const heard = { said: [], sirens: 0, fanfares: 0, fireworks: 0, hushes: 0, celebration: null, pending: [] };
 globalThis.__heard = heard;
 
 const sources = (dir) => readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })
@@ -49,8 +49,10 @@ registerHooks({ load(url, context, next) {
     ${stage}`;
   if (url.endsWith('/src/audio.js')) source = `export const say = (segments) => new Promise((resolve) => { globalThis.__heard.said.push([segments].flat()); globalThis.__heard.pending.push(resolve); });
     export const hush = () => { globalThis.__heard.hushes++; };
-    export const sfx = new Proxy({}, { get: (_, name) => () => { if (name === 'siren') globalThis.__heard.sirens++; } });
+    export const sfx = new Proxy({}, { get: (_, name) => () => { if (name === 'siren') globalThis.__heard.sirens++; if (name === 'fanfare') globalThis.__heard.fanfares++; } });
     ${standIns('audio', ['say', 'hush', 'sfx'])}`;
+  if (url.endsWith('/src/fx/particles.js')) source = `export const sparkle = () => {}, dust = () => {}; export const fireworks = () => { globalThis.__heard.fireworks++; };
+    ${standIns('particles', ['sparkle', 'dust', 'fireworks'])}`;
   if (url.endsWith('/src/ui.js')) source = `
     const earned = globalThis.__heard.earned = {};
     export const badges = { get: () => earned, add: (kind) => { earned[kind] = (earned[kind] || 0) + 1; return earned; } };
@@ -65,6 +67,7 @@ const { LEVELS, ALL_LETTERS } = await import('../src/levels/data.js');
 const { GAMES } = await import('../src/places.js');
 const { dev } = await import('../src/progress.js');
 const { Mission } = await import('../src/scenes/mission.js');
+const { startSession } = await import('../src/session/session.js');
 const scenes = Object.fromEntries(await Promise.all(readdirSync(new URL('../src/scenes/', import.meta.url))
   .filter((file) => /extends (Telescope)?Mission/.test(readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8')))
   .map(async (file) => [file, await import(`../src/scenes/${file}`)])));
@@ -148,7 +151,7 @@ afterEach(() => { for (const mission of started.splice(0)) mission.alive = false
  * The line it says stays open until a test ends it.
  */
 async function ending(kind, { gained = 0, level = 3 } = {}) {
-  Object.assign(heard, { said: [], sirens: 0, hushes: 0, celebration: null, pending: [] });
+  Object.assign(heard, { said: [], sirens: 0, fanfares: 0, fireworks: 0, hushes: 0, celebration: null, pending: [] });
   dev.setLevel(kind, level);
   const calls = [];
   const to = { home: () => calls.push('home'), startMission: (k) => calls.push(`start ${k}`) };
@@ -187,6 +190,30 @@ test('a clean run that leaps two levels says two stars', async () => {
   assert.ok(heard.said[0].some((line) => line.includes('dwie nowe gwiazdki')), heard.said[0].join(' | '));
   assert.ok(!heard.said[0].some((line) => /^I /.test(line)));
   assert.equal(heard.said[0].length, 2, 'the place line and one reward');
+});
+
+test('fanfare, fireworks and confetti only for a star or a new badge; no siren', async () => {
+  heard.earned.stars = 3;
+  await ending('stars');
+  assert.deepEqual([heard.fanfares, heard.fireworks, heard.celebration.won], [0, 0, false], 'nothing won: the place\'s own ending');
+  await ending('stars', { gained: 1 });
+  assert.deepEqual([heard.fanfares, heard.fireworks, heard.celebration.won], [1, 1, true], 'a star');
+  delete heard.earned.stars;
+  await ending('stars');
+  assert.deepEqual([heard.fanfares, heard.fireworks, heard.celebration.won], [1, 1, true], 'her first badge there');
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.equal(heard.sirens, 0);
+});
+
+test('the finale has it all, the siren too', async () => {
+  heard.earned.lookout = 3;
+  startSession(); // (the games of the other tests would make this ride the finale)
+  const { mission } = await ending('lookout');
+  assert.equal(heard.celebration.won, false, 'an ordinary ride');
+  mission.bigFinish = true;
+  mission.finish();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.deepEqual([heard.fanfares, heard.fireworks, heard.sirens, heard.celebration.won], [1, 1, 1, true]);
 });
 
 test('the question about playing on waits for the praise, also when a newer line cut it short', async () => {

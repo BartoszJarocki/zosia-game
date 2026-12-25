@@ -17,14 +17,13 @@ import { T, HOME_TASKS } from '../lang/pl.js';
 import { getSession, startSession, dev } from '../session/session.js';
 import { nextStep, suggestNext, suggestTrip, callFinale, ending, sayGoodbye, firstTrip } from '../session/director.js';
 import { homeTaskKind } from '../session/home-task.js';
-import { confetti } from '../ui.js';
 import { PAW_PARTS } from '../paw.js';
 import { STRAY } from '../input/stray.js';
 import { takeUnseen } from '../adventure/rewards.js';
 import { addWorld, addEvent, KITTEN_LAWN } from './hub-world.js';
 import { addLiving, LIVING_SPOTS } from './hub-living.js';
 import { pickMoment, momentDue } from '../adventure/after-game.js';
-import { pickEvent } from '../adventure/events.js';
+import { pickEvent, eventById } from '../adventure/events.js';
 import { makeGarageLandmark } from '../world/garage-props.js';
 import { makeLaunchPad } from '../world/rocket.js';
 import { addKeepsakes, KEEPSAKE_CLEAR } from '../world/keepsakes.js';
@@ -296,7 +295,6 @@ export class Hub extends Stage {
       // the finale is done: thank her once, a little mission for home, then it's free play (no more nudging)
       sayGoodbye(session);
       line = [...T.sessionDone(), ...T.homeTask(homeTaskKind(session.completed, HOME_TASKS)), ...T.playOn()];
-      confetti(90);
       this.cheerUntil = performance.now() / 1000 + 3;
     } else if (end === 'asleep') {
       this.sleep({ now: true });
@@ -434,8 +432,10 @@ export class Hub extends Stage {
     this.living.clear();
     const p = LAYOUT[kind];
     hush();
-    sfx.siren(3);
-    this.truck.userData.setFlashing(true);
+    // the siren and the lights are for a rescue: one of the island's stories, or the alarm at the Lookout
+    const rescue = eventById(this.session?.pendingEvent)?.mission === kind;
+    if (rescue) sfx.siren(3); else sfx.engine();
+    this.truck.userData.setFlashing(rescue);
     this.cheerUntil = performance.now() / 1000 + 3;
     this.pup.userData.setHappy(3);
     this.girl.userData.lookAt(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 3);
@@ -639,8 +639,7 @@ export class Hub extends Stage {
     this.asleep = false;
     startSession();
     hush();
-    sfx.siren(2);
-    this.truck.userData.setFlashing(true);
+    sfx.engine();
     this.yawnAt = performance.now() / 1000;
     animate(1500, (k) => (this.drowsy = 1 - k), ease.inOut);
     await say(T.go(kind));

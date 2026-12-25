@@ -466,10 +466,11 @@ export const CELEBRATION_IDLE_MS = 10000;
 /** A tap on the celebration's buttons this soon is left over from her last answer: felt, not obeyed. */
 const CELEBRATION_GUARD_MS = 1500;
 
-export function celebrate({ kind, level = 1, total = 3, gained = 0, onHome, onAgain, talk = null }) {
+/** won: she won a star or a new badge (rays and confetti); otherwise the badge and her stars simply come up. */
+export function celebrate({ kind, level = 1, total = 3, gained = 0, won = true, onHome, onAgain, talk = null }) {
   clear();
-  const c = el(`<div class="celebrate" data-kind="${kind}">
-      <div class="rays"></div>
+  const c = el(`<div class="celebrate${won ? '' : ' calm'}" data-kind="${kind}">
+      ${won ? '<div class="rays"></div>' : ''}
       <div class="big-badge"><div class="flip">${badgeSVG(kind)}</div>${starsHTML(level, '', total, gained)}</div>
       <div class="actions">
         <button class="round-btn huge again" aria-label="Play again">${ICON.again}</button>
@@ -493,7 +494,7 @@ export function celebrate({ kind, level = 1, total = 3, gained = 0, onHome, onAg
   button('.again', onAgain);
   button('.home', onHome);
   ui.append(c);
-  confetti();
+  if (won) confetti();
   (talk || later(gained ? 8500 : 5500))
     .then(() => { if (!live()) return; c.classList.add('asking'); return say(PLACES[kind].area === 'space' ? T.againOrSpace() : PLACES[kind].area === 'sea' ? T.againOrSea() : T.againOrIsland()); })
     .then(() => { if (!live()) return; arm(); window.addEventListener('pointerdown', rearm, true); });
