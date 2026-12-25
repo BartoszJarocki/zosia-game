@@ -6,6 +6,7 @@ import { hop } from '../engine.js';
 import { makeKitten, makeBalloon, mat, mesh } from '../models.js';
 import { makeTree } from '../world/nature.js';
 import { makeSeal } from '../world/sea-life.js';
+import { makeSongbird } from '../world/island-life.js';
 import { labelTexture, keep } from '../textures.js';
 import { mergeModel } from '../fx/optimize.js';
 import { sfx } from '../audio.js';
@@ -55,7 +56,7 @@ function alertBubble(hub, at, go) {
 }
 
 function lostKitten(hub, go) {
-  const tree = makeTree({ type: 'round', scale: 1.05, seed: 77 });
+  const tree = makeTree({ type: 'round', scale: 1.05, seed: 77, season: hub.season });
   tree.position.copy(KITTEN_TREE);
   hub.scene.add(tree);
   const top = new THREE.Box3().setFromObject(tree).max.y;
@@ -172,10 +173,11 @@ function makeDuck(color, bill) {
   return g;
 }
 
-/** A duck swims round the river, her ducklings behind her. */
+/** A duck swims round the river, her ducklings behind her. They hatch in spring: later in the year they are grown. */
 function ducklings(hub, go, place) {
-  const family = [makeDuck('#a9744a', '#f59e0b'), ...Array.from({ length: 3 }, () => makeDuck('#ffe066', '#f97316'))], all = new THREE.Group();
-  family.forEach((d, i) => { d.scale.setScalar(i ? 0.62 : 1); d.userData.dynamic = true; all.add(d); });
+  const little = hub.season === 'spring' || hub.season === 'summer';
+  const family = [makeDuck('#a9744a', '#f59e0b'), ...Array.from({ length: 3 }, () => (little ? makeDuck('#ffe066', '#f97316') : makeDuck('#b98a5e', '#f59e0b')))], all = new THREE.Group();
+  family.forEach((d, i) => { d.scale.setScalar(!i ? 1 : little ? 0.62 : 0.85); d.userData.dynamic = true; all.add(d); });
   put(hub, place, all, [0, 0.12, 0], go, (dt, t) => family.forEach((d, i) => {
     const a = t * 0.32 - (i ? 0.2 + i * 0.32 : 0);
     d.position.set(Math.cos(a) * 2.45, Math.sin(t * 2.4 + i) * 0.03, Math.sin(a) * 2.45);
@@ -269,6 +271,22 @@ function ants(hub, go, place) {
   return { nudge: () => sfx.rustle() };
 }
 
+/** In winter a bird has come for the crumbs: it hops about on the blanket and pecks. */
+function birdGuest(hub, go, place) {
+  const bird = makeSongbird();
+  bird.scale.setScalar(2);
+  bird.userData.tapHeight = 0.4;
+  put(hub, place, bird, [-0.3, 0.42, 0.5], go, (dt, t) => {
+    const step = Math.floor(t / 1.6), k = Math.min(1, (t / 1.6 - step) * 3), spot = (i) => -0.9 + ((i * 0.618) % 1) * 1.3;
+    bird.position.x = THREE.MathUtils.lerp(spot(step), spot(step + 1), k);
+    bird.position.y = 0.42 + Math.sin(k * Math.PI) * 0.22;
+    bird.rotation.y = spot(step + 1) < spot(step) ? Math.PI : 0;
+    bird.userData.pose({ nod: k < 1 ? 0 : Math.max(0, Math.sin(t * 9)) });
+  });
+  setTimeout(() => hub.alive && sfx.chirp(), 1200);
+  return { nudge: () => sfx.chirp() };
+}
+
 /** A car has lost a wheel: it leans on that corner, and the wheel lies beside it. */
 function wheelLost(hub, go, place) {
   const car = makeCar(mat('#f59e0b', { roughness: 0.35 }), 3), lean = new THREE.Group();
@@ -319,5 +337,5 @@ function sealVisits(hub, go, place) {
 const STORIES = {
   'lost-kitten': lostKitten, 'balloons-escaping': escapingBalloons, 'lookout-alarm': lookoutAlarm,
   'train-waits': trainWaits, 'car-blocked': carBlocked, ducklings, 'hungry-chase': hungryChase, 'parcels-lost': parcelsLost,
-  ants, 'wheel-lost': wheelLost, 'lift-runs': liftRuns, 'rocket-ready': rocketReady, 'seal-visits': sealVisits,
+  ants, 'bird-guest': birdGuest, 'wheel-lost': wheelLost, 'lift-runs': liftRuns, 'rocket-ready': rocketReady, 'seal-visits': sealVisits,
 };

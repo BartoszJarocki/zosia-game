@@ -158,7 +158,8 @@ Each has a default, which I will use unless you say otherwise.
 
 - **Steering the boat.** As with the rocket, a tap chooses where to go.
 - **A diving pup.** The glass floor shows the reef without anyone going under water.
-- **Real tides or weather.** Pretty, but they teach nothing at 3 and cost frames.
+- **Real tides or weather.** Pretty, but they teach nothing at 3 and cost frames. (The island has seasons since: what
+  grows changes, snow and leaves fall, and Chase names them.)
 - **One island badge per sea place.** One boat badge, as with space.
 - **A song.** Polish preschool sea songs are under copyright. Chase's own short chant on the way out is enough.
 

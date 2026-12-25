@@ -10,9 +10,9 @@ import { dust } from '../fx/particles.js';
 import { paintWhole } from '../fx/optimize.js';
 import { say, sfx } from '../audio.js';
 import { strayTarget } from '../input/stray.js';
-import { T, ISLAND_FACTS } from '../lang/pl.js';
+import { T, ISLAND_FACTS, WINTER_FACTS } from '../lang/pl.js';
 import { noteTold } from '../adventure/rewards.js';
-import { ISLAND_SHOWS } from '../world/island-facts.js';
+import { ISLAND_SHOWS, WINTER_SHOWS } from '../world/island-facts.js';
 import { FRAME } from '../world/fact-stage.js';
 import { makeBigButterfly, makeFlower, makeLawnFlower, makeNest, makeSongbird } from '../world/island-life.js';
 import { makeCloud, makeTree } from '../world/nature.js';
@@ -32,7 +32,7 @@ export function addLiving(hub, { boats = [], lighthouse, windmill, houses = [], 
   houses.forEach((h, i) => peekaboo(living, h, i));
   appleTree(living);
   nest(living);
-  butterfly(living);
+  if (hub.season !== 'winter') butterfly(living); // (they sleep through it, and nothing is in flower)
   cloud(living);
   living.dropGround = ground(hub, nearRoad);
   hub.onUpdate(() => living.move());
@@ -100,7 +100,8 @@ class Living {
 
   tellNext(kind, obj) {
     const i = noteTold(kind) % ISLAND_FACTS[kind].length; // (kept between days: she goes on where she was)
-    return this.explain(kind, i, obj, { lines: [ISLAND_FACTS[kind][i]], again: () => this.tellNext(kind, obj) });
+    const snowy = this.hub.season === 'winter' && i === 0 && WINTER_FACTS[kind];
+    return this.explain(kind, i, obj, { lines: [snowy || ISLAND_FACTS[kind][i]], make: snowy ? WINTER_SHOWS[kind] : undefined, again: () => this.tellNext(kind, obj) });
   }
 
   /** Say the lines and show their picture. again(): what a tap on the picture does. */
@@ -269,12 +270,15 @@ function peekaboo(living, house, i) {
   });
 }
 
-/** An apple tree. An apple falls out of it. */
+/** What falls out of the apple tree when it is touched: [colour, shape, does it roll]. */
+const FROM_TREE = { spring: ['#ffd3e0', [0.7, 0.2, 0.7]], summer: ['#ec5c55', [1, 1, 1], true], autumn: ['#ec5c55', [1, 1, 1], true], winter: ['#f7fbff', [1.7, 0.9, 1.4]] };
+
+/** An apple tree. An apple falls out of it; in spring a blossom, in winter some snow. */
 function appleTree(living) {
-  const { hub } = living, [x, z] = LIVING_SPOTS.tree, tree = makeTree({ type: 'apple', scale: 1.15, seed: 7 });
+  const { hub } = living, [x, z] = LIVING_SPOTS.tree, tree = makeTree({ type: 'apple', scale: 1.15, seed: 7, season: hub.season });
   tree.position.set(x, 0, z);
   const box = tapBox(tree, [1.7, 2.1, 1.6], 1.6); // (no wider: a shell for the harbour lies on the sand behind it)
-  const apple = mesh(new THREE.SphereGeometry(0.17, 14, 10), mat('#ec5c55', { roughness: 0.5 }), { shadow: false });
+  const [color, wide, rolls] = FROM_TREE[hub.season], apple = mesh(new THREE.SphereGeometry(0.17, 14, 10).scale(...wide), mat(color, { roughness: 0.5 }), { shadow: false });
   apple.userData.dynamic = true;
   apple.visible = false;
   hub.scene.add(tree, apple);
@@ -285,7 +289,7 @@ function appleTree(living) {
     apple.visible = true;
     apple.scale.setScalar(1);
     await animate(1100, (k) => {
-      const drop = Math.min(1, k / 0.55), roll = Math.max(0, (k - 0.55) / 0.45);
+      const drop = Math.min(1, k / 0.55), roll = rolls ? Math.max(0, (k - 0.55) / 0.45) : 0;
       apple.position.set(x - 0.5 - roll * 0.8, 1.7 - 1.53 * drop * drop + Math.sin(roll * Math.PI) * 0.18, z + 1.05 + roll * 0.25);
     }, ease.linear);
     await animate(5000, () => {}, ease.linear);
@@ -296,15 +300,16 @@ function appleTree(living) {
 
 /** A bird on its nest in a low tree. It flies once round the tree and comes back. */
 function nest(living) {
-  const { hub } = living, [x, z] = LIVING_SPOTS.nest, home = new THREE.Group(), tree = makeTree({ type: 'round', scale: 0.95, seed: 4 });
+  const { hub } = living, [x, z] = LIVING_SPOTS.nest, home = new THREE.Group(), tree = makeTree({ type: 'round', scale: 0.95, seed: 4, season: hub.season }), winter = hub.season === 'winter';
   tree.position.set(0, 0, 0);
   const twigs = makeNest(), bird = makeSongbird(), TOP = 2.35;
   twigs.position.set(0, TOP - 0.12, 0.35);
   twigs.scale.setScalar(1.5);
   still(twigs);
+  twigs.visible = !winter; // (nobody nests in the snow: the bird sits on its branch)
   bird.scale.setScalar(1.35);
   bird.userData.dynamic = true;
-  const rest = new THREE.Vector3(-0.1, TOP + 0.18, 0.4);
+  const rest = winter ? new THREE.Vector3(0, new THREE.Box3().setFromObject(tree).max.y + 0.12, 0) : new THREE.Vector3(-0.1, TOP + 0.18, 0.4);
   bird.position.copy(rest);
   home.position.set(x, 0, z);
   home.add(tree, twigs, bird);
@@ -362,15 +367,15 @@ function butterfly(living) {
   });
 }
 
-/** A small cloud low over the lawn. It rains, and the flowers under it open; later they close again. */
+/** A small cloud low over the lawn. It rains, and the flowers under it open; later they close again. In winter it snows. */
 function cloud(living) {
-  const { hub } = living, [x, z] = LIVING_SPOTS.cloud, g = new THREE.Group(), HIGH = 3.7;
+  const { hub } = living, winter = hub.season === 'winter', [x, z] = LIVING_SPOTS.cloud, g = new THREE.Group(), HIGH = 3.7;
   const puff = makeCloud({ scale: 0.78, seed: 13 }), tone = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1, emissive: '#dfefff', emissiveIntensity: 0.35 });
   puff.traverse((o) => { if (o.isMesh) o.material = tone; });
   puff.userData.dynamic = true;
   puff.userData.mergeOK = true;
   puff.position.y = HIGH;
-  const flowers = LAWN.map((color, i) => {
+  const flowers = (winter ? [] : LAWN).map((color, i) => {
     const f = makeLawnFlower(color, color === '#fde047' ? '#f59e0b' : '#ffd23f');
     f.position.set((i - 2) * 0.72, 0, (i % 2) * 0.7 - 0.2);
     f.scale.setScalar(1.15);
@@ -378,7 +383,7 @@ function cloud(living) {
     g.add(f);
     return f;
   });
-  const N = 26, drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 6, 5).scale(0.8, 2.6, 0.8), new THREE.MeshBasicMaterial({ color: '#3f9fe0' }), N), m = new THREE.Matrix4();
+  const N = 26, drops = new THREE.InstancedMesh(winter ? new THREE.SphereGeometry(0.09, 6, 5) : new THREE.SphereGeometry(0.05, 6, 5).scale(0.8, 2.6, 0.8), new THREE.MeshBasicMaterial({ color: winter ? '#a9cdf0' : '#3f9fe0' }), N), m = new THREE.Matrix4();
   drops.userData.dynamic = true;
   drops.visible = false;
   drops.frustumCulled = false;
@@ -392,14 +397,14 @@ function cloud(living) {
     puff.position.x = Math.sin(t * 0.35) * 0.35;
     if (!raining) return;
     for (let i = 0; i < N; i++) {
-      const k = (t * 1.5 + ((Math.sin(i * 12.99) * 43758.5) % 1) + 1) % 1;
+      const k = (t * (winter ? 0.45 : 1.5) + ((Math.sin(i * 12.99) * 43758.5) % 1) + 1) % 1;
       drops.setMatrixAt(i, m.makeTranslation(((i * 0.7549) % 1 - 0.5) * 3.6, HIGH - 0.4 - k * (HIGH - 0.5), ((i * 0.5698) % 1 - 0.5) * 1.6));
     }
     drops.instanceMatrix.needsUpdate = true;
   };
   living.tell('cloud', g, async () => {
     const mine = ++rains;
-    sfx.rain();
+    if (!winter) sfx.rain(); // (snow makes no sound)
     raining = drops.visible = true;
     await animate(3600, (k) => {
       const dark = Math.min(1, k * 5) * Math.min(1, (1 - k) * 4);
@@ -442,7 +447,7 @@ function ground(hub, nearRoad) {
   hub.touchGround = (p) => {
     const r = Math.hypot(p.x, p.z);
     if (r > SAND_R) return ripple(hub, p);
-    if (r > GRASS_R || nearRoad(p.x, p.z)) return dust(hub, p.setY(0.25), { count: 4, size: 0.4 });
+    if (r > GRASS_R || nearRoad(p.x, p.z) || hub.season === 'winter') return dust(hub, p.setY(0.25), { count: 4, size: 0.4 });
     return openFlower(hub, p, flowers);
   };
   return () => window.removeEventListener('pointerdown', where, true);
