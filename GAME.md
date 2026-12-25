@@ -119,7 +119,8 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      that a low one's does not, an octopus lights up its eight arms one by one. Most pictures are in a white frame over
      the water; the boat round the island and the way between the buoys happen on the water itself. Two facts have no
      picture of their own, because the stop is the picture: the seal resting on its rock and the boats resting in the
-     port. The green boat takes her to the next stop.
+     port. The green boat takes her to the next stop. The binoculars in the corner of the map open a game that asks about
+     what she has seen.
    - For the parent: the bend of the sea in the lighthouse picture is far stronger than the real one, sand grains are
      drawn much bigger than they are, and salt water dries in seconds instead of days.
    - The red play button starts the game on that stop. The blue arrow goes back to the map.
@@ -195,6 +196,7 @@ at `childAge` in `src/config.js` (3.5).
 | Pływa czy tonie? · `shallows` | 1 | 2 | 2 | 2 |
 | The Reef · `reef` | 1 | 2 | 3 | 3 |
 | The Port · `port` | 1 | 2 | 2 | 2 |
+| The Binoculars · `binoculars` | 1 | 2 | 3 | 4 |
 
 Each level changes one thing, so half a year is about one level: 3 starts one level below 3.5 and keeps to
 the letters of her name, MAMA and TATA; 4 starts at the first level with letters from the whole alphabet or
@@ -1005,6 +1007,31 @@ and she toots its name once for each syllable.
   wait brings the three names again. Right:
   the boat sails out happily, saying its name once; the next boat comes in meanwhile. The name is said once
   before her toots (Chase's clap, or the whole name) and once after. A boat is never lost.
+
+### 👀 The Binoculars · `binoculars`
+
+The binoculars are a button in the corner of the sea map, as the Telescope is in space, and the game works like
+[the Telescope](#-the-telescope--telescope): she looks through two round glasses at things from the bay, each on a
+white-rimmed pad, and taps the one she is asked for. "Tak! To jest krab." Then Chase says one fact from the bay's
+stops about it, and the next question. A fact that would answer the next question is skipped.
+
+From level 2 the last question of a run is about something at a stop she has visited in this sitting: the reef has the
+crab, the octopus and the coral, the port has the boats, the beach and the island have the shells.
+
+| Level | pool | choices | ask | rounds |
+|---|---|---|---|---|
+| 1 | buoy, seal, lighthouse, boat | 2 | match | 4 |
+| 2 | buoy, seal, lighthouse, boat, crab, gull | 2 | name | 4 |
+| 3 | buoy, seal, lighthouse, boat, crab, gull, octopus, shell | 3 | name | 5 |
+| 4 | buoy, seal, lighthouse, boat, crab, gull, octopus, shell, coral | 3 | feature | 5 |
+
+- **pool**: the things in `src/levels/binoculars.js`.
+- **choices**: how many things she chooses from (2 to 4).
+- **ask**: `match` shows the same thing above; `name` asks for it by name ("Gdzie jest foka?"); `feature` asks what is
+  special ("Kto chodzi bokiem?", "Co pokazuje łódkom drogę?"). All record `sea`. The lighthouse is never beside the
+  buoy in a `feature` question, because both show boats the way and both can shine at night.
+- **rounds**: how many things to find.
+- A gentler run takes the Telescope's step down.
 
 ### 🗼 The Lookout · `lookout`
 

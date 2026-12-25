@@ -69,6 +69,7 @@ export const PLACES = {
   gulls: { area: 'sea', game: false, domain: 'sea' },
   reef: { area: 'sea', game: true, domain: 'letters', badge: { label: '🦀', color: '#14b8a6' } },
   port: { area: 'sea', game: true, domain: 'letters', badge: { label: '📯', color: '#7c3aed' } },
+  binoculars: { area: 'sea', game: true, domain: 'sea', stop: false, badge: { label: '👀', color: '#0f766e' } },
 };
 
 export const placesIn = (area) => Object.keys(PLACES).filter((k) => PLACES[k].area === area);

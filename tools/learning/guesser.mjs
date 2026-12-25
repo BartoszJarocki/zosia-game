@@ -4,7 +4,7 @@
 // The help ladder is the one in learning/assist.js: 2nd wrong = simplify (help 2, one wrong option leaves),
 // 3rd wrong = reveal (help 3). Each answer says how many options there were (the question's `options`).
 //
-// Then, for each of the 25 missions, the improvement plan's check (B3): "a random tapper's clean share stays within
+// Then, for each of the 26 missions, the improvement plan's check (B3): "a random tapper's clean share stays within
 // 15 points of chance". The run each level asks is read from GAME.md's level rows (the same parser the game uses)
 // and played by a random tapper through the real scoring (progress/levelup.js: scoreRun, GOOD_RUN, LEAP_RUN).
 //   chance  what a blind tapper really earns per scored question: 1 / the things she can pick, or make (a count she toots or jumps)
@@ -93,7 +93,7 @@ if (!ARGS.includes('--missions')) {
   }
 }
 
-// ---------- the 25 missions ----------
+// ---------- the 26 missions ----------
 
 const GAME = fs.readFileSync(process.env.GAME_MD || new URL('../../GAME.md', import.meta.url), 'utf8'); // (GAME_MD: another copy of the level tables)
 const { levels: LEVELS, errors } = parseGame(GAME, { childName: 'Zosia' });
@@ -156,6 +156,7 @@ const QUESTIONS = {
   comet: popping,
   stars: (L, rng) => Array.from({ length: L.rounds }, () => { const n = between(L.stars, rng); return Array.from({ length: n - 1 }, (_, k) => ask(n - 1 - k)); }).flat(),
   telescope: (L) => times(L.rounds, ask(L.choices)),
+  binoculars: (L) => times(L.rounds, ask(L.choices)),
   lighthouse: (L) => times(L.rounds, L.mode === 'make' || L.mode === 'more' ? ask(span(L.numbers), { onScreen: L.mode === 'more' }) : ask(L.choices)),
   shallows: (L) => times(L.rounds, ask(2)),
   reef: (L) => times(L.rounds, ask(L.choices)),

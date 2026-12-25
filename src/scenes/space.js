@@ -622,15 +622,9 @@ export class Space extends AreaMap {
     this.hud = spaceHud({
       labels: stop ? null : mapLabels(this.view, this.layout), onStop: (kind) => this.tapStop(kind),
       stop, orbit: ORBIT, next: nextPlanet && { label: SPACE_TO[nextPlanet], icon: 'rocket' }, visiting: !!stop, suggested: this.suggested === 'telescope',
-      onHome: () => this.returnHome(), onBack: () => this.backToMap(), onTelescope: () => this.openTelescope(),
+      onHome: () => this.returnHome(), onBack: () => this.backToMap(), onScope: () => this.openScope('telescope'), scope: { label: 'Teleskop', icon: 'telescope' },
       ...this.cardButtons(stop, nextPlanet),
     });
-  }
-
-  openTelescope() {
-    if (!this.alive || this.state !== 'waiting' || this.cameraMove) return;
-    hush();
-    this.game.startMission('telescope');
   }
 
   animateWorld(dt, t, now) {

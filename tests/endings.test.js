@@ -66,7 +66,7 @@ const { GAMES } = await import('../src/places.js');
 const { dev } = await import('../src/progress.js');
 const { Mission } = await import('../src/scenes/mission.js');
 const scenes = Object.fromEntries(await Promise.all(readdirSync(new URL('../src/scenes/', import.meta.url))
-  .filter((file) => /extends Mission/.test(readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8')))
+  .filter((file) => /extends (Telescope)?Mission/.test(readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8')))
   .map(async (file) => [file, await import(`../src/scenes/${file}`)])));
 
 const game = { home() {}, startMission() {} };

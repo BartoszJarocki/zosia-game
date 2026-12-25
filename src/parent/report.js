@@ -22,6 +22,9 @@ export const COMPARE_ITEMS = ['more', 'less', 'same', 'more#', 'less#', 'same#']
 export const WORD_SKILLS = [['wordVisual', 'finds it']];
 export const SPACE_SKILLS = [['space', 'recognises it']];
 const SPACE_NAMES = { sun: 'the Sun', mercury: 'Mercury', venus: 'Venus', earth: 'Earth', moon: 'the Moon', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune', pluto: 'Pluto', comet: 'a comet', blackhole: 'the black hole' };
+/** The Binoculars: things at sea (items: the things of levels/binoculars.js). */
+export const SEA_SKILLS = [['sea', 'recognises it']];
+const SEA_NAMES = { buoy: 'a buoy', seal: 'a seal', lighthouse: 'a lighthouse', gull: 'a gull', boat: 'a boat', crab: 'a crab', octopus: 'an octopus', coral: 'coral', shell: 'a shell' };
 /** The Reef: on, under, in and next to (items are the Polish words that were asked). */
 export const POSITION_SKILLS = [['position', 'where it is']];
 export const POSITION_ITEMS = ['na', 'pod', 'w', 'obok'];
@@ -34,20 +37,21 @@ export const SYLLABLE_TRAIN_SKILLS = [['syllableVisual', 'matches it to the word
 export const GARAGE_SKILLS = [['shape', 'shape'], ['pattern', 'pattern'], ['sorting', 'sorting']];
 
 /** The page's sections and the skills each lists. The planets' order (`sequence` items named `space:…`) is listed in Space. */
-const SECTIONS = { letters: LETTER_SKILLS, space: SPACE_SKILLS, position: POSITION_SKILLS, syllables: [...SYLLABLE_SKILLS, ...SYLLABLE_TRAIN_SKILLS], numbers: NUMBER_SKILLS, compare: COMPARE_SKILLS, names: WORD_SKILLS, garage: GARAGE_SKILLS };
+const SECTIONS = { letters: LETTER_SKILLS, space: SPACE_SKILLS, sea: SEA_SKILLS, position: POSITION_SKILLS, syllables: [...SYLLABLE_SKILLS, ...SYLLABLE_TRAIN_SKILLS], numbers: NUMBER_SKILLS, compare: COMPARE_SKILLS, names: WORD_SKILLS, garage: GARAGE_SKILLS };
 const HOME = Object.fromEntries(Object.entries(SECTIONS).flatMap(([key, skills]) => skills.map(([skill]) => [skill, key])));
 const ROWS = { ...SECTIONS, space: [...SPACE_SKILLS, ['sequence', 'order']] };
 /** The section that lists this skill + item. */
 export const sectionOf = (skill, item) => (String(item).startsWith('space:') ? 'space' : HOME[skill]);
 
 const COMPARE_WORDS = { more: 'more', less: 'less', same: 'the same', bigger: 'the bigger planet', smaller: 'the smaller planet' };
-const LABEL = Object.fromEntries([...LETTER_SKILLS, ...NUMBER_SKILLS, ...COMPARE_SKILLS, ...WORD_SKILLS, ...GARAGE_SKILLS, ...SPACE_SKILLS, ...POSITION_SKILLS, ...SYLLABLE_SKILLS, ...SYLLABLE_TRAIN_SKILLS]);
+const LABEL = Object.fromEntries([...LETTER_SKILLS, ...NUMBER_SKILLS, ...COMPARE_SKILLS, ...WORD_SKILLS, ...GARAGE_SKILLS, ...SPACE_SKILLS, ...SEA_SKILLS, ...POSITION_SKILLS, ...SYLLABLE_SKILLS, ...SYLLABLE_TRAIN_SKILLS]);
 
 /** How an item reads for a grown-up: 4, B, "less (with numbers)", "after Mars", "which boat has 2 syllables". */
 export function itemLabel(skill, item) {
   const s = String(item);
   if (s.startsWith('space:')) return `after ${SPACE_NAMES[s.slice(6)] || s.slice(6)}`;
   if (skill === 'space') return SPACE_NAMES[s] || s;
+  if (skill === 'sea') return SEA_NAMES[s] || s;
   if (skill === 'position') return s;
   if (skill === 'syllables') return /^\d+$/.test(s) ? `which boat has ${s} syllable${s === '1' ? '' : 's'}` : s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
   if (skill === 'comparison') return `${COMPARE_WORDS[s.replace('#', '')] || s}${s.endsWith('#') ? ' (with numbers)' : ''}`;

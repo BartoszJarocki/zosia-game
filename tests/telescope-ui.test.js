@@ -41,7 +41,7 @@ const { showParentView } = await import('../src/parent/view.js');
 
 test('the drawn telescope button starts its action and disappears during a visit', () => {
   let opened = 0;
-  spaceHud({ onHome() {}, onBack() {}, onTelescope() { opened++; }, suggested: true });
+  spaceHud({ onHome() {}, onBack() {}, onScope() { opened++; }, scope: { label: 'Teleskop', icon: 'telescope' }, suggested: true });
   const map = hud.children.at(-1);
   assert.match(map.innerHTML, /class="round-btn space-telescope suggested" aria-label="Teleskop"/);
   assert.ok(map.innerHTML.includes(ICON.telescope));
@@ -72,7 +72,7 @@ test('the mission router returns from the telescope and replay to the same parke
     hub: 'Hub', space: 'Space', letters: 'LettersMission', counting: 'CountingMission', cones: 'ConesMission',
     name: 'NameMission', balloons: 'BalloonsMission', stones: 'StonesMission', lookout: 'LookoutMission',
     delivery: 'DeliveryMission', picnic: 'PicnicMission', garage: 'GarageMission', moon: 'MoonMission',
-    mars: 'MarsMission', saturn: 'SaturnMission', pluto: 'PlutoMission', stars: 'StarsMission', blackhole: 'BlackHoleMission', mercury: 'MercuryMission', venus: 'VenusMission', telescope: 'TelescopeMission', jupiter: 'JupiterMission', comet: 'CometMission', lighthouse: 'LighthouseMission', shallows: 'ShallowsMission', reef: 'ReefMission', port: 'PortMission',
+    mars: 'MarsMission', saturn: 'SaturnMission', pluto: 'PlutoMission', stars: 'StarsMission', blackhole: 'BlackHoleMission', mercury: 'MercuryMission', venus: 'VenusMission', telescope: 'TelescopeMission', jupiter: 'JupiterMission', comet: 'CometMission', lighthouse: 'LighthouseMission', shallows: 'ShallowsMission', reef: 'ReefMission', port: 'PortMission', binoculars: 'BinocularsMission',
   };
   registerHooks({
     resolve(specifier, context, next) {

@@ -134,6 +134,7 @@ export const HOME_TASKS = {
   stars: 'Poszukajcie wieczorem gwiazd na niebie!',
   venus: 'Znajdź w domu coś kwadratowego!',
   telescope: 'Poszukaj z mamą w książeczce planety z pierścieniami!',
+  binoculars: 'Zrób z mamą lornetkę z dwóch rolek po papierze!',
   jupiter: 'Znajdź w domu coś w paski!',
   comet: 'Narysuj z mamą kometę z długim ogonem!',
 };
@@ -319,6 +320,8 @@ const SEA_DESTINATIONS = {
 
 export const SEA_INVITE = Object.fromEntries(Object.entries(SEA_DESTINATIONS).map(([kind, to]) => [kind, [`Może popłyniemy ${to}?`]]));
 export const SEA_TO = Object.fromEntries(Object.entries(SEA_DESTINATIONS).map(([kind, to]) => [kind, `Płyniemy ${to}!`]));
+SEA_INVITE.binoculars = ['Może popatrzymy przez lornetkę?'];
+SEA_TO.binoculars = 'Patrzymy przez lornetkę!';
 
 /** Each stop of the bay: its name line, then three facts (as SPACE_FACTS). Each was checked against two sources. */
 export const SEA_FACTS = {
@@ -377,6 +380,23 @@ export const SEA_NAMES = {
   lighthouse: 'Latarnia morska', gulls: 'Mewy', reef: 'Rafa', port: 'Port',
 };
 
+/** What she finds through the binoculars: its name, and the question about what is special there. */
+export const SEA_THING_NAMES = {
+  buoy: 'boja', seal: 'foka', lighthouse: 'latarnia morska', gull: 'mewa', boat: 'łódka',
+  crab: 'krab', octopus: 'ośmiornica', coral: 'koral', shell: 'muszelka',
+};
+export const SEA_THING_FEATURES = {
+  buoy: 'Co pokazuje łódkom drogę?',
+  seal: 'Kto po lądzie sunie na brzuchu?',
+  lighthouse: 'Co świeci w nocy z wysoka?',
+  gull: 'Kto umie latać?',
+  boat: 'Co odpoczywa w porcie?',
+  crab: 'Kto chodzi bokiem?',
+  octopus: 'Kto ma osiem ramion?',
+  coral: 'Co wygląda jak krzaczek?',
+  shell: 'Co fale przynoszą na plażę?',
+};
+
 /** The reef: the exact Polish place forms and animal forms, kept as data. */
 export const REEF_FACTS = [
   'Krab chodzi bokiem.',
@@ -418,7 +438,32 @@ const TELESCOPE_FACT_LINES = {
   comet: [{ line: 2 }, { line: 3, not: ['sun'], after: 2 }, { line: 1, not: ['comet', 'sun'] }],
 };
 
+// The same for the Binoculars: facts of the bay's stops. of: the stop.
+const SEA_THING_FACTS = {
+  buoy: [{ of: 'buoy', line: 2 }, { of: 'buoy', line: 1, not: ['buoy'] }],
+  seal: [{ of: 'seal', line: 3 }, { of: 'seal', line: 1 }, { of: 'seal', line: 2, not: ['seal'] }],
+  lighthouse: [{ of: 'lighthouse', line: 2, not: ['lighthouse'] }, { of: 'lighthouse', line: 1, not: ['lighthouse', 'buoy', 'boat'] }, { of: 'lighthouse', line: 3, not: ['lighthouse'] }],
+  gull: [{ of: 'gulls', line: 1 }, { of: 'gulls', line: 3 }, { of: 'gulls', line: 2, not: ['gull'] }],
+  boat: [{ of: 'port', line: 3 }, { of: 'port', line: 1, not: ['boat'] }],
+  crab: [{ of: 'reef', line: 1, not: ['crab'] }],
+  octopus: [{ of: 'reef', line: 2, not: ['octopus'] }],
+  coral: [{ of: 'reef', line: 3, not: ['coral'] }],
+  shell: [{ of: 'shallows', line: 2 }, { of: 'island', line: 2, not: ['shell'] }],
+};
+/** One line whose turn it is: one not told comes first, then the one begun longest ago. */
+const inTurn = (lines, told, begun) => lines
+  .sort((a, b) => told.includes(a) - told.includes(b) || begun.indexOf(a) - begun.indexOf(b))
+  .slice(0, 1);
+
 export const T = {
+  binocularsStart: () => ['Patrzymy przez lornetkę!'],
+  binocularsName: (kind) => [`Gdzie jest ${SEA_THING_NAMES[kind]}?`],
+  binocularsFeature: (kind) => [SEA_THING_FEATURES[kind]],
+  binocularsThis: (kind) => [`To jest ${SEA_THING_NAMES[kind]}.`],
+  /** One fact about a thing at sea, or none (as telescopeFact). */
+  binocularsFact: (kind, next, told = [], begun = told) => inTurn(SEA_THING_FACTS[kind]
+    .filter((f) => !f.not?.includes(next)).map((f) => SEA_FACTS[f.of][f.line]), told, begun),
+  binocularsDone: () => ['Brawo! Znasz już morze!'],
   telescopeStart: () => ['Patrzymy przez teleskop!'],
   telescopeMatch: () => ['Znajdź taki sam!'],
   telescopeName: (kind) => [`Gdzie jest ${TELESCOPE_NAMES[kind]}?`],
@@ -428,11 +473,9 @@ export const T = {
   /** One fact about kind, or none. next: the place asked right after, where only words ask for it. told: the lines she
    *  has heard to the end in this sitting. begun: the lines started, the latest last. One not told comes first, then the
    *  one begun longest ago. */
-  telescopeFact: (kind, next, told = [], begun = told) => TELESCOPE_FACT_LINES[kind]
+  telescopeFact: (kind, next, told = [], begun = told) => inTurn(TELESCOPE_FACT_LINES[kind]
     .filter((f) => !f.not?.includes(next) && (!f.after || told.includes(SPACE_FACTS[kind][f.after])))
-    .map((f) => SPACE_FACTS[kind][f.line])
-    .sort((a, b) => told.includes(a) - told.includes(b) || begun.indexOf(a) - begun.indexOf(b))
-    .slice(0, 1),
+    .map((f) => SPACE_FACTS[kind][f.line]), told, begun),
   telescopeDone: () => ['Brawo! Znasz już kosmos!'],
   starsStart: () => ['Jesteśmy wśród gwiazd! Połączymy gwiazdki i zobaczymy obrazek.'],
   starsAsk: (nums, order = 'up') => (order === 'up'
@@ -788,6 +831,18 @@ export const SYLLABLE_ROWS = {
   build: { ask: (w) => T.buildStart(w), next: (w, s, before) => T.buildNext(before) },
 };
 
+/** What Chase says in the two games of looking, the Telescope and the Binoculars. called: what a place she taps is. */
+export const LOOK_LINES = {
+  telescope: {
+    start: T.telescopeStart, match: T.telescopeMatch, name: T.telescopeName, feature: T.telescopeFeature, order: T.telescopeOrder,
+    right: T.telescopeRight, fact: T.telescopeFact, done: T.telescopeDone, called: (kind) => SPACE_FACTS[kind].slice(0, 1),
+  },
+  binoculars: {
+    start: T.binocularsStart, match: T.telescopeMatch, name: T.binocularsName, feature: T.binocularsFeature,
+    right: (kind) => [...T.yes(), ...T.binocularsThis(kind)], fact: T.binocularsFact, done: T.binocularsDone, called: T.binocularsThis,
+  },
+};
+
 /**
  * Every segment the game can say, for the clip generator. Derived from the level data (GAME.md),
  * so adding words, letters, floors or levels there automatically adds what needs recording.
@@ -913,6 +968,8 @@ export function allSegments(levels, allLetters) {
   Object.keys(TELESCOPE_NAMES).forEach((kind) => { add(T.telescopeName(kind)); add(T.telescopeRight(kind)); });
   Object.keys(TELESCOPE_FEATURES).forEach((kind) => add(T.telescopeFeature(kind)));
   Object.keys(TELESCOPE_AFTER).forEach((kind) => add(T.telescopeOrder(kind)));
+  [T.binocularsStart, T.binocularsDone].forEach((f) => add(f()));
+  Object.keys(SEA_THING_NAMES).forEach((kind) => { add(T.binocularsName(kind)); add(T.binocularsThis(kind)); add(T.binocularsFeature(kind)); });
   // Jupiter: every stripe row's repeating stripes, said aloud, and the row up to its blank as a help prefix
   ['AB', 'ABB', 'ABC', 'gap'].flatMap(stripeRows).forEach(({ row, gap }) => {
     add(T.jupiterRow(patternUnit(row)));

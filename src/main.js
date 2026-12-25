@@ -24,6 +24,7 @@ import { StarsMission } from './scenes/stars.js';
 import { MercuryMission } from './scenes/mercury.js';
 import { VenusMission } from './scenes/venus.js';
 import { TelescopeMission } from './scenes/telescope.js';
+import { BinocularsMission } from './scenes/binoculars.js';
 import { JupiterMission } from './scenes/jupiter.js';
 import { CometMission } from './scenes/comet.js';
 import { LighthouseMission } from './scenes/lighthouse.js';
@@ -36,7 +37,7 @@ import { LEVELS, ALL_LETTERS } from './levels/data.js';
 import { learning } from './learning/events.js';
 import { startSession, getSession, dev } from './session/session.js';
 import { takeDevNext } from './parent/next.js';
-import { GAMES, homeArea } from './places.js';
+import { GAMES, PLACES, homeArea } from './places.js';
 
 /** Developer tools asked for something on the next trip to the island. */
 function applyDevNext() {
@@ -92,7 +93,7 @@ const MISSIONS = {
   letters: LettersMission, balloons: BalloonsMission, name: NameMission,
   cones: ConesMission, stones: StonesMission, counting: CountingMission, lookout: LookoutMission,
   delivery: DeliveryMission, picnic: PicnicMission, garage: GarageMission,
-  mercury: MercuryMission, venus: VenusMission, moon: MoonMission, mars: MarsMission, jupiter: JupiterMission, saturn: SaturnMission, pluto: PlutoMission, blackhole: BlackHoleMission, comet: CometMission, stars: StarsMission, telescope: TelescopeMission, lighthouse: LighthouseMission, shallows: ShallowsMission, reef: ReefMission, port: PortMission,
+  mercury: MercuryMission, venus: VenusMission, moon: MoonMission, mars: MarsMission, jupiter: JupiterMission, saturn: SaturnMission, pluto: PlutoMission, blackhole: BlackHoleMission, comet: CometMission, stars: StarsMission, telescope: TelescopeMission, lighthouse: LighthouseMission, shallows: ShallowsMission, reef: ReefMission, port: PortMission, binoculars: BinocularsMission,
 };
 for (const kind of GAMES) {
   if (!MISSIONS[kind]) throw new Error(`Missing scene for ${kind}`);
@@ -120,10 +121,10 @@ const game = {
   },
   startMission(kind) {
     hush();
-    const at = getStage()?.at || 'earth';
+    const at = getStage()?.at;
     return pawWipe(() => {
       const mission = new MISSIONS[kind](game);
-      if (kind === 'telescope') mission.at = at;
+      if (at && PLACES[kind].stop === false) mission.at = at; // (no stop of its own: the way back leads to where she was)
       setStage(mission);
       recordVisit(kind); // (here, not before the wipe: a start asked for while a wipe runs does not happen)
     });

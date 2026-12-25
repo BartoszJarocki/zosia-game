@@ -7,6 +7,7 @@
 
 import { parseNeeds } from './gate.js';
 import { SPACE_PLACES, PLANETS, FEATURES, distractors, itemsFor } from './telescope.js';
+import { SEA_QUIZ } from './binoculars.js';
 import { BOATS } from './port.js';
 import { ORDERS } from './stars.js';
 import { SYLLABLE_MODES } from './train.js';
@@ -126,6 +127,12 @@ export const SCHEMA = {
     pool: { type: 'list', values: SPACE_PLACES },
     choices: { type: 'int', min: 2, max: 4 },
     ask: { type: 'enum', values: ['match', 'name', 'feature', 'order'] },
+    rounds: { type: 'int', min: 1, max: 8 },
+  },
+  binoculars: {
+    pool: { type: 'list', values: SEA_QUIZ.places },
+    choices: { type: 'int', min: 2, max: 4 },
+    ask: { type: 'enum', values: ['match', 'name', 'feature'] },
     rounds: { type: 'int', min: 1, max: 8 },
   },
   mars: {
@@ -402,6 +409,10 @@ function crossCheck(kind, s, where, errors, { nameWords = {} } = {}) {
     if (s.ask === 'feature' && s.pool.some((k) => !FEATURES.includes(k))) errors.push(`${where}: feature pool must only contain places with a feature question`);
     if (s.ask === 'order' && (s.pool.some((k) => !PLANETS.includes(k)) || !itemsFor(s).length)) errors.push(`${where}: order needs neighbouring planets in road order`);
     for (const target of s.pool) if (distractors(s, target).length < s.choices - 1) errors.push(`${where}: not enough unambiguous choices for ${target}`);
+  }
+  if (kind === 'binoculars' && s.pool) {
+    if (new Set(s.pool).size !== s.pool.length) errors.push(`${where}: pool must have distinct things`);
+    for (const target of s.pool) if (distractors(s, target, SEA_QUIZ).length < s.choices - 1) errors.push(`${where}: not enough unambiguous choices for ${target}`);
   }
   if ((kind === 'balloons' || kind === 'comet') && s.targets >= s.total) errors.push(`${where}: targets (${s.targets}) must be fewer than total (${s.total})`);
   if (kind === 'cones' && s.choices > s.max) errors.push(`${where}: choices (${s.choices}) can't be more than max (${s.max})`);

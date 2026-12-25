@@ -328,3 +328,32 @@ export function makeChannelBuoy(color = '#e5383b') {
   mergeModel(g);
   return g;
 }
+
+/** The lighthouse on its rock. */
+export function makeTower(r) {
+  const g = new THREE.Group();
+  const base = new THREE.Group();
+  base.add(mesh(new THREE.SphereGeometry(r * 0.85, 20, 14), mat('#a8a29e', { roughness: 0.95 }), { y: 0.12, s: [1.18, 0.55, 1], shadow: false }));
+  base.add(mesh(new THREE.CylinderGeometry(r * 0.28, r * 0.41, r * 1.95, 20), mat('#f8fafc', { roughness: 0.7 }), { y: r * 1.02, shadow: false }));
+  g.add(base);
+  const bands = new THREE.Group();
+  for (const y of [0.5, 1.05, 1.6]) bands.add(mesh(new THREE.CylinderGeometry(r * (0.36 - y * 0.045), r * (0.4 - y * 0.045), r * 0.23, 20), mat('#ef4444'), { y: r * y, shadow: false }));
+  g.add(bands);
+  g.add(mesh(new THREE.CylinderGeometry(r * 0.4, r * 0.4, r * 0.1, 20), mat('#475569'), { y: r * 2.05, shadow: false }));
+  const lamp = mesh(new THREE.CylinderGeometry(r * 0.27, r * 0.27, r * 0.4, 18), new THREE.MeshStandardMaterial({ color: '#fff4c0', emissive: '#ffd84a', emissiveIntensity: 2.5, roughness: 0.4 }), { y: r * 2.3, shadow: false });
+  g.add(lamp);
+  bands.add(mesh(new THREE.ConeGeometry(r * 0.36, r * 0.33, 18), mat('#ef4444'), { y: r * 2.65, shadow: false }));
+  g.userData.lamp = lamp;
+  return g;
+}
+
+/** A bush of coral with its open mouths at the tips. */
+export function makeCoral() {
+  const g = new THREE.Group(), red = mat('#f0646c', { roughness: 0.7 }), tip = mat('#ffc2cb', { roughness: 0.6 });
+  for (const [ax, ay, bx, by, r] of [[0, -0.9, 0, 0.5, 0.17], [0, -0.55, -0.62, 0.35, 0.13], [0, -0.55, 0.62, 0.42, 0.13], [-0.36, -0.08, -0.32, 0.72, 0.1], [0.36, -0.02, 0.3, 0.8, 0.1], [-0.5, 0.18, -0.95, 0.4, 0.09], [0.5, 0.22, 0.95, 0.36, 0.09]]) {
+    g.add(rod([ax, ay, 0], [bx, by, 0], r, red, 12), mesh(ball(r * 1.25, 12), tip, { x: bx, y: by, shadow: false }));
+  }
+  g.add(mesh(ball(0.3, 16), red, { y: -0.92, s: [1.5, 0.45, 1], shadow: false }));
+  mergeModel(g);
+  return g;
+}

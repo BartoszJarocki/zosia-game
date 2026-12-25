@@ -182,7 +182,7 @@ function wireDevTools(page, rerender) {
   page.querySelector('[data-act="setMastery"]')?.addEventListener('click', () => {
     const skill = page.querySelector('.pv-skill-pick').value;
     const raw = page.querySelector('.pv-item-pick').value.trim();
-    const item = skill === 'space' || raw.startsWith('space:') ? raw.toLowerCase() : raw.toUpperCase();
+    const item = ['space', 'sea'].includes(skill) || raw.startsWith('space:') ? raw.toLowerCase() : raw.toUpperCase();
     const v = Math.max(0, Math.min(1, Number(page.querySelector('.pv-val-pick').value)));
     if (!item) return done('Type an item first (a letter or a number).');
     progressDev.setMastery(skill, item, v);
@@ -274,6 +274,7 @@ export function showParentView({ onClose }) {
       <p class="pv-never">Tap the word she knows best for each letter. Every word is recorded, so the voice stays the same.</p>
       <div class="pv-words">${pictureWords()}</div></section>
     ${met('space') ? `<section><h2>Space</h2>${cards('space', [], (r) => itemLabel('space', r.item))}</section>` : ''}
+    ${met('sea') ? `<section><h2>The sea <small class="pv-build">Binoculars</small></h2>${cards('sea', [], (r) => itemLabel('sea', r.item))}</section>` : ''}
     <section><h2>Where things are <small class="pv-build">The Reef</small></h2>${cards('position', POSITION_ITEMS, (r) => itemLabel('position', r.item))}</section>
     <section><h2>Syllables <small class="pv-build">The Port, Name Train</small></h2>${cards('syllables', SYLLABLE_ITEMS, (r) => itemLabel('syllables', r.item))}</section>
     <section><h2>Numbers</h2>${cards('numbers', nums)}</section>

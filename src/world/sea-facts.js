@@ -132,7 +132,7 @@ function glow(color, size, opacity = 0.9) {
 /** A place in the box for things that are deep (spread wings, a bowl): pressed flat front to back, it looks the same from the front. */
 const shallow = (box) => { const g = moving(new THREE.Group()); g.position.z = 0.24; g.scale.z = 0.28; box.add(g); return g; };
 
-const shell = (kind, color, trim) => {
+export const shell = (kind, color, trim) => {
   const g = new THREE.Group();
   if (kind === 'fan') { // a scallop, its ribs running to the hinge
     const edge = new THREE.Shape(), R = 0.13, FROM = Math.PI * 0.12, N = 7;
