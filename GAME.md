@@ -27,6 +27,10 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      says one sentence ("Wiatr kręci wiatrakiem.") and a picture shows it happening. A tap on the thing
      or on its picture tells the second fact. The picture leaves by itself, and at once when she sets off. If her
      tap cut off the invitation, Chase says it again after the fact. At night they sleep: a tap gets the sleepy answer.
+     The facts she has heard are kept, so the next day goes on with the other one.
+   - **After a game** one of them stirs by itself, once, when Chase has finished talking: the one she knows least, the
+     nearest first. Chase and Zosia turn to look. Nothing glows and nothing asks for a tap; if she taps it, it tells
+     her what she saw. Once a session, a rescued kitten trots over to be petted instead.
    - **A tap that hits nothing** opens a flower in the grass (seven at most: then the first one moves), makes rings on
      the sea, or puffs a little dust on a road or the sand. No pop and no sparkles.
    - For the parent: an egg hatches after about two weeks, a caterpillar takes weeks to become a butterfly, an apple

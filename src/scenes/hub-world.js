@@ -34,10 +34,10 @@ const ROAD_CONES = [[-2.9, 0.4], [2.9, 0.4], [-3.8, -0.4], [3.8, -0.4]]; // eith
 /**
  * Add everything the world state says is there. unseen: reward ids to reveal now.
  * places: the place groups ({ stones, counting, … }); houses: the island's houses.
- * Returns the lines to say about what's new (empty when nothing is) and objects the micro rewards use.
+ * Returns the lines to say about what's new (empty when nothing is) and what the hub may call later: the kittens, and visit().
  */
 export function addWorld(hub, world, unseen = [], { places, houses = [] }) {
-  const objs = { kittens: [], train: null }; // for micro rewards
+  const objs = { kittens: [] };
   const s = hub.scene;
   const fresh = (type) => unseen.filter((id) => rewardType(id) === type).length;
   const reveal = []; // objects to pop in, in order
@@ -55,7 +55,7 @@ export function addWorld(hub, world, unseen = [], { places, houses = [] }) {
       const walk = Math.max(0, Math.sin(t * 0.35 + phase));
       const a = t * 0.5 * walk + phase;
       there.set(home.x + Math.cos(a) * 0.6, 0.06, home.z + Math.sin(a) * 0.45);
-      const goal = k.userData.visit || there; // (a micro reward can call it over to the cruiser)
+      const goal = k.userData.visit || there; // (after a game one comes over to the cruiser)
       const d = Math.hypot(goal.x - k.position.x, goal.z - k.position.z);
       if (d > 0.05 && (k.userData.visit || d > 0.3)) {
         // trot there (and back home afterwards)
@@ -69,9 +69,23 @@ export function addWorld(hub, world, unseen = [], { places, houses = [] }) {
       k.position.z = there.z;
       if (walk > 0.05) k.rotation.y = -a; // facing the way it goes (roughly)
     };
-    hub.tappable(k, () => { sfx.meow(); hop(k, 0.6); hub.micro?.active() && hub.micro.onKitten?.(k); });
+    hub.tappable(k, () => {
+      sfx.meow();
+      hop(k, 0.6);
+      if (k.userData.visit) hub.pup.userData.setHappy(2); // (petted beside the cruiser: Chase likes it too)
+    });
     revealIfNew('kitten', i, world.rescuedKittens, k);
   });
+
+  /** The nearest kitten comes over to the cruiser to be petted, and trots home after a while. Returns where. */
+  objs.visit = () => {
+    const by = new THREE.Vector3(-2.7, 0.06, 1.8); // on the kittens' side
+    const k = kittens.reduce((a, b) => (a.position.distanceTo(by) <= b.position.distanceTo(by) ? a : b));
+    k.userData.visit = by;
+    sfx.meow();
+    setTimeout(() => { k.userData.visit = null; }, 9000);
+    return by;
+  };
 
   // --- the bridge over the River (part of the River's place, so it faces the camera with it) ---
   if (world.bridgeBuilt && places.stones) {
@@ -106,8 +120,7 @@ export function addWorld(hub, world, unseen = [], { places, houses = [] }) {
       train.rotation.y = -(a + Math.PI / 2); // engine (+X) along the track
     };
     s.add(train);
-    objs.train = train;
-    hub.tappable(train, () => { if (!(hub.micro?.active() && hub.micro.onTrain?.())) sfx.toot(); hop(train, 0.4); });
+    hub.tappable(train, () => { sfx.toot(); hop(train, 0.4); });
     if (fresh('train')) { reveal.push(train); setTimeout(() => sfx.toot(), 900); }
   }
 

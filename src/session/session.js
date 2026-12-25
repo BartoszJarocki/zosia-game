@@ -16,9 +16,8 @@ let current = null;
 /**
  * Developer overrides (tests, #parent dev tools):
  *   suggest  a place to suggest next instead of the director's pick
- *   micro    a micro reward type to play next ('BUBBLES'…) instead of a random one
  */
-export const dev = { suggest: null, micro: null, suggestOnce: null };
+export const dev = { suggest: null, suggestOnce: null };
 
 /** A new session (the start button). */
 export function startSession(now = Date.now()) {

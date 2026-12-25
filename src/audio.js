@@ -113,7 +113,6 @@ export const sfx = {
   chirp: () => [[2600, 3400, 0], [2900, 3700, 0.16], [2500, 3300, 0.36]].forEach(([from, to, when]) => tone(from, 0.09, { type: 'sine', vol: 0.09, to, when })),
   bubble: () => { const f = 700 + Math.random() * 500; tone(f, 0.09, { vol: 0.16, to: f * 1.8 }); },
   whistle: () => { tone(880, 0.25, { type: 'sine', vol: 0.12, to: 1175 }); tone(1175, 0.55, { type: 'sine', vol: 0.12, when: 0.25, to: 1100 }); noise(0.7, { vol: 0.05, freq: 3000 }); },
-  jingle: () => [659, 784, 880, 784, 659, 784, 988, 1046].forEach((f, i) => tone(f, 0.13, { type: 'triangle', vol: 0.12, when: i * 0.15 })),
   fanfare: () => [523, 659, 784, 1046, 784, 1046].forEach((f, i) =>
     tone(f, i === 5 ? 0.6 : 0.16, { type: 'square', vol: 0.07, when: i * 0.14 })),
 };

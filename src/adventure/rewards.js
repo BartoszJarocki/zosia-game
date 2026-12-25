@@ -25,6 +25,14 @@ export function completeEvent(id) {
   saveProgress();
 }
 
+/** She heard a fact about one of the island's living things ('cloud'…). Returns how many she had heard before. */
+export function noteTold(kind) {
+  const { told } = getWorld(), before = told[kind] || 0;
+  told[kind] = before + 1;
+  saveProgress();
+  return before;
+}
+
 /** Rewards the hub hasn't shown yet (and forget them: they are being shown now). */
 export function takeUnseen() {
   const w = getWorld();
