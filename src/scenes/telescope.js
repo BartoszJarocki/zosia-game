@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { hop, animate, ease, wait } from '../engine.js';
 import { sfx } from '../audio.js';
 import * as ui from '../ui.js';
-import { T, SPACE_FACTS } from '../lang/pl.js';
-import { itemsFor, questionFor, roadOf, visitQuestion } from '../levels/telescope.js';
+import { LOOK_LINES } from '../lang/pl.js';
+import { SPACE_QUIZ, itemsFor, questionFor, roadOf, visitQuestion } from '../levels/telescope.js';
 import { getSession } from '../session/session.js';
 import { glyphTexture } from '../textures.js';
 import { CONFIG } from '../config.js';
@@ -18,11 +18,13 @@ const POSITIONS = {
 };
 const ROAD = { y: 4.5, half: 4.7, size: 0.56, sun: 0.62, below: 0.6 }; // the road from the Sun, along the top of the eyepiece; the choices sit `below` lower
 const HEAR_MS = 300; // after her tap brings the question nothing of it is heard yet: a second finger is no answer
-const radius = (kind, ask) => kind === 'comet' || kind === 'blackhole' ? 1.05 : kind === 'jupiter' && ask === 'feature' ? 2 : 1.35;
 
+/** A game of looking: the Telescope, and with another subject the Binoculars (binoculars.js). */
 export class TelescopeMission extends Mission {
-  constructor(game) {
-    super(game, 'telescope');
+  constructor(game, kind = 'telescope', quiz = SPACE_QUIZ) {
+    super(game, kind);
+    this.quiz = quiz;
+    this.words = LOOK_LINES[kind];
     this.at = 'earth';
     this.view = { pos: new THREE.Vector3(0, 0, 22), look: new THREE.Vector3(), minWidth: 16.4 };
     this.post = { tilt: 0, ao: false };
@@ -36,6 +38,15 @@ export class TelescopeMission extends Mission {
   }
 
   build() {
+    this.addBackdrop();
+    this.onUpdate((dt, t) => {
+      for (const obj of this.choices) {
+        if (!obj.userData.hopping) obj.position.y = obj.userData.y + Math.sin(t * 1.2 + obj.userData.phase) * 0.08;
+      }
+    });
+  }
+
+  addBackdrop() {
     this.scene.background = new THREE.Color('#0a0e26');
     this.scene.add(new THREE.HemisphereLight('#f1eaff', '#7562a8', 2));
     const light = new THREE.DirectionalLight('#fff1dc', 2.2);
@@ -51,16 +62,17 @@ export class TelescopeMission extends Mission {
       rim.position.z = -2.5;
       this.scene.add(rim);
     }
-    this.onUpdate((dt, t) => {
-      for (const obj of this.choices) {
-        if (!obj.userData.hopping) obj.position.y = obj.userData.y + Math.sin(t * 1.2 + obj.userData.phase) * 0.08;
-      }
-    });
   }
+
+  /** What she looks at, one unit in radius. */
+  model(kind) { return makeSpacePlace(kind, new THREE.Quaternion(), 1); }
+
+  /** How big it floats among the choices. */
+  radius(kind, ask) { return kind === 'comet' || kind === 'blackhole' ? 1.05 : kind === 'jupiter' && ask === 'feature' ? 2 : 1.35; }
 
   place(kind, r) {
     if (!this.models.has(kind)) {
-      const model = makeSpacePlace(kind, new THREE.Quaternion(), 1);
+      const model = this.model(kind);
       model.userData = {};
       this.models.set(kind, model);
     }
@@ -101,7 +113,7 @@ export class TelescopeMission extends Mission {
       obj.userData = { dynamic: true, tapHeight: 0, road: kind };
       this.tappable(obj, () => {
         hop(obj, 0.3, 400);
-        const name = SPACE_FACTS[kind].slice(0, 1);
+        const name = this.words.called(kind);
         if (!this.aid || !(this.telling || this.speaking)) return this.say(name);
         this.fact = name; // (her tap cut the fact or the question: the name goes first, then the question)
         this.ask(this.prompt);
@@ -137,12 +149,12 @@ export class TelescopeMission extends Mission {
     };
   }
 
-  doneLine() { return T.telescopeDone(); }
+  doneLine() { return this.words.done(); }
 
-  /** A fact about the place in its turn (T.telescopeFact). Its start is noted here; ask() notes that she heard it. */
+  /** A fact about the place in its turn (T.telescopeFact, T.binocularsFact). Its start is noted here; ask() notes that she heard it. */
   factAbout(kind, next) {
     const session = getSession(), begun = (session.begun ||= []);
-    const fact = T.telescopeFact(kind, next, session.told, begun);
+    const fact = this.words.fact(kind, next, session.told, begun);
     for (const line of fact) {
       if (begun.includes(line)) begun.splice(begun.indexOf(line), 1);
       begun.push(line);
@@ -196,23 +208,22 @@ export class TelescopeMission extends Mission {
       const session = getSession();
       // (easyMix: she seems tired, so nothing about visits, which may be new to her)
       const recall = r === this.rounds - 1 && !this.easyMix
-        ? visitQuestion(this.L, session.visited, session.asked, Math.random, this.found) : null;
+        ? visitQuestion(this.L, session.visited, session.asked, Math.random, this.found, this.quiz) : null;
       const ask = recall?.ask ?? this.L.ask;
-      const skill = ask === 'order' ? 'sequence' : 'space';
-      const q = recall ?? questionFor(this.L, this.pick(skill, itemsFor(this.L)));
+      const skill = ask === 'order' ? 'sequence' : this.quiz.skill;
+      const q = recall ?? questionFor(this.L, this.pick(skill, itemsFor(this.L)), Math.random, this.quiz);
       (session.asked ||= {})[q.target] = true;
       this.last = q.target;
       const onlyWords = ask === 'name' || ask === 'feature'; // (no picture or road shows what is asked)
       // (a name question says the name itself, and a picture shows it: only the other two can be given away)
       this.fact = this.found && this.factAbout(this.found, ask === 'feature' || ask === 'order' ? q.target : null);
       let solved = false, lastWrong = null;
-      const prompt = ask === 'match' ? T.telescopeMatch() : ask === 'feature' ? T.telescopeFeature(q.target)
-        : ask === 'order' ? T.telescopeOrder(q.after) : T.telescopeName(q.target);
+      const prompt = ask === 'match' ? this.words.match() : ask === 'order' ? this.words.order(q.after) : this.words[ask](q.target);
       const shown = ask === 'match' ? this.place(q.target, 1.6) : null;
       if (shown) shown.position.set(0, q.options.length > 2 ? 4.4 : 3.4, 0);
       const road = ask === 'order' ? this.drawRoad(q.target) : null;
       this.choices = q.options.map((kind, i) => {
-        const obj = this.place(kind, radius(kind, ask));
+        const obj = this.place(kind, this.radius(kind, ask));
         const [x, row] = POSITIONS[q.options.length][i];
         const y = row - (ask === 'match' && q.options.length > 2 ? 1.1 : 0) - (road ? ROAD.below : 0);
         obj.position.set(x, y, 0);
@@ -226,7 +237,7 @@ export class TelescopeMission extends Mission {
           const cut = this.telling;
           if (kind !== q.target) {
             lastWrong = obj;
-            this.wrong(kind, { obj, said: SPACE_FACTS[kind].slice(0, 1) });
+            this.wrong(kind, { obj, said: this.words.called(kind) });
             if (cut) this.learn.promptStarted(); // (the question is said for the first time, after the name)
             return;
           }
@@ -236,7 +247,7 @@ export class TelescopeMission extends Mission {
           this.choices.forEach((choice) => this.untap(choice));
           sfx.good();
           this.success(obj.position.clone(), { big: true });
-          await Promise.all([road ? road.fill(obj) : hop(obj, 0.5, 600), this.say(T.telescopeRight(kind))]);
+          await Promise.all([road ? road.fill(obj) : hop(obj, 0.5, 600), this.say(this.words.right(kind))]);
           if (!this.alive) return;
           this.found = kind;
           this.choices.forEach((choice) => choice.removeFromParent());
@@ -260,7 +271,7 @@ export class TelescopeMission extends Mission {
         simplify: () => this.removeOption(lastWrong?.parent ? lastWrong : this.choices.find((obj) => obj !== right && obj.parent)),
         reveal: () => this.hint(right, () => solved),
       }, { options: q.options.length });
-      this.ask(r === 0 ? [...this.opening(T.telescopeStart()), ...prompt] : prompt);
+      this.ask(r === 0 ? [...this.opening(this.words.start()), ...prompt] : prompt);
     });
   }
 

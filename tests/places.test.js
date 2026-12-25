@@ -16,8 +16,8 @@ const ISLAND_GAMES = [
 const md = readFileSync(new URL('../GAME.md', import.meta.url), 'utf8');
 const { levels, missions, errors } = parseGame(md, { childName: CONFIG.childName });
 
-test('the island, space and sea have all twenty-five games in badge order', () => {
-  assert.deepEqual(GAMES, [...ISLAND_GAMES, 'mercury', 'venus', 'moon', 'mars', 'jupiter', 'saturn', 'pluto', 'blackhole', 'comet', 'stars', 'telescope', 'shallows', 'lighthouse', 'reef', 'port']);
+test('the island, space and sea have all twenty-six games in badge order', () => {
+  assert.deepEqual(GAMES, [...ISLAND_GAMES, 'mercury', 'venus', 'moon', 'mars', 'jupiter', 'saturn', 'pluto', 'blackhole', 'comet', 'stars', 'telescope', 'shallows', 'lighthouse', 'reef', 'port', 'binoculars']);
   assert.deepEqual(GAMES.filter((kind) => PLACES[kind].area === 'island'), ISLAND_GAMES);
   const games = placesIn('island').filter((kind) => PLACES[kind].game);
   assert.deepEqual(games.sort(), [...ISLAND_GAMES].sort());
@@ -41,7 +41,7 @@ test('every place has an area, game flag and domain; games also require badges',
 });
 
 test('every game has a schema, easier settings, text and level rows', () => {
-  assert.equal(GAMES.length, 25);
+  assert.equal(GAMES.length, 26);
   assert.deepEqual(errors, []);
   for (const kind of GAMES) {
     assert.ok(Object.keys(SCHEMA[kind]).length > 0, `${kind}: schema`);
@@ -93,7 +93,8 @@ test('the rocket connects the island to four look-only places and eleven space g
   assert.deepEqual(PLACES.reef, { area: 'sea', game: true, domain: 'letters', badge: { label: '🦀', color: '#14b8a6' } });
   assert.deepEqual(PLACES.port, { area: 'sea', game: true, domain: 'letters', badge: { label: '📯', color: '#7c3aed' } });
   assert.deepEqual(placesIn('island'), [...ISLAND_GAMES, 'rocket', 'harbour']);
-  assert.deepEqual(placesIn('sea'), ['island', 'buoy', 'shallows', 'seal', 'lighthouse', 'gulls', 'reef', 'port']);
+  assert.deepEqual(placesIn('sea'), ['island', 'buoy', 'shallows', 'seal', 'lighthouse', 'gulls', 'reef', 'port', 'binoculars']);
+  assert.deepEqual(PLACES.binoculars, { area: 'sea', game: true, domain: 'sea', stop: false, badge: { label: '👀', color: '#0f766e' } });
 });
 
 test('every game has a scene in the mission registry; only island places need island layouts', () => {

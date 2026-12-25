@@ -2,6 +2,8 @@
 // every stop (visit, reaction, back), then home through the island. Saves a screenshot of each beat and prints
 // what it measured (the harbour's and every stop's tap size, the map's draw calls, page errors).
 // usage: BASE=http://localhost:4181 OUTDIR=sea-trip node sea-trip.mjs [width] [height] [quality]
+// GL=gpu uses the real GPU (much quicker).
+// STOPS=buoy,reef takes only those stops (island: the way home; binoculars: their button), so that parts can run side by side.
 import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -12,12 +14,14 @@ const OUT = new URL(`./${process.env.OUTDIR || 'sea-trip'}/${w}x${h}/`, import.m
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://localhost:4181';
 
-const browser = await launch({ gl: 'software', autoplay: true });
+const browser = await launch({ gl: process.env.GL || 'software', autoplay: true });
 const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 const errors = [], logs = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => logs.push(m.text()));
 const report = { failures: [], errors, harbour: {}, horn: {}, stops: {}, games: [], calls: [] };
+const ONLY = process.env.STOPS?.split(',');
+const wanted = (kind) => !ONLY || ONLY.includes(kind);
 const GAME_STOPS = new Set(['lighthouse', 'shallows', 'reef', 'port']);
 let n = 0;
 const snap = async (name) => { const f = `${String(++n).padStart(2, '0')}-${name}.png`; for (let i = 0; i < 3; i++) { try { await page.screenshot({ path: OUT + f, timeout: 20000 }); break; } catch { await page.waitForTimeout(500); } } }; // (a slow software GPU can miss one capture; the trip goes on)
@@ -72,7 +76,7 @@ for (const s of stops) {
   if (s.x - s.r < 0 || s.y - s.r < 0 || s.x + s.r > +w || s.y + s.r > +h) fail(`${s.kind} is not fully on screen`);
 }
 
-for (const { kind } of stops.filter((s) => s.kind !== 'island')) {
+for (const { kind } of stops.filter((s) => s.kind !== 'island' && wanted(s.kind))) {
   const target = (await st(() => window.__pup.getStage().stopsOnScreen())).find((x) => x.kind === kind);
   await page.mouse.click(target.x, target.y);
   if (!(await until((k) => { const g = window.__pup.getStage(); return g.state === 'visiting' && g.visiting === k && document.querySelector('.space-back'); }, kind, 60000))) { fail(`${kind}: never arrived`); continue; }
@@ -100,9 +104,27 @@ for (const { kind } of stops.filter((s) => s.kind !== 'island')) {
   await page.waitForTimeout(500);
 }
 
-const island = (await st(() => window.__pup.getStage().stopsOnScreen())).find((x) => x.kind === 'island');
-if (!island) fail('no island stop on the bay map');
-else {
+// the binoculars on the map open their game; leaving it brings her back to the map
+if (wanted('binoculars')) {
+  const button = await press('.space-telescope');
+  if (!button) fail('no binoculars button on the bay map');
+  else {
+    report.binoculars = `${Math.round(button.width)}x${Math.round(button.height)}px`;
+    if (Math.min(button.width, button.height) < 70) fail(`the binoculars button is ${report.binoculars}, under 70`);
+    for (const s of stops) if (Math.hypot(Math.max(button.x - s.x, 0, s.x - button.x - button.width), Math.max(button.y - s.y, 0, s.y - button.y - button.height)) < s.r) fail(`the binoculars button covers ${s.kind}`);
+    if (!(await until(() => window.__pup.getStage().kind === 'binoculars', null, 60000))) fail('the binoculars button did not open the game');
+    else {
+      await page.waitForTimeout(1200);
+      await snap('binoculars');
+      await st(() => window.__pup.game.home());
+      if (!(await until(() => { const g = window.__pup.getStage(); return g?.kind === 'sea-map' && g.state === 'waiting'; }, null, 120000))) fail('leaving the binoculars did not bring her back to the bay map');
+    }
+  }
+}
+
+const island = wanted('island') && (await st(() => window.__pup.getStage().stopsOnScreen())).find((x) => x.kind === 'island');
+if (island === undefined) fail('no island stop on the bay map');
+else if (island) {
   const invited = await st(() => window.__pup.getStage().suggested === 'island'); // (then the boat goes straight home)
   await page.mouse.click(island.x, island.y);
   if (!invited) {
@@ -116,6 +138,6 @@ else {
 }
 
 writeFileSync(`${OUT}report.json`, JSON.stringify(report, null, 1));
-console.log(JSON.stringify({ viewport: `${w}x${h}`, harbour: report.harbour, horn: report.horn, stops: Object.fromEntries(Object.entries(report.stops).map(([k, s]) => [k, `${s.d}px`])), games: report.games, calls: report.calls, errors, failures: report.failures }, null, 1));
+console.log(JSON.stringify({ viewport: `${w}x${h}`, harbour: report.harbour, horn: report.horn, binoculars: report.binoculars, stops: Object.fromEntries(Object.entries(report.stops).map(([k, s]) => [k, `${s.d}px`])), games: report.games, calls: report.calls, errors, failures: report.failures }, null, 1));
 await browser.close();
 process.exit(report.failures.length || errors.length ? 1 : 0);

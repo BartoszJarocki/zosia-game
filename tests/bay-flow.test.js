@@ -70,7 +70,7 @@ test('the bay keeps every stop on screen, clear of each other, with no shadows a
   const s = new Bay({});
   s.enter(); s.collect(); optimizeScene(s.scene);
   assert.equal(s.state, 'waiting');
-  assert.match(s.suggested, /^(shallows|lighthouse|reef|port)$/);
+  assert.match(s.suggested, /^(shallows|lighthouse|reef|port|binoculars)$/);
   assert.equal(globalThis.__checks, 1);
   let shadow = 0, pointLight = 0;
   s.scene.traverse((o) => { if (o.castShadow || o.receiveShadow) shadow++; if (o.isPointLight) pointLight++; });

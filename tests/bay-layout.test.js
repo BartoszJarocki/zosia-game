@@ -17,7 +17,7 @@ const SEA_STOPS = ['island', 'buoy', 'shallows', 'seal', 'lighthouse', 'gulls', 
 
 test('the harbour is the island way to the sea, and the bay has its eight stops', () => {
   assert.deepEqual(PLACES.harbour, { area: 'island', game: false, domain: 'sea', leadsTo: 'sea' });
-  assert.deepEqual(placesIn('sea'), SEA_STOPS);
+  assert.deepEqual(placesIn('sea').filter((kind) => PLACES[kind].stop !== false), SEA_STOPS);
   for (const kind of SEA_STOPS.filter((k) => !['lighthouse', 'shallows', 'reef', 'port'].includes(k))) assert.deepEqual(PLACES[kind], { area: 'sea', game: false, domain: 'sea' });
   assert.deepEqual(PLACES.shallows, { area: 'sea', game: true, domain: 'shapes', badge: { label: '🦆', color: '#f59e0b' } });
   assert.deepEqual(PLACES.lighthouse, { area: 'sea', game: true, domain: 'numbers', badge: { label: '💡', color: '#0ea5e9' } });

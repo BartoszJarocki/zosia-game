@@ -822,12 +822,12 @@ test('telescope is suggested as a space game, but is never a road stop', () => {
   const starts = [];
   const map = new Space({ startMission(kind) { starts.push(kind); } }, { at: 'saturn' });
   const index = map.routeIndex;
-  map.openTelescope();
+  map.openScope('telescope');
   assert.deepEqual(starts, ['telescope']);
   assert.equal(map.routeIndex, index);
   assert.equal(map.at, 'saturn');
   map.state = 'flying';
-  map.openTelescope();
+  map.openScope('telescope');
   assert.deepEqual(starts, ['telescope']);
 });
 

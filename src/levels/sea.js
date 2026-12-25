@@ -1,4 +1,4 @@
-import { placesIn } from '../places.js';
+import { PLACES, placesIn } from '../places.js';
 
 // The bay: one loop from the island's harbour round to the port, sailed counter-clockwise on a ring so the stops can be
 // big on an iPad held either way.
@@ -17,7 +17,7 @@ export const BAY_LAYOUT = {
   port: { at: [-15.5, 0, 0], r: 3.6, height: 3.3 },
 };
 
-export function checkLayout(kinds = placesIn('sea'), layout = BAY_LAYOUT) {
+export function checkLayout(kinds = placesIn('sea').filter((kind) => PLACES[kind].stop !== false), layout = BAY_LAYOUT) {
   for (const kind of kinds) {
     if (!layout[kind]) throw new Error(`Missing sea layout for ${kind}`);
   }

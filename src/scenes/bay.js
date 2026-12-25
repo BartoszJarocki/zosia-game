@@ -5,7 +5,7 @@ import { makeGirl, makePup } from '../characters.js';
 import { paintWhole } from '../fx/optimize.js';
 import { makeBush, makeCloud, makeHills, makeTree } from '../world/nature.js';
 import { makeWater } from '../world/water.js';
-import { makeChannelBuoy, makeCrab, makeGull, makeLittleBoat, makeSeal as sealModel } from '../world/sea-life.js';
+import { makeChannelBuoy, makeCrab, makeGull, makeLittleBoat, makeSeal as sealModel, makeTower } from '../world/sea-life.js';
 import { FRAME, SEA_SHOWS } from '../world/sea-facts.js';
 import { say, sfx, hush, unlockAudio } from '../audio.js';
 import { SEA_LINES, SEA_TO, SEA_INVITE, SEA_FACTS, SEA_NAMES } from '../lang/pl.js';
@@ -190,20 +190,8 @@ function makeSeal(r) {
 }
 
 function makeLighthouse(r) {
-  const g = new THREE.Group();
+  const g = makeTower(r);
   g.add(patch(r, '#bae6fd'));
-  const base = new THREE.Group();
-  base.add(mesh(new THREE.SphereGeometry(r * 0.85, 20, 14), mat('#a8a29e', { roughness: 0.95 }), { y: 0.12, s: [1.18, 0.55, 1], shadow: false }));
-  base.add(mesh(new THREE.CylinderGeometry(r * 0.28, r * 0.41, r * 1.95, 20), mat('#f8fafc', { roughness: 0.7 }), { y: r * 1.02, shadow: false }));
-  g.add(base);
-  const bands = new THREE.Group();
-  for (const y of [0.5, 1.05, 1.6]) bands.add(mesh(new THREE.CylinderGeometry(r * (0.36 - y * 0.045), r * (0.4 - y * 0.045), r * 0.23, 20), mat('#ef4444'), { y: r * y, shadow: false }));
-  g.add(bands);
-  g.add(mesh(new THREE.CylinderGeometry(r * 0.4, r * 0.4, r * 0.1, 20), mat('#475569'), { y: r * 2.05, shadow: false }));
-  const lamp = mesh(new THREE.CylinderGeometry(r * 0.27, r * 0.27, r * 0.4, 18), new THREE.MeshStandardMaterial({ color: '#fff4c0', emissive: '#ffd84a', emissiveIntensity: 2.5, roughness: 0.4 }), { y: r * 2.3, shadow: false });
-  g.add(lamp);
-  bands.add(mesh(new THREE.ConeGeometry(r * 0.36, r * 0.33, 18), mat('#ef4444'), { y: r * 2.65, shadow: false }));
-  g.userData.lamp = lamp;
   return g;
 }
 
@@ -530,6 +518,7 @@ export class Bay extends AreaMap {
     const stop = this.visiting, nextStop = stop && (this.order[this.order.indexOf(stop) + 1] ?? null);
     this.hud = spaceHud({
       area: 'sea', stop, name: SEA_NAMES[stop], lines: SEA_FACTS[stop], next: nextStop && { label: SEA_TO[nextStop], icon: 'boat' }, visiting: !!stop,
+      suggested: this.suggested === 'binoculars', onScope: () => this.openScope('binoculars'), scope: { label: 'Lornetka', icon: 'binoculars' },
       onHome: () => this.returnHome(), onBack: () => this.backToMap(),
       ...this.cardButtons(stop, nextStop),
     });

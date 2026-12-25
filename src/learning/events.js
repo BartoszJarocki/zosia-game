@@ -15,6 +15,7 @@ export const SKILLS = Object.freeze([
   'shape', 'pattern', 'sorting', // the Garage: find a shape · what comes next in a row · sort by colour or size
   'wordVisual',   // find a whole word she can see (Name Train: "Który pociąg jest Zosi?")
   'space',        // recognise a place in space: the Sun, the Moon, the planets, a comet, the black hole
+  'sea',          // recognise a thing at sea: a buoy, a seal, a crab, a lighthouse
   'position',     // on, under, in, next to: where something is
   'syllables',    // split a word into syllables: one toot per syllable
   'syllableVisual', // Name Train syllables: put a syllable where the word, shown in pieces, has it

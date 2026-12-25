@@ -38,6 +38,7 @@ export const EASIER = {
   stars: (s) => ({ ...s, order: 'up', labels: 'both', stars: [s.stars[0], s.stars[0]], rounds: 1 }), // one smaller picture, counted up
   mercury: (s) => ({ ...s, show: 'stay', labels: 'both', choices: Math.max(2, s.choices - 1) }),
   telescope: gentlerTelescope,
+  binoculars: gentlerTelescope,
   jupiter: (s) => ({ ...s, pattern: 'AB', bigger: 'big', foil: false }), // (the row's two colours only: no pot that is not in it)
   blackhole: (s) => ({ ...s, auto: true, slots: true, away: [s.away[0], Math.max(s.away[0], s.away[1] - 1)], fall: [s.fall[0], Math.max(s.fall[0], s.fall[1] - 1)] }), // (smaller numbers too: level 1 has auto and slots already)
   saturn: (s) => (s.sort === 'both' ? { ...s, sort: 'kind' } : { ...s, named: true, sizes: 'same', pieces: s.named ? Math.max(2, s.pieces - 2) : s.pieces }), // (named already: fewer pieces)

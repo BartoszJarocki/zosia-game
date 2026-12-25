@@ -392,6 +392,7 @@ svg { display: block; }
   background: #fff0c9; border: 5px solid #d6a653;
 }
 .space-telescope svg { width: 82px; height: 82px; }
+.in-sea .space-telescope { background: #e4f9ff; border-color: #6cc6de; }
 .space-telescope.suggested { animation: telescopeInvite 2s ease-in-out infinite; }
 @keyframes telescopeInvite { 50% { transform: scale(1.08); border-color: #fff7ad; } }
 

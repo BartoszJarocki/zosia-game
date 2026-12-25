@@ -11,9 +11,18 @@ const EXCLUDE = {
 };
 const SMALL = ['mercury', 'mars', 'moon', 'pluto'];
 
-export function distractors(level, target) {
-  return level.pool.filter((kind) => kind !== target && (level.ask !== 'feature'
-    || (target === 'jupiter' ? SMALL.includes(kind) : !EXCLUDE[target]?.includes(kind))));
+/**
+ * What a game of looking is about: the Telescope here, the Binoculars in binoculars.js. skill: what an answer records ·
+ * places: all it can ask about · features: those with a question of their own · foil(target, kind): kind can stand
+ * beside target where its feature is asked · stopsOf(kind): the stops of the map where she meets it.
+ */
+export const SPACE_QUIZ = {
+  skill: 'space', places: SPACE_PLACES, features: FEATURES, stopsOf: (kind) => [kind],
+  foil: (target, kind) => (target === 'jupiter' ? SMALL.includes(kind) : !EXCLUDE[target]?.includes(kind)),
+};
+
+export function distractors(level, target, quiz = SPACE_QUIZ) {
+  return level.pool.filter((kind) => kind !== target && (level.ask !== 'feature' || quiz.foil(target, kind)));
 }
 
 export function itemsFor(level) {
@@ -25,7 +34,7 @@ export function itemsFor(level) {
 /** The road an order round draws: the Sun, then the level's planets in the order they lie from it. */
 export const roadOf = (level) => ['sun', ...PLANETS.filter((kind) => level.pool.includes(kind))];
 
-export function questionFor(level, item, rng = Math.random) {
+export function questionFor(level, item, rng = Math.random, quiz = SPACE_QUIZ) {
   const after = level.ask === 'order' ? item.slice('space:'.length) : null;
   const target = after ? PLANETS[PLANETS.indexOf(after) + 1] : item;
   const shuffled = (items) => {
@@ -36,8 +45,8 @@ export function questionFor(level, item, rng = Math.random) {
     }
     return out;
   };
-  const options = shuffled([target, ...shuffled(distractors(level, target)).slice(0, level.choices - 1)]);
-  return { skill: after ? 'sequence' : 'space', item, target, after, options };
+  const options = shuffled([target, ...shuffled(distractors(level, target, quiz)).slice(0, level.choices - 1)]);
+  return { skill: after ? 'sequence' : quiz.skill, item, target, after, options };
 }
 
 /**
@@ -46,14 +55,14 @@ export function questionFor(level, item, rng = Math.random) {
  * run. Never about just, the place she has this moment answered. null (ask as usual) with no other visit, and where the
  * run only matches pictures.
  */
-export function visitQuestion(level, visited = {}, asked = {}, rng = Math.random, just = null) {
+export function visitQuestion(level, visited = {}, asked = {}, rng = Math.random, just = null, quiz = SPACE_QUIZ) {
   if (level.ask === 'match') return null;
-  const been = SPACE_PLACES.filter((kind) => visited[kind] && kind !== just);
+  const been = quiz.places.filter((kind) => quiz.stopsOf(kind).some((stop) => visited[stop]) && kind !== just);
   if (!been.length) return null;
   const fresh = been.filter((kind) => !asked[kind]);
   const from = fresh.length ? fresh : been;
   const target = from[Math.floor(rng() * from.length)];
-  const special = !level.assist && FEATURES.includes(target) && distractors({ ...level, ask: 'feature' }, target).length >= level.choices - 1;
+  const special = !level.assist && quiz.features.includes(target) && distractors({ ...level, ask: 'feature' }, target, quiz).length >= level.choices - 1;
   const ask = special ? 'feature' : 'name';
-  return { ...questionFor({ ...level, ask }, target, rng), ask };
+  return { ...questionFor({ ...level, ask }, target, rng, quiz), ask };
 }

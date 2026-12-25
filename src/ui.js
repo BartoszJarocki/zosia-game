@@ -35,6 +35,7 @@ export const ICON = {
     <path d="M55 17V6L88 26L59 51L57 37A19 19 0 1 0 69 60C72 47 93 50 89 65A40 40 0 1 1 55 17Z" fill="#369cef" stroke="#224b94" stroke-width="5"/>
     <path d="M18 45Q28 21 59 23M61 15L74 23" fill="none" stroke="#98eaff" stroke-width="5"/>
   </svg>`,
+  binoculars: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M42 40h16v22H42z" fill="#0b4f6c"/><path d="M22 22h18l6 22v36a18 18 0 0 1-36 0z" fill="#1583a8" stroke="#0b4f6c" stroke-width="4" stroke-linejoin="round"/><path d="M78 22H60l-6 22v36a18 18 0 0 0 36 0z" fill="#1583a8" stroke="#0b4f6c" stroke-width="4" stroke-linejoin="round"/><rect x="20" y="13" width="22" height="11" rx="4" fill="#f6c04d"/><rect x="58" y="13" width="22" height="11" rx="4" fill="#f6c04d"/><circle cx="28" cy="79" r="12" fill="#bff0ff"/><circle cx="72" cy="79" r="12" fill="#bff0ff"/><path d="M22 76a7 7 0 0 1 6-5M66 76a7 7 0 0 1 6-5" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>',
   telescope: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 52 L30 88 M50 52 L72 88 M50 52 V88" fill="none" stroke="#805228" stroke-width="6" stroke-linecap="round"/><g transform="rotate(-28 50 40)"><rect x="18" y="31" width="58" height="23" rx="5" fill="#d6a653" stroke="#85582d" stroke-width="3"/><path d="M28 34 H68" stroke="#ffe6a6" stroke-width="5" stroke-linecap="round"/><rect x="70" y="27" width="12" height="31" rx="4" fill="#f3d28b" stroke="#85582d" stroke-width="3"/><rect x="10" y="35" width="12" height="15" rx="3" fill="#8b643c"/><path d="M79 32 V52" stroke="#a8e5ee" stroke-width="4" stroke-linecap="round"/></g></svg>',
   speaker: `<svg viewBox="0 0 100 100" stroke="#245594" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M14 37H30L53 17V83L30 63H14Q9 63 9 58V42Q9 37 14 37Z" fill="#5bb5ef"/>
@@ -327,13 +328,13 @@ function visitCard(hud, { stop, name = spaceName(stop), lines = SPACE_FACTS[stop
 }
 
 export function spaceHud(options) {
-  const { onHome, onBack, onTelescope, visiting, suggested, backIcon = '🚀', stop, area = 'space' } = options;
+  const { onHome, onBack, onScope, scope, visiting, suggested, backIcon = '🚀', stop, area = 'space' } = options;
   clear();
   const hud = el(`<div class="space-hud in-${area}">
     <div class="topbar"><button class="round-btn space-home hold" aria-label="Do domu (przytrzymaj)">${ICON.home}${RING}</button>
     <button class="round-btn space-parent hold" aria-label="${PARENT_HOLD.label}" title="${PARENT_HOLD.label}">${ICON.paw()}${RING}</button></div>
     ${visiting && !stop ? `<button class="round-btn space-back" aria-label="Wróć do mapy">${backIcon}</button>`
-      : !visiting && onTelescope ? `<button class="round-btn space-telescope${suggested ? ' suggested' : ''}" aria-label="Teleskop">${ICON.telescope}</button>` : ''}
+      : !visiting && onScope ? `<button class="round-btn space-telescope${suggested ? ' suggested' : ''}" aria-label="${scope.label}">${ICON[scope.icon]}</button>` : ''}
   </div>`);
   const cancelHome = holdToLeave(hud.querySelector('.space-home'), onHome);
   const cancelParent = holdToLeave(hud.querySelector('.space-parent'), () => onParent?.(), PARENT_HOLD.ms);
@@ -341,7 +342,7 @@ export function spaceHud(options) {
   ui.append(hud);
   if (stop) return visitCard(hud, options);
   if (visiting) press(hud.querySelector('.space-back'), onBack);
-  else if (onTelescope) press(hud.querySelector('.space-telescope'), onTelescope);
+  else if (onScope) press(hud.querySelector('.space-telescope'), onScope);
   if (options.labels) return spaceMap(hud, options);
 }
 

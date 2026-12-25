@@ -426,6 +426,13 @@ export class AreaMap extends Stage {
     if (this.alive) this.game.hub();
   }
 
+  /** The game that is a button on the map and not a stop: the telescope, or the binoculars. */
+  openScope(kind) {
+    if (!this.alive || this.state !== 'waiting' || this.cameraMove) return;
+    hush();
+    this.game.startMission(kind);
+  }
+
   stopsOnScreen() {
     if (!['waiting', 'visiting'].includes(this.state) || this.cameraMove) return [];
     const rect = renderer.domElement.getBoundingClientRect();
