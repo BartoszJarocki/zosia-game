@@ -465,7 +465,7 @@ export class LookoutMission extends Mission {
     const line = atTop ? (all ? T.kittensAllTop() : T.liftAtTop()) : (all ? T.kittensAll() : T.liftTop());
     await Promise.all([say(line), this.ride(this.N, { count: false })]); // (all of it said before the slide line)
     if (!this.alive) return;
-    sfx.siren(2);
+    if (this.finale) sfx.siren(2);
     sfx.ding();
     this.atTop = true; // (finale: the beacon flashes faster)
     this.signs.forEach((s, i) => setTimeout(() => { if (this.alive) { this.glow(i + 1, true); this.pulse(i + 1); } }, i * 90));

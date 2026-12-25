@@ -210,7 +210,7 @@ export class ConesMission extends Mission {
             }));
             cones.forEach((x) => x.removeFromParent());
             if (face.map.userData.lit) face.map.dispose(); // (off the scene now, so dropping it would miss this)
-            await this.drive(r);
+            await this.drive();
             resolve();
           } else {
             lastWrong = c;
@@ -248,11 +248,8 @@ export class ConesMission extends Mission {
     });
   }
 
-  async drive(r) {
+  async drive() {
     if (!this.alive) return;
-    const last = r === this.rounds - 1;
-    this.truck.userData.setFlashing(true);
-    sfx.siren(2);
     sfx.engine();
     this.speed = 0.4;
     const z0 = this.world.position.z;
@@ -262,6 +259,5 @@ export class ConesMission extends Mission {
       if (++puff % 6 === 0 && t < 0.85) dust(this, new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.1, 7), { count: 2, size: 0.3 });
     }, ease.inOut);
     this.speed = 0;
-    this.truck.userData.setFlashing(last);
   }
 }

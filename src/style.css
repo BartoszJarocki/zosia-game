@@ -199,6 +199,7 @@ svg { display: block; }
 .big-badge { position: relative; width: min(30vw, 26vh); perspective: 600px; }
 .big-badge .flip { animation: flipIn 1.2s cubic-bezier(.3,1.4,.5,1) both; filter: drop-shadow(0 4px 0 #793538) drop-shadow(0 10px 12px #462c4359); }
 .big-badge .flip svg { width: 100%; }
+.celebrate.calm .flip { animation: fadeIn .6s both; }
 .actions { display: flex; gap: min(8vw, 60px); }
 .celebrate:is([data-kind="letters"], [data-kind="lookout"]) .big-badge { width: min(27vw, 22vh); }
 .celebrate:is([data-kind="letters"], [data-kind="lookout"]) .actions { margin-top: auto; margin-bottom: 1vh; }

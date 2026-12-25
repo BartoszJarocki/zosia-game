@@ -178,6 +178,21 @@ test('it stirs when she comes back from a game, not when she comes back without 
   again.exit();
 });
 
+test('the siren and the police lights only for a rescue; any other drive has an engine', async () => {
+  const drives = async (pendingEvent, kind) => {
+    const hub = await island(), lights = [];
+    getSession().pendingEvent = pendingEvent;
+    hub.truck.userData.setFlashing = (on) => lights.push(on);
+    await hub.go(kind);
+    hub.exit();
+    return [globalThis.__sounds.filter((s) => s === 'siren' || s === 'engine').join(), lights.some(Boolean)];
+  };
+  assert.deepEqual(await drives(null, 'cones'), ['engine', false]);
+  assert.deepEqual(await drives('lost-kitten', 'letters'), ['siren', true]);
+  assert.deepEqual(await drives('lost-kitten', 'cones'), ['engine', false], 'the story is somewhere else');
+  assert.deepEqual(await drives('lookout-alarm', 'lookout'), ['siren', true]);
+});
+
 test('the sleeping island tells no facts', async () => {
   const hub = await island();
   hub.sleep({ now: true });

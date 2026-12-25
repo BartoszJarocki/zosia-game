@@ -136,24 +136,30 @@ export class Mission extends Stage {
     const { level, gained } = recordMission(this.kind, scoreRun(this.answers));
     const { finale } = missionDone(this.kind); // the session director counts it (the hub suggests what's next)
     onMissionComplete(this.kind, { completions: got[this.kind], finale }); // Adventure Bay changes (shown in the hub)
-    sfx.fanfare();
-    setTimeout(() => { if (this.alive && !this.leaving) sfx.siren(2); }, 900);
-    this.cheer(6);
-    this.pup?.userData.setHappy(8);
-    fireworks(this, this.view.look, { bursts: gained || this.bigFinish ? 9 : 6 });
+    // fanfare, fireworks and confetti mean that she won something: a star, a new badge, the session's finale. Any other
+    // run ends on the place's own ending. The siren belongs to the finale.
+    const badgeNew = got[this.kind] === 1, won = gained > 0 || badgeNew || !!this.bigFinish;
+    if (won) {
+      sfx.fanfare();
+      fireworks(this, this.view.look, { bursts: this.bigFinish ? 9 : 6 });
+    }
+    if (this.bigFinish) setTimeout(() => { if (this.alive && !this.leaving) sfx.siren(2); }, 900);
+    this.cheer(won ? 6 : 2);
+    this.pup?.userData.setHappy(won ? 8 : 3);
     // a line cut by her leaving never ends, so the celebration does not ask its question after she has gone; a line cut by another one still does
-    const talk = say(this.ending({ gained, badgeNew: got[this.kind] === 1 })).then(() => (this.leaving ? new Promise(() => {}) : undefined));
+    const talk = say(this.ending({ gained, badgeNew })).then(() => (this.leaving ? new Promise(() => {}) : undefined));
     ui.celebrate({
       kind: this.kind,
       level,
       total: maxLevel(this.kind),
       gained,
+      won,
       talk, // "Jeszcze raz czy na wyspę?" comes right after the reward line
       onHome: () => this.leaveTo(() => this.game.home()),
       onAgain: () => this.leaveTo(() => this.game.startMission(this.kind)),
     });
     await talk;
-    while (this.alive) {
+    while (this.alive && won) {
       if (this.pup) await hop(this.pup, 0.6, 500);
       if (!this.alive) return;
       await wait(200);

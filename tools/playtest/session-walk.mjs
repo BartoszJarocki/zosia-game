@@ -5,6 +5,8 @@
 // Two things are steered so a script can play them: the hub's suggestion (the director's dev.suggestOnce, so the
 // player knows the mission) and the tired spell (five tired answers added to the session's history, so the real
 // score winds it down). Everything else is taps on what she sees. env: BASE, OUTDIR, W, H, Q
+// PARTS=1 or 2 walks one part only, so the two can run side by side. The last lines count the noise of the walk: bursts
+// of sparkles, fireworks and confetti, sirens, horns and fanfares (needs the dev server: it wraps the game's own functions).
 import { launch } from './browser.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 process.env.TMPDIR ||= `${process.env.HOME}/.cache/pup-patrol-test-tmp`;
@@ -20,6 +22,16 @@ const browser = await launch({ gl: 'gpu', autoplay: true });
 const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.DSF || 1), hasTouch: true });
 const page = await context.newPage();
 const errors = [], notes = [];
+const wanted = (process.env.PARTS || '1,2').split(',');
+for (const [file, names] of [['fx/particles.js', ['sparkle', 'fireworks']], ['ui.js', ['confetti']]]) {
+  await page.route(`**/src/${file}*`, async (route) => {
+    const response = await route.fetch();
+    let body = await response.text();
+    for (const name of names) body = body.replace(`export function ${name}(`, `export function ${name}(...a) { window.__fx.${name} = (window.__fx.${name} || 0) + 1; return ${name}Itself(...a); }\nfunction ${name}Itself(`);
+    await route.fulfill({ response, body });
+  });
+}
+await page.addInitScript(() => { window.__fx = {}; });
 page.on('pageerror', (e) => errors.push(e.message));
 await page.addInitScript(() => {
   const t0 = performance.now();
@@ -108,6 +120,10 @@ async function backOnIsland(label) {
 
 await page.goto(`${BASE}/?q=${process.env.Q || 'high'}`);
 await page.waitForSelector('.start .play', { timeout: 90000 }); // (slow when the GPU is shared)
+await page.evaluate(async () => {
+  const { sfx } = await import('/src/audio.js');
+  for (const name of ['siren', 'honk', 'fanfare']) { const play = sfx[name]; sfx[name] = (...a) => { window.__fx[name] = (window.__fx[name] || 0) + 1; return play(...a); }; }
+}).catch(() => {}); // (a built game has no such file)
 await page.waitForTimeout(1500);
 await snap('start-screen');
 await suggestNext('letters');
@@ -119,6 +135,7 @@ await snap('island-invites');
 await note(`the island greets her and suggests ${(await stage()).suggested}: ${await heard(0)}`);
 const first = await session();
 
+if (wanted.includes('1')) {
 for (const [i, kind, next] of [[1, 'letters', 'cones'], [2, 'cones', null]]) {
   await note(`she taps the glowing star: ${kind} opens ${await goTo(kind)}`);
   const r = await play(`m${i}-${kind}`);
@@ -133,8 +150,11 @@ const fin = await play('m3-lookout-finale');
 await note(`lookout finale: celebrated ${fin.celebrated}`);
 await press('home');
 await note(`back on the island it says: ${await backOnIsland('island-thanks')}`);
+await note(`session 1: ${JSON.stringify(await session())}; sessions saved: ${await sessions()}`);
+}
+
+if (wanted.includes('2')) {
 const s1 = await session();
-await note(`session 1: ${JSON.stringify(s1)}; sessions saved: ${await sessions()}`);
 
 part = 1; n = 0;
 await st(() => { window.__pup.session().lastActiveAt -= 16 * 60 * 1000; });
@@ -183,6 +203,8 @@ await note(`letters in the new session: celebrated ${last.celebrated}`);
 await press('home');
 const awake = await backOnIsland('island-awake');
 await note(`back on the island it says: ${awake}; it suggests ${(await stage()).suggested}; asleep ${(await stage()).asleep}; sessions saved: ${await sessions()} (session 1 counted at its first mission: ${first.id === s1.id})`);
+}
+await note(`noise: ${JSON.stringify(await st(() => window.__fx))}`);
 
 writeFileSync(`${ROOT}notes.txt`, [...notes, '', 'SAID:', ...(await st(() => window.__said)), '', `errors: ${JSON.stringify(errors)}`].join('\n'));
 console.log(`errors: ${JSON.stringify(errors)}`);
