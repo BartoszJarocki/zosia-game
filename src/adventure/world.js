@@ -45,11 +45,12 @@ export const MILESTONES = {
  * @property {string[]} completedEvents  hub events she has done (Phase 8)
  * @property {string[]} rewards          reward ids already applied (duplicate prevention)
  * @property {string[]} unseen           rewards the hub hasn't shown her yet
+ * @property {Record<string, number>} told  how many facts she has heard about each living thing of the island
  */
 export function emptyWorld() {
   const w = {};
   for (const r of Object.values(REWARDS)) w[r.field] = r.flag ? false : 0;
-  return { ...w, completedEvents: [], rewards: [], unseen: [] };
+  return { ...w, completedEvents: [], rewards: [], unseen: [], told: {} };
 }
 
 /** Fill in anything missing or broken (old, hand-edited or partial saves). Returns a clean copy. */
@@ -61,7 +62,8 @@ export function normalizeWorld(w) {
     const v = w[r.field];
     base[r.field] = r.flag ? v === true : Number.isInteger(v) && v >= 0 ? Math.min(v, r.max) : 0;
   }
-  return { ...base, completedEvents: list(w.completedEvents), rewards: list(w.rewards), unseen: list(w.unseen) };
+  const told = Object.fromEntries(Object.entries(w.told && typeof w.told === 'object' ? w.told : {}).filter(([, n]) => Number.isInteger(n) && n > 0));
+  return { ...base, told, completedEvents: list(w.completedEvents), rewards: list(w.rewards), unseen: list(w.unseen) };
 }
 
 export const rewardType = (id) => String(id).replace(/-\d+$/, '');

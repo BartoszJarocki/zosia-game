@@ -11,6 +11,7 @@ import { paintWhole } from '../fx/optimize.js';
 import { say, sfx } from '../audio.js';
 import { strayTarget } from '../input/stray.js';
 import { T, ISLAND_FACTS } from '../lang/pl.js';
+import { noteTold } from '../adventure/rewards.js';
 import { ISLAND_SHOWS } from '../world/island-facts.js';
 import { FRAME } from '../world/fact-stage.js';
 import { makeBigButterfly, makeFlower, makeLawnFlower, makeNest, makeSongbird } from '../world/island-life.js';
@@ -72,12 +73,30 @@ class Living {
     });
   }
 
-  /** The facts she has heard on this trip, by kind: their count decides whose turn it is. */
-  get told() { return (this.hub.session ? (this.hub.session.living ||= {}) : (this.own ||= {})); }
+  /** The spot a thing's picture points to. */
+  spot(obj) {
+    const at = obj.getWorldPosition(new THREE.Vector3());
+    at.y += (obj.userData.tapHeight ?? 0.8) * obj.scale.y;
+    return at;
+  }
+
+  inView({ obj }) {
+    const { x, y, z } = this.spot(obj).project(camera);
+    return Math.abs(x) < 0.95 && Math.abs(y) < 0.95 && z < 1;
+  }
+
+  /** The kinds of which she can see one now. */
+  onScreen() { return Object.keys(this.things).filter((kind) => this.things[kind].some((thing) => this.inView(thing))); }
+
+  /** One of them stirs by itself, without a word. Returns where. */
+  stir(kind) {
+    const thing = this.things[kind].find((t) => this.inView(t)) ?? this.things[kind][0];
+    thing.stir();
+    return this.spot(thing.obj);
+  }
 
   async tellNext(kind, obj) {
-    const i = (this.told[kind] || 0) % ISLAND_FACTS[kind].length, open = this.show(kind, i, obj);
-    this.told[kind] = (this.told[kind] || 0) + 1;
+    const i = noteTold(kind) % ISLAND_FACTS[kind].length, open = this.show(kind, i, obj); // (kept between days: she goes on where she was)
     await say([ISLAND_FACTS[kind][i]]);
     if (this.open !== open || !this.hub.alive) return;
     open.until = Math.max(open.until, performance.now() + PICTURE.after * 1000);
@@ -92,9 +111,7 @@ class Living {
     this.frame.add(picture);
     this.frame.visible = this.panel.visible = true;
     picture.userData.move(0);
-    const spot = obj.getWorldPosition(new THREE.Vector3());
-    spot.y += (obj.userData.tapHeight ?? 0.8) * obj.scale.y;
-    this.open = { kind, i, obj, picture, spot, from, until: from + (picture.userData.lasts ?? PICTURE.seconds) * 1000 };
+    this.open = { kind, i, obj, picture, spot: this.spot(obj), from, until: from + (picture.userData.lasts ?? PICTURE.seconds) * 1000 };
     this.fit();
     return this.open;
   }

@@ -22,9 +22,8 @@ import { PAW_PARTS } from '../paw.js';
 import { STRAY } from '../input/stray.js';
 import { takeUnseen } from '../adventure/rewards.js';
 import { addWorld, addEvent, KITTEN_LAWN } from './hub-world.js';
-import { runMicroReward } from './hub-micro.js';
 import { addLiving, LIVING_SPOTS } from './hub-living.js';
-import { pickMicroReward, microDue } from '../adventure/micro.js';
+import { pickMoment, momentDue } from '../adventure/after-game.js';
 import { pickEvent } from '../adventure/events.js';
 import { makeGarageLandmark } from '../world/garage-props.js';
 import { makeLaunchPad } from '../world/rocket.js';
@@ -252,7 +251,7 @@ export class Hub extends Stage {
     });
     this.tappable(girl, () => this.tapGirl());
     this.tappable(pup, () => this.tapPup());
-    this.tappable(truck, () => this.tapTruck()); // honk! (or a micro reward's siren)
+    this.tappable(truck, () => this.tapTruck()); // honk!
     truck.userData.tapHeight = 1;
     girl.userData.tapHeight = 1.7;
     pup.userData.tapHeight = 1.6;
@@ -277,11 +276,10 @@ export class Hub extends Stage {
     const session = (this.session = getSession());
     const step = nextStep(session);
     const end = ending(session);
-    const finished = session.completed.length > (session.rewardedUpTo || 0); // (not just back from the home button)
-    // a few seconds of pure play after each finished mission (not after the finale or the goodnight: their own moment)
-    const microType = microDue({ completed: session.completed.length, rewardedUpTo: session.rewardedUpTo || 0, finaleJustDone: !!end })
-      && (dev.micro || pickMicroReward({ world: getWorld(), recent: session.microRecent || [] }));
-    session.rewardedUpTo = session.completed.length;
+    const finished = session.completed.length > (session.shownUpTo || 0); // (not just back from the home button)
+    // after each finished game something on the island stirs (not after the finale or the goodnight: their own moment)
+    const showsOne = momentDue({ completed: session.completed.length, shownUpTo: session.shownUpTo || 0, finaleJustDone: !!end });
+    session.shownUpTo = session.completed.length;
     const forced = step === 'mission' && (dev.suggestOnce || dev.suggest);
     dev.suggestOnce = null;
     const games = placesIn('island').filter((kind) => PLACES[kind].game);
@@ -314,12 +312,8 @@ export class Hub extends Stage {
     this.cutShort = invite.length > 0; // (until she has heard the whole of it)
     talk.then(() => { this.cutShort &&= !!this.living.open; });
     if (this.suggested) hop(pup, 0.4);
-    // the micro reward waits until the hub has finished talking
-    talk.then(() => {
-      if (!microType || !this.alive || this.busy || this.night) return;
-      (session.microRecent ||= []).push(microType);
-      this.micro = runMicroReward(this, microType, { truck, pup, girl, ...this.worldObjs });
-    });
+    // (once the island has finished talking, and not while she is asking about something herself)
+    talk.then(() => { if (showsOne && this.alive && !this.busy && !this.night && !this.living.open) this.showOne(session); });
     // a nudge when she goes quiet, at most twice per visit (never endless): the invitation again, never old news
     if (step !== 'mission' && step !== 'finale') return;
     let nudges = 0;
@@ -396,6 +390,16 @@ export class Hub extends Stage {
     this.tappable(marker, () => this.tapPlace(kind));
   }
 
+  /** After a game: one thing on the island stirs, once, and the two of them turn to look (adventure/after-game.js). */
+  showOne(session) {
+    const seen = (session.shown ||= []), { kittens = [], visit } = this.worldObjs || {};
+    const kind = pickMoment({ told: getWorld().told, seen, kittens: kittens.length, onScreen: this.living.onScreen() });
+    if (!kind) return;
+    seen.push(kind);
+    const at = kind === 'kitten' ? visit() : this.living.stir(kind);
+    for (const who of [this.pup, this.girl]) who.userData.lookAt(at, 3);
+  }
+
   tapPlace(kind) { return this.asleep ? this.wake(kind) : this.go(kind); }
 
   tapGirl() {
@@ -410,14 +414,12 @@ export class Hub extends Stage {
   tapTruck() {
     if (this.night) return this.asleep && this.sleepy(T.asleep()); // (no honking at bedtime)
     if (this.busy) return;
-    if (this.micro?.active() && this.micro.onTruck) return this.micro.onTruck();
     sfx.honk();
     hop(this.truck, 0.2, 360);
   }
 
   tapPup() {
     if (this.night) return this.asleep && this.sleepy(T.asleep());
-    if (this.micro?.active() && this.micro.onPup) return this.micro.onPup();
     sfx.bark();
     this.pup.userData.setHappy(1.5);
     hop(this.pup, 0.5);
@@ -600,7 +602,6 @@ export class Hub extends Stage {
     this.asleep = true;
     this.showLighthouseBeam({ instant: now });
     this.showNightSky({ instant: now });
-    this.micro = null;
     clearInterval(this.idleTimer);
     const head = new THREE.Vector3();
     let next = 0;

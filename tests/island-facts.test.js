@@ -63,7 +63,8 @@ const { Hub } = await import('../src/scenes/hub.js');
 const { LIVING_SPOTS } = await import('../src/scenes/hub-living.js');
 const { ISLAND_SHOWS, CATERPILLAR, HATCH, DRINKS, APPLE, SEED, DROP, TRIP } = await import('../src/world/island-facts.js');
 const { FRAME } = await import('../src/world/fact-stage.js');
-const { startSession } = await import('../src/session/session.js');
+const { startSession, getSession, missionDone } = await import('../src/session/session.js');
+const { getWorld } = await import('../src/progress.js');
 const { ISLAND_FACTS, T, allSegments } = await import('../src/lang/pl.js');
 const { LEVELS, ALL_LETTERS } = await import('../src/levels/data.js');
 const { camera } = await import('../src/engine.js');
@@ -76,9 +77,11 @@ const later = (hub, ms) => { clock += ms; hub.living.move(); };
 const KINDS = Object.keys(ISLAND_FACTS);
 
 /** The island as she stands on it, seen from its home camera on a w x h screen. */
-async function island([w, h] = [1180, 820]) {
+async function island([w, h] = [1180, 820], { told = {}, played = [] } = {}) {
   globalThis.innerWidth = w; globalThis.innerHeight = h;
   startSession();
+  getWorld().told = told;
+  played.forEach((kind) => missionDone(kind));
   const hub = new Hub({ startMission() {}, map() {} });
   hub.enter(); hub.collect(); optimizeScene(hub.scene);
   camera.aspect = w / h;
@@ -139,6 +142,40 @@ test('a picture stays until it has shown its fact, then goes by itself; a drive 
   mill.userData.onTap(mill);
   assert.equal(hub.living.open, null, 'and none opens while she is on her way');
   hub.exit();
+});
+
+test('she goes on where she was: the facts she has heard are kept', async () => {
+  const hub = await island(undefined, { told: { bird: 1 } }), bird = thing(hub, 'bird');
+  bird.userData.onTap(bird);
+  assert.equal(hub.living.open.i, 1);
+  assert.equal(JSON.parse(saved.get('pup-patrol-progress')).world.told.bird, 2);
+  hub.exit();
+});
+
+test('after a game one thing she has not asked about stirs, once: no word, no sparkle, no siren, no horn', async () => {
+  const stirred = [];
+  const spy = (hub) => { for (const [kind, list] of Object.entries(hub.living.things)) for (const t of list) { const stir = t.stir; t.stir = () => { stirred.push(kind); return stir(); }; } };
+  const hub = await island(undefined, { told: { cloud: 2, butterfly: 1 } }), before = spritesAndPoints(hub);
+  spy(hub);
+  hub.showOne(getSession());
+  assert.deepEqual(stirred, ['bird']);
+  assert.equal(hub.living.open, null, 'a picture opens only when she asks');
+  await flush();
+  assert.deepEqual(globalThis.__lines, []);
+  assert.deepEqual(globalThis.__sounds, ['chirp'], 'only its own sound');
+  assert.equal(spritesAndPoints(hub), before);
+  hub.exit();
+});
+
+test('it stirs when she comes back from a game, not when she comes back without one', async () => {
+  const hub = await island(undefined, { played: ['cones'] });
+  assert.equal(getSession().shown?.length, 1);
+  hub.exit();
+  const again = new Hub({ startMission() {}, map() {} });
+  again.enter(); again.collect();
+  await flush();
+  assert.equal(getSession().shown.length, 1);
+  again.exit();
 });
 
 test('the sleeping island tells no facts', async () => {
