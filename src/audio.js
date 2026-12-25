@@ -87,6 +87,7 @@ export const sfx = {
     tone(500, 0.1, { type: 'sawtooth', vol: 0.1, to: 280, when: 0.16 });
     noise(0.08, { vol: 0.15, freq: 900, when: 0.16 });
   },
+  quack: () => [0, 0.24].forEach((when) => tone(420, 0.14, { type: 'sawtooth', vol: 0.07, to: 260, when })),
   meow: () => {
     tone(650, 0.18, { type: 'triangle', vol: 0.18, to: 1000 });
     tone(1000, 0.35, { type: 'triangle', vol: 0.18, to: 520, when: 0.18 });

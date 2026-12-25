@@ -61,6 +61,8 @@ registerHooks({ load(url, context, next) {
 
 const { Hub } = await import('../src/scenes/hub.js');
 const { LIVING_SPOTS } = await import('../src/scenes/hub-living.js');
+const { addStory } = await import('../src/scenes/hub-stories.js');
+const { EVENTS } = await import('../src/adventure/events.js');
 const { ISLAND_SHOWS, CATERPILLAR, HATCH, DRINKS, APPLE, SEED, DROP, TRIP } = await import('../src/world/island-facts.js');
 const { FRAME } = await import('../src/world/fact-stage.js');
 const { startSession, getSession, missionDone } = await import('../src/session/session.js');
@@ -191,6 +193,32 @@ test('the siren and the police lights only for a rescue; any other drive has an 
   assert.deepEqual(await drives('lost-kitten', 'letters'), ['siren', true]);
   assert.deepEqual(await drives('lost-kitten', 'cones'), ['engine', false], 'the story is somewhere else');
   assert.deepEqual(await drives('lookout-alarm', 'lookout'), ['siren', true]);
+});
+
+test('a story says what happens, then where to go, and all of it is on the recording list', () => {
+  const list = new Set(allSegments(LEVELS, ALL_LETTERS));
+  for (const e of EVENTS) for (const line of T[e.line]()) assert.ok(list.has(line), `${e.id}: ${line}`);
+  assert.deepEqual(T.eventParcels(), ['Ojej! Listonosz zgubił paczki!', 'Może na pocztę?', 'Dotknij gwiazdki!']);
+});
+
+test('every story is on the screen in both shapes, moves, and a tap on it goes to its place', async () => {
+  for (const size of [[1180, 820], [1024, 1366]]) {
+    const hub = await island(size), went = [];
+    hub.go = (kind) => went.push(kind);
+    for (const event of EVENTS) {
+      const before = new Set(hub.tappables), were = new Set();
+      hub.scene.traverse((o) => were.add(o));
+      const { nudge } = addStory(hub, event), added = [];
+      hub.scene.traverse((o) => { if (!were.has(o)) { added.push(o); o.userData.tick?.(0.016, 3); } });
+      assert.ok(added.length, event.id);
+      hub.scene.updateMatrixWorld(true);
+      const seen = added.filter((o) => o.isMesh || o.isSprite).map((o) => o.getWorldPosition(new THREE.Vector3()).project(camera));
+      assert.ok(seen.some((p) => Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.97), `${event.id} at ${size}`);
+      for (const o of hub.tappables) if (!before.has(o)) { went.length = 0; o.userData.onTap(o); assert.deepEqual(went, [event.mission], event.id); }
+      nudge();
+    }
+    hub.exit();
+  }
 });
 
 test('the sleeping island tells no facts', async () => {

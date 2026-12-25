@@ -20,7 +20,8 @@ import { homeTaskKind } from '../session/home-task.js';
 import { PAW_PARTS } from '../paw.js';
 import { STRAY } from '../input/stray.js';
 import { takeUnseen } from '../adventure/rewards.js';
-import { addWorld, addEvent, KITTEN_LAWN } from './hub-world.js';
+import { addWorld, KITTEN_LAWN } from './hub-world.js';
+import { addStory } from './hub-stories.js';
 import { addLiving, LIVING_SPOTS } from './hub-living.js';
 import { pickMoment, momentDue } from '../adventure/after-game.js';
 import { pickEvent, eventById } from '../adventure/events.js';
@@ -286,7 +287,7 @@ export class Hub extends Stage {
     // …told as a little story when there is one ("Ojej! Kotek potrzebuje pomocy!")
     const event = pickEvent({ step, suggested: this.suggested });
     session.pendingEvent = event?.id || null;
-    const shown = event && addEvent(this, event);
+    const shown = event && addStory(this, event);
     if (this.suggested) this.highlight(shown?.focus ?? this.markers[this.suggested]);
     const invite = (this.invite = (event && T[event.line]()) || (step === 'finale' ? T.finaleCall() : this.suggested ? [...T.suggest(this.suggested), ...T.tapStar()] : []));
     if (end === 'goodnight') { sayGoodbye(session); this.goodnight(this.worldLines); return; }
@@ -432,8 +433,8 @@ export class Hub extends Stage {
     this.living.clear();
     const p = LAYOUT[kind];
     hush();
-    // the siren and the lights are for a rescue: one of the island's stories, or the alarm at the Lookout
-    const rescue = eventById(this.session?.pendingEvent)?.mission === kind;
+    // the siren and the lights are for a rescue: the kitten, the balloons, or the alarm at the Lookout
+    const event = eventById(this.session?.pendingEvent), rescue = !!event?.rescue && event.mission === kind;
     if (rescue) sfx.siren(3); else sfx.engine();
     this.truck.userData.setFlashing(rescue);
     this.cheerUntil = performance.now() / 1000 + 3;

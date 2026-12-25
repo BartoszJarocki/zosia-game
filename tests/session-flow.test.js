@@ -137,8 +137,8 @@ test('after a tap on Chase on the island, the invitation comes again', async () 
   startSession();
   dev.suggestOnce = 'counting';
   const hub = open(new Hub(game()));
-  const invite = [...T.suggest('counting'), ...T.tapStar()];
-  assert.deepEqual(globalThis.__lines.slice(-2), invite, 'the hub invites her on arrival');
+  const invite = T.eventHungry();
+  assert.deepEqual(globalThis.__lines.slice(-3), invite, 'the hub invites her on arrival');
   globalThis.__lines.length = 0;
 
   hub.pup.userData.onTap();
@@ -214,7 +214,7 @@ test('after one game on the island the paw is by the rocket, or by the harbour o
   recordSession({ id: 1, missions: ['letters'], finale: false }); // sessions saved before trips were noted
   const first = offeredAfterOneGame();
   assert.deepEqual(first.paws, ['rocket']);
-  assert.deepEqual(first.hub.invite, [...T.suggest('rocket'), ...T.tapStar()]);
+  assert.deepEqual(first.hub.invite, T.eventRocket());
 
   recordSession({ id: clock + 1, missions: ['letters', 'mars'], finale: false });
   clock += 1;

@@ -92,6 +92,19 @@ export const PLACE_TO = {
   picnic: 'na piknik',
   garage: 'do garażu',
 };
+/** The island's little stories (adventure/events.js), by their line: [the place, what she sees there]. */
+export const STORY_LINES = {
+  eventTrain: ['name', 'Pociąg czeka na literki!'],
+  eventCar: ['cones', 'Autko nie może przejechać! Na drodze stoją pachołki!'],
+  eventDucks: ['stones', 'Zobacz! Kaczuszki pływają po rzece!'],
+  eventHungry: ['counting', `${pup} ma ochotę na smakołyki!`],
+  eventParcels: ['delivery', 'Ojej! Listonosz zgubił paczki!'],
+  eventAnts: ['picnic', 'Zobacz! Mrówki idą na piknik!'],
+  eventWheel: ['garage', 'Ojej! Autko zgubiło koło!'],
+  eventLift: ['lookout', 'Winda w Bazie już działa! Kto chce się przejechać?'],
+  eventRocket: ['rocket', 'Rakieta jest gotowa do startu!'],
+  eventSeal: ['harbour', 'Zobacz! Do przystani przypłynęła foka!'],
+};
 /** What the hub says when something new appears on the island, by reward type (adventure/world.js REWARDS). */
 export const WORLD_LINES = {
   kitten: 'Zobacz! Uratowany kotek bawi się teraz koło parku!',
@@ -638,6 +651,8 @@ export const T = {
   eventKitten: () => ['Ojej! Kotek potrzebuje pomocy! Dotknij kotka!'],
   eventBalloons: () => ['Ojej! Baloniki uciekają! Dotknij balonika!'],
   eventAlarm: () => ['Alarm w Bazie! Psi Patrol, do akcji! Dotknij Bazy!'],
+  // (the other places: what she sees there, then the usual invitation)
+  ...Object.fromEntries(Object.entries(STORY_LINES).map(([line, [place, text]]) => [line, () => [text, `Może ${PLACE_TO[place]}?`, 'Dotknij gwiazdki!']])),
   restTime: () => [`Super się bawiliśmy, ${voc}! Teraz czas na odpoczynek. Psi Patrol dziękuje!`],
   tapGirl: () => [`To ${kid}!`, `Cześć, ${voc}!`, `${kid} i ${pup}, gotowi do akcji!`],
   tapPup: () => ['Hau, hau!', `${pup} rusza do akcji!`, 'Gotowy do akcji!'],
@@ -915,6 +930,7 @@ export function allSegments(levels, allLetters) {
     T.deliveryStart, T.picnicStart, T.askMore, T.askLess, T.kittenTummy, T.askSame, T.yesMore, T.yesLess, T.yesSame, T.noMore, T.noLess, T.lookCarefully, T.here].forEach((f) => add(f()));
   [...NO, ...YES_STEP, ...RIVER_ON, ...Object.values(WORLD_LINES)].forEach((line) => add([line]));
   Object.keys(HOME_TASKS).forEach((k) => add(T.homeTask(k)));
+  Object.keys(STORY_LINES).forEach((line) => add(T[line]()));
   add(T.conesDots(true)); add(T.conesDots(false)); add(T.countDots()); add(T.conesGoal()); add(T.conesSaved());
   const marsMax = Math.max(...levels.mars.map((l) => l.max));
   nums.slice(0, marsMax).forEach((n) => { add(T.marsAsk(n)); add(T.marsRepeat(n)); });
