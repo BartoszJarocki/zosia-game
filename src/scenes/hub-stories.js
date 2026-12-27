@@ -49,7 +49,7 @@ function alertBubble(hub, at, go) {
   sp.scale.setScalar(1.3);
   sp.renderOrder = 5;
   sp.userData.tapHeight = 0;
-  sp.userData.tick = (dt, t) => { sp.position.set(at.x, at.y + Math.sin(t * 3) * 0.15, at.z); sp.scale.setScalar(1.3 + Math.max(0, Math.sin(t * 6)) * 0.12); };
+  sp.userData.tick = (dt, t) => { sp.position.set(at.x, at.y + Math.sin(t * 3) * 0.15, at.z); sp.scale.setScalar(1.3 + Math.max(0, Math.sin(t * 6)) * 0.12); sp.material.depthTest = !!hub.living?.open; }; // (behind an open picture)
   hub.scene.add(sp);
   hub.tappable(sp, go);
   return sp;
@@ -218,6 +218,7 @@ function hungryChase(hub, go) {
     s.position.set(head.x + 1.7, head.y + 1.9 + Math.sin(t * 2) * 0.08, head.z);
     s.scale.setScalar(2.5);
     s.visible = !hub.busy;
+    s.material.depthTest = !!hub.living?.open; // (behind an open picture)
   });
   return { nudge: () => { sfx.bark(); hop(hub.pup, 0.4); } };
 }

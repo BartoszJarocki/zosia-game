@@ -1,6 +1,6 @@
 // The living things of the island. A tap on one of the eight makes it stir for a reason she can see (wind, rain, a door),
 // Chase says one true sentence about it, and a picture of that opens beside it (world/island-facts.js). The next tap,
-// on the thing or on its picture, tells the other fact. A tap that hits nothing opens a flower in the grass, puffs the
+// on the thing or on its picture, tells the next of its four facts. A tap that hits nothing opens a flower in the grass, puffs the
 // sand or leaves a ring on the water. The ground also catches those taps so that a place starts only from its own spot
 // (the engine's fallback otherwise gives the nearest place any tap within 14 % of the screen).
 import * as THREE from 'three';

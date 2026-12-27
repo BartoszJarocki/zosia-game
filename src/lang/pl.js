@@ -393,14 +393,14 @@ export const SEA_FACTS = {
  * Not places to go: a tap says one line, the next tap the other.
  */
 export const ISLAND_FACTS = {
-  windmill: ['Wiatr kręci wiatrakiem.', 'Wiatrak miele ziarno na mąkę.'],
-  butterfly: ['Motyl pije nektar z kwiatów.', 'Motyl był kiedyś gąsienicą.'],
-  bird: ['Ptak buduje gniazdo z gałązek.', 'Z jajek wykluwają się pisklęta.'],
-  cloud: ['Z chmury pada deszcz.', 'Kwiat pije wodę korzeniami.'],
-  lighthouse: SEA_FACTS.lighthouse.slice(1, 3),
-  tree: ['Z kwiatu jabłoni rośnie jabłko.', 'W jabłku są pestki. Z pestki może wyrosnąć drzewo.'],
-  house: ['Kot myje się językiem.', 'W ciemności kot widzi lepiej niż my.'],
-  boat: ['Wiatr dmucha w żagiel i łódka płynie.', 'Patyk pływa, a kamień tonie.'],
+  windmill: ['Wiatr kręci wiatrakiem.', 'Wiatrak miele ziarno na mąkę.', 'Z mąki piecze się chleb.', 'Wysokie, białe wiatraki robią prąd.'],
+  butterfly: ['Motyl pije nektar z kwiatów.', 'Motyl był kiedyś gąsienicą.', 'Motyl ma cztery skrzydła.', 'Motyl smakuje nogami.'],
+  bird: ['Ptak buduje gniazdo z gałązek.', 'Z jajek wykluwają się pisklęta.', 'Ptak przynosi pisklętom robaki.', 'Jesienią wiele ptaków odlatuje do ciepłych krajów.'],
+  cloud: ['Z chmury pada deszcz.', 'Kwiat pije wodę korzeniami.', 'Chmura to mnóstwo kropelek wody.', 'Gdy pada deszcz i świeci słońce, bywa tęcza.'],
+  lighthouse: [...SEA_FACTS.lighthouse.slice(1, 4), 'Dawno temu w latarni palił się ogień.'],
+  tree: ['Z kwiatu jabłoni rośnie jabłko.', 'W jabłku są pestki. Z pestki może wyrosnąć drzewo.', 'Pszczoły pomagają jabłoni. Dzięki nim rosną jabłka.', 'W pniu są kółka. Jedno kółko to jeden rok.'],
+  house: ['Kot myje się językiem.', 'W ciemności kot widzi lepiej niż my.', 'Wąsami kot wyczuwa, co jest blisko.', 'Kot często mruczy, gdy mu dobrze.'],
+  boat: ['Wiatr dmucha w żagiel i łódka płynie.', 'Patyk pływa, a kamień tonie.', 'Kotwica trzyma łódkę w miejscu.', 'Kamizelka pomaga unosić się na wodzie.'],
 };
 /** In winter the first fact of these is another one: it is what she sees. */
 export const WINTER_FACTS = { cloud: 'Zimą z chmury pada śnieg.' };
