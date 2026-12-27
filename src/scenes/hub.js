@@ -14,7 +14,7 @@ import { detail } from './mission.js';
 import { say, sfx, hush } from '../audio.js';
 import { pick } from '../util.js';
 import { T, HOME_TASKS } from '../lang/pl.js';
-import { getSession, startSession, dev } from '../session/session.js';
+import { getSession, seasonNow, startSession, dev } from '../session/session.js';
 import { nextStep, suggestNext, suggestTrip, callFinale, ending, sayGoodbye, firstTrip } from '../session/director.js';
 import { homeTaskKind } from '../session/home-task.js';
 import { PAW_PARTS } from '../paw.js';
@@ -24,7 +24,7 @@ import { addWorld, KITTEN_LAWN } from './hub-world.js';
 import { addStory } from './hub-stories.js';
 import { addGarden, GARDEN_SPOTS } from './hub-garden.js';
 import { addLiving, LIVING_SPOTS } from './hub-living.js';
-import { LAWN, seasonOf } from '../world/season.js';
+import { HILLS, LAWN } from '../world/season.js';
 import { makeFalling } from '../world/falling.js';
 import { pickMoment, momentDue } from '../adventure/after-game.js';
 import { pickEvent, eventById } from '../adventure/events.js';
@@ -38,11 +38,6 @@ import { PLACES, placesIn } from '../places.js';
 
 const START = new THREE.Vector3(0, 0, 0);
 const HOME_VIEW = { pos: new THREE.Vector3(0, 27, 31), look: new THREE.Vector3(0, 2.2, 1.2) };
-const HILLS = {
-  spring: { color: '#63c25d' }, summer: { color: '#58b957' },
-  autumn: { color: '#b7a04c', shade: '#a8773f', leaves: ['#e39a35', '#d4662f', '#e2bd43', '#c14b33'] },
-  winter: { color: '#e6eef7', shade: '#cfdcea', leaves: ['#f3f8fd', '#dfe9f3', '#ffffff', '#d5e1ee'], pines: '#a9c5c4' },
-};
 const portrait = () => innerHeight > innerWidth;
 const DRIFT = 0.25; // the camera's idle sway
 const PAW_BASE = 1.5; // the paw is this much bigger than its star
@@ -79,7 +74,7 @@ export class Hub extends Stage {
     super();
     this.game = game;
     this.area = 'island';
-    this.season = dev.season || seasonOf(new Date());
+    this.season = seasonNow();
     this.greet = greet;
     this.silent = silent; // behind the start screen: slow orbit, no talking
     this.invite = []; // what the hub is offering ("Może do Kociego Parku? Dotknij gwiazdki!"), until she picks a place
@@ -826,7 +821,7 @@ function glyphBlock(text, bg, size = 1.3) {
   b.castShadow = b.receiveShadow = true;
   return b;
 }
-const pad = (r = 3, color = '#86efac') => mesh(new THREE.CylinderGeometry(r, r, 0.12, 48), mat(color, { roughness: 0.9 }), { y: 0.06 });
+const pad = (r, color) => mesh(new THREE.CylinderGeometry(r, r, 0.12, 48), mat(color, { roughness: 0.9 }), { y: 0.06 });
 
 function makeHarbour() {
   const g = new THREE.Group();
@@ -844,9 +839,9 @@ function makeHarbour() {
   return g;
 }
 
-function makeLetterPark() {
+function makeLetterPark(season) {
   const g = new THREE.Group();
-  g.add(pad(3.2, '#9be7a8'));
+  g.add(pad(3.2, LAWN[season].place ?? '#9be7a8'));
   const a = glyphBlock('A', '#ef4444'); a.position.set(-0.75, 0.65, 0);
   const b = glyphBlock('B', '#2563eb'); b.position.set(0.75, 0.65, 0);
   const c = glyphBlock('C', '#16a34a'); c.position.set(0, 1.95, 0); c.rotation.y = 0.2;
@@ -863,9 +858,9 @@ function makeLetterPark() {
   return g;
 }
 
-function makeBalloonHill() {
+function makeBalloonHill(season) {
   const g = new THREE.Group();
-  g.add(pad(3.2, '#a7f3d0'));
+  g.add(pad(3.2, LAWN[season].place ?? '#a7f3d0'));
   g.add(mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.2, 10), mat('#92400e'), { y: 0.6 }));
   const cols = ['#ef4444', '#f59e0b', '#3b82f6', '#a855f7', '#ec4899'];
   ['A', 'B', 'C', 'D', 'E'].forEach((l, i) => {
@@ -916,9 +911,9 @@ function makePostOffice(season) {
   return g;
 }
 
-function makePicnic() {
+function makePicnic(season) {
   const g = new THREE.Group();
-  g.add(pad(3.2, '#bbf7d0'));
+  g.add(pad(3.2, LAWN[season].place ?? '#bbf7d0'));
   // a checked blanket, a basket, a few bones
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -935,9 +930,9 @@ function makePicnic() {
   return g;
 }
 
-function makeTreatHouse() {
+function makeTreatHouse(season) {
   const g = new THREE.Group();
-  const h = makePupHouse();
+  const h = makePupHouse({ snow: season === 'winter' });
   h.scale.setScalar(0.85);
   g.add(h);
   const bone = makeBone(2.6);

@@ -49,7 +49,7 @@ registerHooks({ load(url, context, next) {
     export const hop = async () => {}; export const wait = async () => {};
     ${stage}`;
   if (url.endsWith('/src/ui.js')) source = 'export const badges = { get: () => ({}) }; export const spaceHud = (opts) => { globalThis.__hud = opts; globalThis.__card = 1; return { fact(i) { globalThis.__card = i; }, remove() {} }; }; export const boatHud = () => ({ start() {}, remove() {} });';
-  if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const checkAttention = () => "ok";';
+  if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const seasonNow = () => "summer"; export const checkAttention = () => "ok";';
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });

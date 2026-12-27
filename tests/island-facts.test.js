@@ -573,6 +573,25 @@ test('nothing moves with the season: every place, star, house and tree stands wh
   for (const season of SEASONS) assert.deepEqual(plan(season), summer, season);
 });
 
+test('no place keeps its summer lawn in winter: nothing wide on the island is green', () => {
+  const lawns = (season) => {
+    dev.season = season;
+    startSession();
+    const hub = new Hub({ startMission() {}, map() {} }, { silent: true }), box = new THREE.Box3(), d = new THREE.Vector3(), found = [];
+    hub.enter(); hub.scene.updateMatrixWorld(true);
+    hub.scene.traverse((o) => {
+      if (!o.isMesh || !o.material.color || o.material.map) return;
+      const { h, s } = o.material.color.getHSL({}, THREE.SRGBColorSpace);
+      box.setFromObject(o).getSize(d);
+      if (h > 0.22 && h < 0.45 && s > 0.2 && Math.min(d.x, d.z) > 4 && d.y < 1) found.push(`#${o.material.color.getHexString()} ${d.x.toFixed(1)}`);
+    });
+    hub.exit();
+    return found;
+  };
+  assert.ok(lawns('summer').length >= 3, 'the three lawns are green in summer');
+  assert.deepEqual(lawns('winter'), []);
+});
+
 test('Chase names the season when she arrives, not when she comes back from a game', async () => {
   const segments = new Set(allSegments(LEVELS, ALL_LETTERS));
   for (const season of SEASONS) {

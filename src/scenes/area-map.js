@@ -50,12 +50,13 @@ function badgeTexture({ label, color }) {
  * The small house of home. Earth on the space map and the island in the bay show it, so "home" does not look like a place to play.
  * Meshes of one material in one group are drawn together, so the walls, roof and door take three colours at most.
  */
-export function makeHome({ wall = '#fde68a', at = [0, 0, 0], scale = 1 } = {}) {
+export function makeHome({ wall = '#fde68a', at = [0, 0, 0], scale = 1, snow = false } = {}) {
   const g = new THREE.Group();
   g.userData.home = true;
   const red = mat('#ef4444');
   g.add(mesh(rbox(2.2, 1.6, 2, 0.1), mat(wall), { y: 0.8, shadow: false }));
   for (const side of [-1, 1]) g.add(mesh(rbox(1.5, 0.16, 2.4, 0.06), red, { x: side * 0.6, y: 1.95, rz: side * -0.62, shadow: false }));
+  if (snow) for (const side of [-1, 1]) g.add(mesh(rbox(1.42, 0.14, 2.3, 0.05), mat('#f7fbff'), { x: side * 0.63, y: 2.07, rz: side * -0.62, shadow: false }));
   g.add(mesh(rbox(0.6, 1, 0.1, 0.06), red, { y: 0.5, z: 1.02, shadow: false }));
   g.position.set(...at);
   g.scale.setScalar(scale);

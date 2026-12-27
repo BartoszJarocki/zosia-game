@@ -122,16 +122,17 @@ export function makeHouse(wall = '#fde68a', roof = '#ef4444', { chimney = true, 
     h.add(m(rbox(0.56, 0.56, 0.08, 0.05), trim, { x, y: 1.15, z: 1.02 }));
     h.add(m(rbox(0.44, 0.44, 0.1, 0.04), glass(), { x, y: 1.15, z: 1.03 }));
     h.add(m(rbox(0.6, 0.14, 0.2, 0.04), std('#92400e'), { x, y: 0.82, z: 1.1 }));
-    for (let i = 0; i < 3; i++) h.add(m(new THREE.SphereGeometry(0.07, 8, 6), std(['#f472b6', '#fde047', '#f87171'][i]), { x: x - 0.18 + i * 0.18, y: 0.93, z: 1.12, shadow: false }));
+    for (let i = 0; i < 3; i++) h.add(m(new THREE.SphereGeometry(0.07, 8, 6), std(snow ? '#f7fbff' : ['#f472b6', '#fde047', '#f87171'][i]), { x: x - 0.18 + i * 0.18, y: 0.93, z: 1.12, shadow: false }));
   }
   return h;
 }
 
 /** Chase's pup house: blue with a red roof and a big paw badge. */
-export function makePupHouse() {
+export function makePupHouse({ snow = false } = {}) {
   const h = new THREE.Group();
   h.add(m(rbox(3, 2.2, 2.6, 0.18), std('#2f66d8'), { y: 1.1 }));
   for (const side of [-1, 1]) h.add(m(rbox(2.1, 0.22, 3.1, 0.1), std('#e23b3b'), { x: side * 0.82, y: 2.75, rz: side * -0.7 }));
+  if (snow) for (const side of [-1, 1]) h.add(m(rbox(2.0, 0.16, 3.0, 0.07), std('#f7fbff'), { x: side * 0.86, y: 2.88, rz: side * -0.7, shadow: false }));
   h.add(gable(2.9, 2.18, 1.1, 2.5, std('#2f66d8')));
   const door = new THREE.Shape();
   door.moveTo(-0.6, 0); door.lineTo(-0.6, 0.9); door.absarc(0, 0.9, 0.6, Math.PI, 0, true); door.lineTo(0.6, 0);

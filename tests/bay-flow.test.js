@@ -39,7 +39,7 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('/src/ui.js')) source = `export const badges = { get: () => ({}) };
     export const spaceHud = (opts) => { globalThis.__hud = opts; };
     export const boatHud = () => ({ start(fn) { globalThis.__hornStart = fn; }, remove() {} });`;
-  if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const checkAttention = () => { globalThis.__checks++; if (globalThis.__attention === "finish") s.endedEarly = true; return globalThis.__attention; };';
+  if (url.endsWith('/src/session/session.js')) source = 'import { createSession } from "./director.js"; const s = createSession(1); export const getSession = () => s; export const seasonNow = () => globalThis.__season ?? "summer"; export const checkAttention = () => { globalThis.__checks++; if (globalThis.__attention === "finish") s.endedEarly = true; return globalThis.__attention; };';
   if (url.endsWith('/src/fx/transition.js')) source = 'export const pawWipe = async (swap) => { await swap(); };';
   return source ? { format: 'module', source, shortCircuit: true } : next(url, context);
 } });
@@ -254,4 +254,40 @@ test('the launch floats the boat beside the pier with its hull under the water',
   const reach = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
   assert.ok(Math.hypot(x - island.x, z - island.z) > island.r + reach, 'the boat sits over the beach');
   launch.exit();
+});
+
+/** How many big things (over `size` across) of a scene have the colour of summer grass or leaves. */
+function greens(root, size) {
+  const box = new THREE.Box3(), d = new THREE.Vector3(), hsl = {};
+  let n = 0;
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material.color || o.material.map) return;
+    const { h, s } = o.material.color.getHSL(hsl, THREE.SRGBColorSpace);
+    box.setFromObject(o).getSize(d);
+    if (h > 0.22 && h < 0.45 && s > 0.2 && Math.max(d.x, d.z) > size) n++;
+  });
+  return n;
+}
+
+test('the island and the mainland wear the season on the bay map, and only the winter has snow in the air', () => {
+  const seen = {};
+  for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+    globalThis.__season = season;
+    const s = new Bay({});
+    s.enter(); s.collect();
+    seen[season] = { island: greens(s.bodies.island, 0.4), mainland: greens(s.scene, 12), falls: s.scene.children.filter((o) => o.isPoints || o.isInstancedMesh).length };
+    if (season === 'winter') { // (over a picture it would look like stars)
+      frame(s); assert.equal(s.snow.visible, true);
+      s.moveShow = () => {}; s.show = { userData: { framed: true } }; s.animateWorld(0.03, 1, performance.now()); assert.equal(s.snow.visible, false, 'no snow over a picture');
+      s.show = null; frame(s); assert.equal(s.snow.visible, true);
+    }
+    s.alive = false; s.exit?.();
+  }
+  delete globalThis.__season;
+  assert.ok(seen.summer.island > 0 && seen.summer.mainland > 0, JSON.stringify(seen));
+  assert.ok(seen.spring.island > 0 && seen.spring.mainland > 0, JSON.stringify(seen));
+  assert.equal(seen.winter.island + seen.winter.mainland, 0, JSON.stringify(seen));
+  assert.equal(seen.autumn.mainland, 0, JSON.stringify(seen));
+  assert.ok(seen.winter.falls > seen.summer.falls, JSON.stringify(seen));
 });
