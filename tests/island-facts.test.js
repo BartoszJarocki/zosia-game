@@ -67,12 +67,13 @@ const { ISLAND_SHOWS, CATERPILLAR, HATCH, DRINKS, APPLE, SEED, DROP, TRIP } = aw
 const { FRAME } = await import('../src/world/fact-stage.js');
 const { dev, startSession, getSession, missionDone } = await import('../src/session/session.js');
 const { getSkills, getWorld } = await import('../src/progress.js');
+const { learning } = await import('../src/learning/events.js');
 const { letterPicture, nearView, GARDEN_SPOTS } = await import('../src/scenes/hub-garden.js');
 const { wordChoices } = await import('../src/config.js');
 const { SEASONS, seasonOf } = await import('../src/world/season.js');
 const more = await import('../src/world/island-facts-more.js');
 const { WINTER_SHOWS } = await import('../src/world/island-facts.js');
-const { ISLAND_FACTS, SEASON_LINES, WINTER_FACTS, T, allSegments } = await import('../src/lang/pl.js');
+const { ISLAND_FACTS, ISLAND_QUESTIONS, WINTER_QUESTIONS, SEASON_LINES, WINTER_FACTS, T, allSegments } = await import('../src/lang/pl.js');
 const { LEVELS, ALL_LETTERS } = await import('../src/levels/data.js');
 const { camera } = await import('../src/engine.js');
 const { optimizeScene } = await import('../src/fx/optimize.js');
@@ -243,6 +244,102 @@ test('a story\'s bubble stays behind an open picture', async () => {
     assert.ok(seen().every((d) => d === true), `${id}: behind the picture`);
     hub.living.clear();
   }
+  hub.exit();
+});
+
+// ---------- the riddle ----------
+const HEARD = { windmill: 2, butterfly: 2, bird: 2, cloud: 2, lighthouse: 2, tree: 2, house: 2, boat: 2 };
+/** The island after a game, with Chase's riddle about one thing just asked. */
+async function riddle(kind, opts = {}) {
+  const hub = await island(undefined, { told: { ...HEARD }, ...opts }), answers = [], off = learning.subscribe((e) => answers.push(e));
+  hub.living.ask(kind);
+  await flush();
+  const tap = async (k) => { globalThis.__lines = []; const obj = thing(hub, k); obj.userData.onTap(obj); await flush(); return globalThis.__lines; };
+  const quiet = async (ms) => { globalThis.__lines = []; later(hub, ms); await flush(); return globalThis.__lines; };
+  const stirred = [];
+  for (const [k, list] of Object.entries(hub.living.things)) for (const t of list) { const { stir } = t; t.stir = () => { stirred.push(k); return stir(); }; }
+  return { hub, answers, stirred, tap, quiet, end: () => { off(); hub.exit(); } };
+}
+
+test('a riddle after a game: Chase asks, she taps the right one, and it tells the fact that answers it', async () => {
+  const segments = allSegments(LEVELS, ALL_LETTERS);
+  for (const [season, kinds] of [['summer', Object.keys(ISLAND_QUESTIONS)], ['winter', ['cloud', 'bird', 'windmill', 'lighthouse']]]) for (const kind of kinds) {
+    const r = await riddle(kind, { season }), line = (season === 'winter' && WINTER_QUESTIONS[kind]) || ISLAND_QUESTIONS[kind];
+    assert.deepEqual(globalThis.__lines, ['Mam zagadkę!', line]);
+    for (const l of globalThis.__lines) assert.ok(segments.includes(l), l);
+    clock += 3000;
+    const said = await r.tap(kind), fact = season === 'winter' && kind === 'cloud' ? WINTER_FACTS.cloud : ISLAND_FACTS[kind][{ windmill: 1, butterfly: 1 }[kind] ?? 0];
+    assert.deepEqual(said, ['Tak!', fact]);
+    assert.equal(r.hub.living.open.kind, kind, 'with its picture');
+    assert.equal(r.hub.living.question, null);
+    assert.equal(getWorld().told[kind], 2, 'the facts go on where she was');
+    assert.equal(r.answers.length, 1);
+    const [e] = r.answers;
+    assert.deepEqual([e.mission, e.skill, e.item, e.correct, e.firstTry, e.assistLevel, e.latencyMs], ['island', 'nature', kind, true, true, 0, 3000]);
+    assert.ok(e.options >= 6);
+    assert.deepEqual(globalThis.__sounds.filter((s) => ['fanfare', 'siren', 'win', 'tada', 'no'].includes(s)), [], 'no fuss');
+    r.end();
+  }
+});
+
+test('another thing tells its own fact and the riddle comes again; after two the right one stirs; after three he lets it go', async () => {
+  const r = await riddle('bird'), again = ISLAND_QUESTIONS.bird;
+  assert.deepEqual(await r.tap('cloud'), [ISLAND_FACTS.cloud[2], again]);
+  assert.deepEqual(r.stirred, []);
+  assert.deepEqual(await r.tap('windmill'), [ISLAND_FACTS.windmill[2], again]);
+  assert.deepEqual(r.stirred, ['bird'], 'a clue, without a word');
+  assert.deepEqual(await r.tap('house'), [ISLAND_FACTS.house[2]]);
+  assert.equal(r.hub.living.question, null);
+  assert.deepEqual(r.answers.map((e) => [e.item, e.correct, e.errorType, e.chosen]), [['bird', false, 'wrongChoice', 'cloud'], ['bird', false, 'wrongChoice', 'windmill'], ['bird', false, 'wrongChoice', 'house']]);
+  r.end();
+  const s = await riddle('bird');
+  await s.tap('cloud'); await s.tap('windmill');
+  assert.deepEqual(await s.tap('bird'), ['Tak!', ISLAND_FACTS.bird[0]]);
+  assert.deepEqual([s.answers.at(-1).firstTry, s.answers.at(-1).assistLevel, s.answers.at(-1).attempt], [false, 3, 3], 'she was shown it');
+  s.end();
+});
+
+test('when she is quiet: the riddle once more, then the right one stirs, then nothing', async () => {
+  const r = await riddle('lighthouse');
+  assert.deepEqual(await r.quiet(5000), []);
+  assert.deepEqual(await r.quiet(4000), [ISLAND_QUESTIONS.lighthouse]);
+  assert.deepEqual(await r.quiet(8500), []);
+  assert.deepEqual(r.stirred, ['lighthouse']);
+  assert.ok(r.hub.living.question);
+  await r.quiet(8500);
+  assert.equal(r.hub.living.question, null);
+  assert.deepEqual(await r.quiet(30000), []);
+  assert.deepEqual(r.answers, [], 'silence says nothing about what she knows');
+  r.end();
+});
+
+test('a tap on Chase says the riddle again; a drive or the garden ends it', async () => {
+  const r = await riddle('cloud');
+  globalThis.__lines = [];
+  r.hub.tapPup(); await flush();
+  assert.deepEqual(globalThis.__lines, [ISLAND_QUESTIONS.cloud]);
+  await r.tap('cloud');
+  assert.equal(r.answers[0].assistLevel, 1);
+  r.hub.living.ask('bird'); await flush();
+  r.hub.go('letters');
+  assert.equal(r.hub.living.question, null);
+  r.end();
+  const g = await riddle('cloud');
+  g.hub.leanIn(() => ({ pos: g.hub.view.pos.clone(), look: g.hub.view.look.clone() }));
+  assert.equal(g.hub.living.question, null);
+  g.end();
+});
+
+test('the riddle comes in turn with the things that stir, and never makes her seem tired', async () => {
+  const hub = await island(undefined, { told: { ...HEARD } }), session = getSession();
+  hub.showOne(session);
+  assert.equal(hub.living.question, null, 'first something stirs');
+  hub.showOne(session); await flush();
+  assert.ok(hub.living.question);
+  assert.equal(session.shown.at(-1), `ask:${hub.living.question.kind}`);
+  const before = JSON.stringify([session.recentErrors, session.recentLatency, session.pending]), other = thing(hub, 'house');
+  other.userData.onTap(other); await flush();
+  assert.equal(JSON.stringify([session.recentErrors, session.recentLatency, session.pending]), before);
   hub.exit();
 });
 

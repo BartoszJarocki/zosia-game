@@ -1,6 +1,7 @@
 // The living things of the island. A tap on one of the eight makes it stir for a reason she can see (wind, rain, a door),
 // Chase says one true sentence about it, and a picture of that opens beside it (world/island-facts.js). The next tap,
-// on the thing or on its picture, tells the next of its four facts. A tap that hits nothing opens a flower in the grass, puffs the
+// on the thing or on its picture, tells the next of its four facts. After a game Chase may ask a riddle about one of
+// them (ask). A tap that hits nothing opens a flower in the grass, puffs the
 // sand or leaves a ring on the water. The ground also catches those taps so that a place starts only from its own spot
 // (the engine's fallback otherwise gives the nearest place any tap within 14 % of the screen).
 import * as THREE from 'three';
@@ -12,6 +13,8 @@ import { say, sfx } from '../audio.js';
 import { strayTarget } from '../input/stray.js';
 import { T, ISLAND_FACTS, WINTER_FACTS } from '../lang/pl.js';
 import { noteTold } from '../adventure/rewards.js';
+import { ASKS } from '../adventure/after-game.js';
+import { learning } from '../learning/events.js';
 import { ISLAND_SHOWS, WINTER_SHOWS } from '../world/island-facts.js';
 import { FRAME } from '../world/fact-stage.js';
 import { makeBigButterfly, makeFlower, makeLawnFlower, makeNest, makeSongbird } from '../world/island-life.js';
@@ -39,6 +42,8 @@ export function addLiving(hub, { boats = [], lighthouse, windmill, houses = [], 
   return living;
 }
 
+/** A riddle: how long she may be quiet before Chase asks again, then before the right thing stirs, then before he lets it go (ms). */
+const QUIET = 8000;
 const step = new THREE.Matrix4();
 const pictureWidth = () => Math.min(innerWidth * PICTURE.wide, innerHeight * PICTURE.high * FRAME.width / FRAME.height);
 
@@ -48,6 +53,7 @@ class Living {
     this.shows = new Map(); // every picture once, built when it is first asked for
     this.things = {}; // kind: [{ obj, stir }]
     this.open = null; // the picture on screen
+    this.question = null; // the riddle Chase has asked
     this.frame = new THREE.Group();
     this.frame.visible = false;
     this.frame.userData.dynamic = true;
@@ -65,7 +71,7 @@ class Living {
   /** obj answers taps with the facts of kind; stir() is what it does itself. */
   tell(kind, obj, stir) {
     (this.things[kind] ||= []).push({ obj, stir });
-    this.answer(obj, () => { stir(); this.tellNext(kind, obj); });
+    this.answer(obj, () => { stir(); if (this.question) this.reply(kind, obj); else this.tellNext(kind, obj); });
   }
 
   /** obj answers taps with tell(), unless the island is asleep or she is on her way. */
@@ -99,10 +105,71 @@ class Living {
     return this.spot(thing.obj);
   }
 
+  /** The next fact about it; while a riddle waits, Chase asks it once more after the fact. */
   tellNext(kind, obj) {
     const i = noteTold(kind) % ISLAND_FACTS[kind].length; // (kept between days: she goes on where she was)
+    return this.asking((ask) => this.tellFact(kind, i, obj, { after: ask }));
+  }
+
+  tellFact(kind, i, obj, { before = [], after = [] } = {}) {
     const snowy = this.hub.season === 'winter' && i === 0 && WINTER_FACTS[kind];
-    return this.explain(kind, i, obj, { lines: [snowy || ISLAND_FACTS[kind][i]], make: snowy ? WINTER_SHOWS[kind] : undefined, again: () => this.tellNext(kind, obj) });
+    return this.explain(kind, i, obj, { lines: [...before, snowy || ISLAND_FACTS[kind][i], ...after], make: snowy ? WINTER_SHOWS[kind] : undefined, again: () => this.tellNext(kind, obj) });
+  }
+
+  // ---------- the riddle ----------
+  /** Chase asks which living thing it is. She may answer, look at something else first, or drive off: nothing is ever wrong. */
+  ask(kind) {
+    this.question = { kind, misses: 0, help: 0, turn: 0, heardAt: null, quietAt: Infinity, options: this.onScreen().length };
+    return this.asking((ask) => say([...T.riddle(), ...ask]));
+  }
+
+  /** Say something that ends with the riddle: talk(its line). The quiet is counted from the end of it. */
+  async asking(talk) {
+    const q = this.question, turn = q && ++q.turn;
+    if (q) q.quietAt = Infinity;
+    await talk(q ? T.islandAsk(q.kind, this.hub.season) : []);
+    if (!q || this.question !== q || q.turn !== turn || !this.hub.alive) return;
+    q.quietAt = performance.now();
+    q.heardAt ??= q.quietAt;
+    if (q.misses > 1 && q.help < 2) this.clue();
+  }
+
+  /** She taps Chase, or is quiet: the riddle again. */
+  askAgain() {
+    this.question.help = Math.max(1, this.question.help);
+    return this.asking(say);
+  }
+
+  /** The right one stirs by itself, and they look at it. */
+  clue() {
+    const { hub, question: q } = this, at = this.stir(q.kind);
+    q.help = 2;
+    q.quietAt = performance.now();
+    for (const who of [hub.pup, hub.girl]) who.userData.lookAt(at, 3);
+  }
+
+  /** She taps a living thing while the riddle waits. */
+  reply(kind, obj) {
+    const q = this.question, right = kind === q.kind;
+    learning.emit({ mission: 'island', skill: 'nature', item: q.kind, correct: right, firstTry: q.misses === 0, attempt: q.misses + 1, options: q.options,
+      latencyMs: q.heardAt === null ? 0 : performance.now() - q.heardAt, assistLevel: [0, 1, 3][q.help], ...(!right && { errorType: 'wrongChoice', chosen: kind }) });
+    if (right) {
+      this.question = null;
+      this.hub.pup.userData.setHappy(2);
+      return this.tellFact(kind, ASKS[kind], obj, { before: T.yes() });
+    }
+    if (++q.misses > 2) this.question = null; // (she would rather look round)
+    return this.tellNext(kind, obj);
+  }
+
+  /** While the riddle waits: once more, then the right one stirs, then he lets it go. */
+  wait(now) {
+    const q = this.question;
+    if (!q || now - q.quietAt < QUIET) return;
+    if (document.querySelector?.('.parent-view')) q.quietAt = now; // (a grown-up is reading)
+    else if (!q.help) this.askAgain();
+    else if (q.help === 1) this.clue();
+    else this.question = null;
   }
 
   /** Say the lines and show their picture. again(): what a tap on the picture does. */
@@ -155,8 +222,9 @@ class Living {
   }
 
   move() {
-    if (!this.open) return;
     const now = performance.now();
+    this.wait(now);
+    if (!this.open) return;
     if (!this.open.closing && now > this.open.until) this.open.closing = now;
     if (!this.fit()) return this.clear();
     this.open.picture.userData.move((now - this.open.from) / 1000);
@@ -170,6 +238,7 @@ class Living {
 
   /** (the pictures that are not on screen are freed with the rest) */
   drop() {
+    this.question = null;
     this.dropGround();
     this.clear();
     for (const picture of this.shows.values()) this.hub.scene.add(picture);

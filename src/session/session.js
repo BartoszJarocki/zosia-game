@@ -70,7 +70,8 @@ export function checkAttention(now = Date.now()) {
 
 learning.subscribe((ev) => {
   const s = getSession(ev.at || Date.now());
-  noteEvent(s, ev);
+  // (a wrong tap on the island may only mean she would rather hear about something else: it says nothing about how tired she is)
+  if (ev.mission === 'island') s.lastActiveAt = Math.max(s.lastActiveAt, ev.at || 0); else noteEvent(s, ev);
   // what moved this session: mastery before the first answer (worked back from this answer) → now
   // (progress.js has already folded this event in: it subscribed first)
   const stat = getSkills()?.[ev.skill]?.[ev.item];
