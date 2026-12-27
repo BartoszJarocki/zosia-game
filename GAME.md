@@ -35,8 +35,12 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      asked for it at least three times without seeing it, with a mastery of 0.4 or more (the mark of the letter levels'
      `needs`). A new one comes up when she is back on the island ("Zobacz! W ogródku urósł nowy kwiatek!"), and that is
      said instead of the line about a new kitten or parcel. Each letter has its own spot, in the order of the
-     alphabet; all 22 fit, and a flower never goes away, even after a bad day. A tap says the letter with its word
-     and shows both ("Be jak banan!"); the next tap says its other word.
+     alphabet; all 22 fit, and a flower never goes away, even after a bad day. From the home camera the flowers stand
+     closer than a finger, so the first tap says no letter: the camera leans in and Chase says what they are ("To
+     literki, które już znasz!", once a visit). There every flower is at least 44 pt from the next (64 on the 12.9″
+     iPad) and only its own head answers: a tap says the letter with its word and shows both ("Be jak banan!"), the
+     next tap its other word. A tap beside the flowers, or nine seconds without one, takes her back; a star drives
+     off from there too.
    - **The island wears the season** of the iPad's date, by the school calendar (21 March, 22 June, 23 September,
      22 December). Spring: trees in blossom and new leaves. Summer: apples on the tree and a lawn full of flowers.
      Autumn: yellow and red leaves that fall. Winter: snow on the ground and the roofs, bare trees, falling snow. When she

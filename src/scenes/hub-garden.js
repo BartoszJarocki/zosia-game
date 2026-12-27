@@ -1,10 +1,12 @@
 // The letter garden, on the lawn by Kitty Park: one flower for every letter she knows by its name (adventure/rewards.js
 // growGarden). Each letter has its own spot, in the order of the alphabet, so a flower is always where it was; it never
-// goes away again. A tap says the letter with its word and shows both ("Be jak banan!"); the next tap, its other word.
+// goes away again. From the home camera the flowers stand closer than a finger, so the first tap only brings her near.
+// There a tap says the letter with its word and shows both ("Be jak banan!"); the next tap, its other word. A tap beside
+// the garden, or a while without one, takes her back.
 import * as THREE from 'three';
-import { animate, ease } from '../engine.js';
+import { animate, ease, camera } from '../engine.js';
 import { mat, mesh } from '../models.js';
-import { sfx } from '../audio.js';
+import { say, sfx } from '../audio.js';
 import { glyphTexture, pictureTexture } from '../textures.js';
 import { paintWhole } from '../fx/optimize.js';
 import { letterWord, showLetter, wordChoices } from '../config.js';
@@ -110,24 +112,83 @@ export function letterPicture(letter, emoji) {
   });
 }
 
+const HEAD = HIGH + 0.05, TAP = 0.44; // (a flower answers from its own head only: a taller box would hide the one behind it)
+const AWAY = 9; // seconds without a tap, once the picture has gone
+
+/**
+ * Where the camera stands to see these letters large: every flower below the picture (PICTURE_H of the screen's height at
+ * the top, scenes/hub-living.js) and off the edges. toward: the direction the home camera looks from.
+ */
+export function nearView(letters, [W, H], toward, top) {
+  const eye = new THREE.PerspectiveCamera(camera.fov, W / H, 0.1, 100), dir = toward.clone().normalize(), p = new THREE.Vector3();
+  const spots = letters.map((l) => GARDEN_SPOTS[l]), look = new THREE.Vector3(), up = new THREE.Vector3();
+  const box = () => {
+    const b = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+    for (const [x, z] of spots) for (const [dx, y] of [[-0.6, 0], [0.6, 0], [0, HEAD + 0.6]]) {
+      p.set(x + dx, y, z).project(eye);
+      const px = (p.x + 1) / 2 * W, py = (1 - p.y) / 2 * H;
+      b.left = Math.min(b.left, px); b.right = Math.max(b.right, px); b.top = Math.min(b.top, py); b.bottom = Math.max(b.bottom, py);
+    }
+    return b;
+  };
+  const edge = 24, room = { left: edge, right: W - edge, top: top + edge, bottom: H - edge };
+  look.set(spots.reduce((a, [x]) => a + x, 0) / spots.length, 0.5, spots.reduce((a, [, z]) => a + z, 0) / spots.length);
+  for (let far = 10; ; far += 0.5) {
+    const px = H / (2 * Math.tan(THREE.MathUtils.degToRad(eye.fov / 2)) * far);
+    let b;
+    for (let i = 0; i < 5; i++) { // (put the flowers in the middle of that room)
+      eye.position.copy(look).addScaledVector(dir, far);
+      eye.lookAt(look);
+      eye.updateMatrixWorld(true);
+      b = box();
+      if (i === 4) break;
+      up.set(0, 1, 0).applyQuaternion(eye.quaternion);
+      look.x += ((b.left + b.right) / 2 - (room.left + room.right) / 2) / px;
+      look.addScaledVector(up, ((room.top + room.bottom) / 2 - (b.top + b.bottom) / 2) / px);
+    }
+    if (far > 40 || (b.left >= room.left && b.right <= room.right && b.top >= room.top && b.bottom <= room.bottom)) return { pos: eye.position.clone(), look };
+  }
+}
+
 /** Plant them. fresh: the letters that come up now, one after another. */
 export function addGarden(hub, living, known, fresh = []) {
   const letters = Object.keys(GARDEN_SPOTS).filter((l) => known.includes(l));
   if (!letters.length) return null;
   const garden = makeGarden(letters), { pose } = garden.userData, heard = {};
   hub.scene.add(garden);
+  let quiet = 0, met = false;
+  const swing = (l) => animate(900, (nod) => pose(l, { nod }), ease.linear);
+  const near = async () => {
+    const said = met;
+    met = true;
+    sfx.rustle();
+    letters.forEach(swing); // (all of them: none was chosen yet)
+    quiet = performance.now();
+    const talk = said ? null : say(T.gardenNear());
+    await hub.leanIn(() => nearView(letters, [innerWidth, innerHeight], hub.home.pos.clone().sub(hub.home.look), living.pictureHeight()));
+    await talk;
+    quiet = performance.now();
+  };
   for (const l of letters) {
     const [x, z] = GARDEN_SPOTS[l], first = letterWord(l), words = [first, ...wordChoices(l).filter(([w]) => w !== first[0])];
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.9), new THREE.MeshBasicMaterial({ visible: false }));
-    box.position.set(x, 0.75, z);
-    box.userData.tapHeight = 0.5;
-    hub.scene.add(box);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(TAP, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    head.position.set(x, HEAD, z);
+    head.userData.tapHeight = 0;
+    hub.scene.add(head);
     const tell = () => {
+      quiet = performance.now();
       const i = (heard[l] = (heard[l] ?? -1) + 1) % words.length, [word, emoji] = words[i];
-      return living.explain(`letter ${l}`, i, box, { lines: T.letterLike(l, word), make: () => letterPicture(l, emoji), again: tell });
+      return living.explain(`letter ${l}`, i, head, { lines: T.letterLike(l, word), make: () => letterPicture(l, emoji), again: tell });
     };
-    living.answer(box, () => { sfx.pop(); animate(900, (nod) => pose(l, { nod }), ease.linear); tell(); });
+    living.answer(head, () => {
+      if (!hub.near) return near();
+      if (hub.gliding) return; // (the flowers are still moving under her finger)
+      sfx.pop();
+      swing(l);
+      tell();
+    });
   }
+  hub.onUpdate(() => { if (hub.near && !living.open && performance.now() - quiet > AWAY * 1000) hub.leanOut(); });
   const coming = letters.filter((l) => fresh.includes(l));
   coming.forEach((l, i) => {
     pose(l, { grow: 0 });

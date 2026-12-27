@@ -44,6 +44,7 @@ const HILLS = {
   winter: { color: '#e6eef7', shade: '#cfdcea', leaves: ['#f3f8fd', '#dfe9f3', '#ffffff', '#d5e1ee'], pines: '#a9c5c4' },
 };
 const portrait = () => innerHeight > innerWidth;
+const DRIFT = 0.25; // the camera's idle sway
 const PAW_BASE = 1.5; // the paw is this much bigger than its star
 
 // Letter games on the left, number games on the right.
@@ -83,10 +84,13 @@ export class Hub extends Stage {
     this.silent = silent; // behind the start screen: slow orbit, no talking
     this.invite = []; // what the hub is offering ("Może do Kociego Parku? Dotknij gwiazdki!"), until she picks a place
     // portrait: a little wider than landscape, so the places at the sides (Kitty Park, the balloons, the river, the Treat House) are not cut
-    this.view = { pos: HOME_VIEW.pos.clone(), look: HOME_VIEW.look.clone(), get minWidth() { return portrait() ? 42 : 40; } };
+    this.near = false; // the camera has left its home for the letter garden (leanIn)
+    const width = () => (this.near ? 0 : portrait() ? 42 : 40);
+    this.view = { pos: HOME_VIEW.pos.clone(), look: HOME_VIEW.look.clone(), get minWidth() { return width(); } };
+    this.home = HOME_VIEW;
     this.post = { tilt: 0 };
     this.stray = STRAY.island; // a tap on the sea or the grass starts no drive
-    this.drift = 0.25;
+    this.drift = DRIFT;
   }
 
   enter() {
@@ -327,7 +331,7 @@ export class Hub extends Stage {
     talk.then(() => { this.cutShort &&= !!this.living.open; });
     if (this.suggested) hop(pup, 0.4);
     // (once the island has finished talking, and not while she is asking about something herself)
-    talk.then(() => { if (showsOne && this.alive && !this.busy && !this.night && !this.living.open) this.showOne(session); });
+    talk.then(() => { if (showsOne && this.alive && !this.busy && !this.night && !this.near && !this.living.open) this.showOne(session); });
     // a nudge when she goes quiet, at most twice per visit (never endless): the invitation again, never old news
     if (step !== 'mission' && step !== 'finale') return;
     let nudges = 0;
@@ -401,7 +405,7 @@ export class Hub extends Stage {
     hit.userData.zone = true; // invisible: anything real behind it gets the tap first
     this.scene.add(hit);
     marker.userData.tapHeight = 0;
-    this.tappable(hit, () => this.tapPlace(kind));
+    this.tappable(hit, () => (this.near ? this.tapGround() : this.tapPlace(kind))); // (from the garden only its star starts a drive: a tap beside a flower must not)
     this.tappable(marker, () => this.tapPlace(kind));
   }
 
@@ -413,6 +417,57 @@ export class Hub extends Stage {
     seen.push(kind);
     const at = kind === 'kitten' ? visit() : this.living.stir(kind);
     for (const who of [this.pup, this.girl]) who.userData.lookAt(at, 3);
+  }
+
+  /** The camera glides from its home to view() ({ pos, look }) and stays there, also when the iPad turns, until leanOut. */
+  async leanIn(view) {
+    if (this.near || this.busy) return;
+    this.near = true;
+    this.living.clear();
+    const from = this.homeEye(), look0 = HOME_VIEW.look.clone();
+    let to = view(), shape = innerWidth / innerHeight;
+    const place = (k) => { this.view.pos.lerpVectors(from, to.pos, k); this.view.look.lerpVectors(look0, to.look, k); this.drift = DRIFT * (1 - 0.85 * k); };
+    this.stopNear = this.onUpdate(() => {
+      if (this.gliding || shape === innerWidth / innerHeight) return;
+      shape = innerWidth / innerHeight;
+      to = view();
+      place(1);
+    });
+    await this.glide(place);
+  }
+
+  /** And back home. */
+  async leanOut() {
+    if (!this.near || this.gliding || this.busy) return;
+    this.letGo();
+    this.living.clear();
+    const pos0 = this.view.pos.clone(), look0 = this.view.look.clone(), drift0 = this.drift;
+    const back = await this.glide((k) => {
+      this.view.pos.lerpVectors(pos0, this.homeEye(), k);
+      this.view.look.lerpVectors(look0, HOME_VIEW.look, k);
+      this.drift = drift0 + (DRIFT - drift0) * k;
+    });
+    if (!back) return;
+    this.view.pos.copy(HOME_VIEW.pos);
+    this.near = false;
+  }
+
+  /** place(k), k from 0 to 1. Her drive takes the camera over at any moment (letGo). Resolves to whether it got there. */
+  async glide(place) {
+    const mine = (this.gliding = {});
+    await animate(900, (k) => { if (this.gliding === mine) place(k); }, ease.inOut);
+    if (this.gliding !== mine) return false;
+    this.gliding = null;
+    return true;
+  }
+
+  /** Nothing holds the camera near the garden any more. */
+  letGo() { this.stopNear?.(); this.stopNear = this.gliding = null; }
+
+  /** Where the camera stands at home on this screen (engine.js frameCamera moves it back until minWidth fits). */
+  homeEye() {
+    const dir = HOME_VIEW.pos.clone().sub(HOME_VIEW.look), need = (portrait() ? 42 : 40) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+    return dir.setLength(Math.max(dir.length(), need)).add(HOME_VIEW.look);
   }
 
   tapPlace(kind) { return this.asleep ? this.wake(kind) : this.go(kind); }
@@ -447,6 +502,7 @@ export class Hub extends Stage {
     this.busy = true;
     this.invite = [];
     this.living.clear();
+    this.letGo();
     const p = LAYOUT[kind];
     hush();
     // the siren and the lights are for a rescue: the kitten, the balloons, or the alarm at the Lookout
