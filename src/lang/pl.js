@@ -434,6 +434,17 @@ export const SEA_THING_FEATURES = {
   shell: 'Co fale przynoszą na plażę?',
 };
 
+/** After a game Chase may ask about something on the island she has already heard about (adventure/after-game.js ASKS). */
+export const ISLAND_QUESTIONS = {
+  windmill: 'Co miele ziarno na mąkę?',
+  butterfly: 'Kto był kiedyś gąsienicą?',
+  bird: 'Kto buduje gniazdo z gałązek?',
+  cloud: 'Skąd pada deszcz?',
+  lighthouse: SEA_THING_FEATURES.lighthouse,
+  tree: 'Gdzie rosną jabłka?',
+};
+export const WINTER_QUESTIONS = { cloud: 'Skąd pada śnieg?' };
+
 /** The reef: the exact Polish place forms and animal forms, kept as data. */
 export const REEF_FACTS = [
   'Krab chodzi bokiem.',
@@ -658,6 +669,9 @@ export const T = {
   // Adventure Bay changes (said the first time the hub shows them), by reward type (adventure/world.js REWARDS)
   worldNew: (type) => (WORLD_LINES[type] ? [WORLD_LINES[type]] : []),
   season: (season, day) => [SEASON_LINES[season][day % 2]],
+  // the island's question: a riddle with one living thing for its answer
+  riddle: () => ['Mam zagadkę!'],
+  islandAsk: (kind, season) => [(season === 'winter' && WINTER_QUESTIONS[kind]) || ISLAND_QUESTIONS[kind]],
   // the letter garden: a letter she has come to know
   gardenNear: () => ['To literki, które już znasz!', 'Dotknij kwiatka!'],
   gardenNew: (letters) => (letters.length > 1 ? ['Zobacz! W ogródku urosły nowe kwiatki!'] : ['Zobacz! W ogródku urósł nowy kwiatek!', ...T.letterLike(letters[0])]),
@@ -947,6 +961,7 @@ export function allSegments(levels, allLetters) {
   Object.keys(STORY_LINES).forEach((line) => add(T[line]()));
   add(T.gardenNear()); add(T.gardenNew(['A'])); add(T.gardenNew(['A', 'B']));
   add(Object.values(SEASON_LINES).flat()); add(Object.values(WINTER_FACTS));
+  add(T.riddle()); [ISLAND_QUESTIONS, WINTER_QUESTIONS].forEach((lines) => add(Object.values(lines)));
   add(T.conesDots(true)); add(T.conesDots(false)); add(T.countDots()); add(T.conesGoal()); add(T.conesSaved());
   const marsMax = Math.max(...levels.mars.map((l) => l.max));
   nums.slice(0, marsMax).forEach((n) => { add(T.marsAsk(n)); add(T.marsRepeat(n)); });

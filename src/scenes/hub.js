@@ -9,7 +9,7 @@ import { dust } from '../fx/particles.js';
 import { glyphTexture, labelTexture, discTexture, keep, freePictures } from '../textures.js';
 import { groundMat } from '../scenery.js';
 import { CONFIG } from '../config.js';
-import { getWorld, getVisited, getSessions, getLastTrip } from '../progress.js';
+import { getSkills, getWorld, getVisited, getSessions, getLastTrip } from '../progress.js';
 import { detail } from './mission.js';
 import { say, sfx, hush } from '../audio.js';
 import { pick } from '../util.js';
@@ -331,7 +331,7 @@ export class Hub extends Stage {
     if (step !== 'mission' && step !== 'finale') return;
     let nudges = 0;
     this.idleTimer = setInterval(() => {
-      if (!this.alive || this.busy) return;
+      if (!this.alive || this.busy || this.living.question) return;
       if (++nudges > 2) { clearInterval(this.idleTimer); return; }
       shown?.nudge();
       say(invite);
@@ -349,7 +349,7 @@ export class Hub extends Stage {
       const [x, y, scale = size] = portrait() ? tall : wide;
       paw.scale.setScalar(scale);
       paw.position.set(x, y + Math.abs(Math.sin(t * 4.5)) * scale * 0.24, 0);
-      paw.material.opacity = this.asleep || this.living.open ? 0 : 1; // (not over a picture)
+      paw.material.opacity = this.asleep || this.living.open || this.living.question ? 0 : 1; // (not over a picture, nor while a riddle waits)
       if (t < next || this.busy || this.asleep) return;
       next = t + 2.4;
       marker.getWorldPosition(at);
@@ -404,12 +404,13 @@ export class Hub extends Stage {
     this.tappable(marker, () => this.tapPlace(kind));
   }
 
-  /** After a game: one thing on the island stirs, once, and the two of them turn to look (adventure/after-game.js). */
+  /** After a game: one thing on the island stirs, once, and the two of them turn to look; or Chase asks a riddle (adventure/after-game.js). */
   showOne(session) {
     const seen = (session.shown ||= []), { kittens = [], visit } = this.worldObjs || {};
-    const kind = pickMoment({ told: getWorld().told, seen, kittens: kittens.length, onScreen: this.living.onScreen() });
+    const kind = pickMoment({ told: getWorld().told, seen, kittens: kittens.length, onScreen: this.living.onScreen(), season: this.season, answered: getSkills().nature });
     if (!kind) return;
     seen.push(kind);
+    if (kind.startsWith('ask:')) { this.living.ask(kind.slice(4)); return; }
     const at = kind === 'kitten' ? visit() : this.living.stir(kind);
     for (const who of [this.pup, this.girl]) who.userData.lookAt(at, 3);
   }
@@ -418,6 +419,7 @@ export class Hub extends Stage {
   async leanIn(view) {
     if (this.near || this.busy) return;
     this.near = true;
+    this.living.question = null;
     this.living.clear();
     const from = this.homeEye(), look0 = HOME_VIEW.look.clone();
     let to = view(), shape = innerWidth / innerHeight;
@@ -473,7 +475,7 @@ export class Hub extends Stage {
     this.cheerUntil = performance.now() / 1000 + 1.5;
     this.girl.userData.setHappy(1.5);
     hop(this.girl, 0.4);
-    say([pick(T.tapGirl()), ...this.invite]);
+    if (this.living.question) this.living.askAgain(); else say([pick(T.tapGirl()), ...this.invite]);
   }
 
   tapTruck() {
@@ -488,7 +490,7 @@ export class Hub extends Stage {
     sfx.bark();
     this.pup.userData.setHappy(1.5);
     hop(this.pup, 0.5);
-    say([pick(T.tapPup()), ...this.invite]); // (his line cuts the invitation, so it comes again)
+    if (this.living.question) this.living.askAgain(); else say([pick(T.tapPup()), ...this.invite]); // (his line cuts the invitation, so it comes again)
   }
 
   async go(kind) {
@@ -496,6 +498,7 @@ export class Hub extends Stage {
     if (!this.alive || this.busy) return;
     this.busy = true;
     this.invite = [];
+    this.living.question = null;
     this.living.clear();
     this.letGo();
     const p = LAYOUT[kind];

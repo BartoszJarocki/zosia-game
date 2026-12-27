@@ -31,6 +31,13 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    - **After a game** one of them stirs by itself, once, when Chase has finished talking: the one she knows least, the
      nearest first. Chase and Zosia turn to look. Nothing glows and nothing asks for a tap; if she taps it, it tells
      her what she saw. Once a session, a rescued kitten trots over to be petted instead.
+   - **A riddle.** In turn with that, never first in a session, Chase asks about something she has already heard on
+     the island and can see now: "Mam zagadkę! Kto buduje gniazdo z gałązek?" (also the windmill, the butterfly, the
+     cloud, the lighthouse, and the apple tree while apples hang on it). The right thing: "Tak!" and the fact that
+     answers it, with its picture. Another thing tells its own fact as always, and Chase asks once more. After two of
+     those, or when she is quiet, the right one stirs by itself. Then he lets it go. There is no "no", no star and no
+     fanfare, a place's star still drives off at once, and a tap on Chase says the riddle again. The grown-ups' page
+     lists the answers under Nature; they never count as a sign that she is tired.
    - **The letter garden**, on the lawn by Kitty Park, grows one flower for every letter she knows by its name:
      asked for it at least three times without seeing it, with a mastery of 0.4 or more (the mark of the letter levels'
      `needs`). A new one comes up when she is back on the island ("Zobacz! W ogródku urósł nowy kwiatek!"), and that is
