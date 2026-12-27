@@ -25,9 +25,9 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      its nest, the cloud over the lawn, the lighthouse, the apple tree, every house with its kitten, and the sailing boats.
      A tap makes the thing stir for a reason she can see (the cloud rains and the flowers under it open), Chase
      says one sentence ("Wiatr kręci wiatrakiem.") and a picture shows it happening. A tap on the thing
-     or on its picture tells the second fact. The picture leaves by itself, and at once when she sets off. If her
+     or on its picture tells the next of its four facts. The picture leaves by itself, and at once when she sets off. If her
      tap cut off the invitation, Chase says it again after the fact. At night they sleep: a tap gets the sleepy answer.
-     The facts she has heard are kept, so the next day goes on with the other one.
+     The facts she has heard are kept, so the next day goes on with the next one.
    - **After a game** one of them stirs by itself, once, when Chase has finished talking: the one she knows least, the
      nearest first. Chase and Zosia turn to look. Nothing glows and nothing asks for a tap; if she taps it, it tells
      her what she saw. Once a session, a rescued kitten trots over to be petted instead.
@@ -55,7 +55,9 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
    - For the parent: an egg hatches after about two weeks, a caterpillar takes weeks to become a butterfly, an apple
      ripens over a summer and an apple tree grows for years. The pictures show each in about ten seconds. A cat needs
      some light to see: it sees in the dark far better than we do, not in full darkness. In the picture of the
-     mill, the grain, the stones and the flour stand close together; in a real mill they are on separate floors.
+     mill, the grain, the stones and the flour stand close together; in a real mill they are on separate floors. In a
+     dry year a tree may skip a ring. A cat purrs when it is content, but also when it is frightened or in pain, so the
+     line says "often". A life vest helps her float; it never replaces a grown-up at arm's length.
 3. **A mission** — short: a few rounds (the `rounds` column below; paw prints at the top fill in).
    The speech bubble shows what to look for, and tapping it repeats the question. While the question, a "no"
    or a clue is being said, a tap says nothing new and the line plays to its end. The bubble bounces, and in the

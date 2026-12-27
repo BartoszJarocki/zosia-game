@@ -70,6 +70,7 @@ const { getSkills, getWorld } = await import('../src/progress.js');
 const { letterPicture, nearView, GARDEN_SPOTS } = await import('../src/scenes/hub-garden.js');
 const { wordChoices } = await import('../src/config.js');
 const { SEASONS, seasonOf } = await import('../src/world/season.js');
+const more = await import('../src/world/island-facts-more.js');
 const { WINTER_SHOWS } = await import('../src/world/island-facts.js');
 const { ISLAND_FACTS, SEASON_LINES, WINTER_FACTS, T, allSegments } = await import('../src/lang/pl.js');
 const { LEVELS, ALL_LETTERS } = await import('../src/levels/data.js');
@@ -106,13 +107,13 @@ async function island([w, h] = [1180, 820], { told = {}, played = [], season = '
 const thing = (hub, kind) => hub.living.things[kind][0].obj;
 const spritesAndPoints = (hub) => { let n = 0; hub.scene.traverse((o) => { if (o.isPoints || (o.isSprite && o.parent === hub.scene)) n++; }); return n; };
 
-test('eight things, two facts each, every fact with a picture and on the recording list', () => {
+test('eight things, four facts each, every fact with a picture and on the recording list', () => {
   const segments = allSegments(LEVELS, ALL_LETTERS);
   assert.equal(KINDS.length, 8);
   assert.deepEqual(Object.keys(ISLAND_SHOWS), KINDS);
   for (const kind of KINDS) {
-    assert.equal(ISLAND_FACTS[kind].length, 2, kind);
-    assert.equal(ISLAND_SHOWS[kind].length, 2, `${kind}: a picture for each`);
+    assert.equal(ISLAND_FACTS[kind].length, 4, kind);
+    assert.equal(ISLAND_SHOWS[kind].length, 4, `${kind}: a picture for each`);
     for (const line of ISLAND_FACTS[kind]) { assert.ok(segments.includes(line), line); assert.match(line, /^[A-ZŁŚŻ].*\.$/); assert.ok(line.length < 60, `short enough for her: ${line}`); }
   }
 });
@@ -128,7 +129,7 @@ test('a tap says one fact and opens its picture; the next tap, on the thing or i
     assert.deepEqual([hub.living.open.kind, hub.living.open.i], [kind, 0]);
     hub.living.panel.userData.onTap(hub.living.panel);
     await flush();
-    assert.deepEqual(globalThis.__lines, ISLAND_FACTS[kind], kind);
+    assert.deepEqual(globalThis.__lines, ISLAND_FACTS[kind].slice(0, 2), kind);
     assert.deepEqual([hub.living.open.kind, hub.living.open.i], [kind, 1]);
     assert.equal(hub.living.frame.children.filter((o) => o.userData.framed).length, 1, 'one picture at a time');
   }
@@ -229,6 +230,22 @@ test('every story is on the screen in both shapes, moves, and a tap on it goes t
   }
 });
 
+test('a story\'s bubble stays behind an open picture', async () => {
+  const hub = await island();
+  for (const id of ['hungry-chase', 'lost-kitten', 'balloons-escaping']) {
+    const were = new Set(); hub.scene.traverse((o) => were.add(o));
+    addStory(hub, EVENTS.find((e) => e.id === id));
+    const bubbles = []; hub.scene.traverse((o) => { if (!were.has(o) && o.isSprite && o.renderOrder === 5) bubbles.push(o); });
+    if (id === 'hungry-chase') assert.equal(bubbles.length, 1);
+    const seen = () => bubbles.map((b) => { let o = b; while (o && !o.userData.tick) o = o.parent; o.userData.tick(0.016, 1); return b.material.depthTest; });
+    assert.ok(seen().every((d) => d === false), `${id}: in front of the island`);
+    hub.living.show('house', 0, thing(hub, 'house'));
+    assert.ok(seen().every((d) => d === true), `${id}: behind the picture`);
+    hub.living.clear();
+  }
+  hub.exit();
+});
+
 test('the sleeping island tells no facts', async () => {
   const hub = await island();
   hub.sleep({ now: true });
@@ -308,9 +325,54 @@ test('a miss opens a flower in the grass, rings on the sea, dust on the road and
 const at = (kind, i) => { const p = (i === 'winter' ? WINTER_SHOWS[kind] : ISLAND_SHOWS[kind][i])(); return { ...p.userData, move: p.userData.move, root: p }; };
 const inside = (o, box) => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).applyMatrix4(box.matrixWorld.clone().invert()); };
 
+test('the later pictures show what Chase says', () => {
+  const hex = (o) => o.color.getHexString(), warm = (o) => o.color.r - o.color.b;
+  const bread = at('windmill', 2); // dough, into the oven, and a brown loaf comes out
+  bread.move(1.7); const pale = hex(bread.crust);
+  bread.move(5); assert.ok(Math.abs(bread.loaf.position.x - bread.oven) < 0.01, 'it bakes in the oven');
+  bread.move(8); assert.ok(bread.loaf.position.x < 0 && hex(bread.crust) !== pale && bread.crust.color.getHSL({}).l < 0.35, 'brown, out of the oven');
+  const power = at('windmill', 3); // no light before the wind has turned the blades
+  power.move(0.5); const still = power.blades.rotation.z;
+  assert.ok(warm(power.pane) < 0);
+  power.move(6); assert.ok(power.blades.rotation.z < still - 5 && warm(power.pane) > 0.3, 'the wind turns it and the window is lit');
+  const wings = at('butterfly', 2), counted = [0.5, 1.6, 2.6, 3.5, 4.5].map((t) => { wings.move(t); return wings.dots.filter((d) => d.visible).length; });
+  assert.deepEqual(counted, [0, 1, 2, 3, 4]);
+  const taste = at('butterfly', 3), tongue = () => taste.fly.userData.parts.tongue.scale.x > 0.5; // the feet first, then the tongue
+  taste.move(3); assert.ok(taste.rings.some(({ r }) => r.visible) && !tongue());
+  taste.move(5.5); assert.ok(taste.rings.every(({ r }) => !r.visible) && tongue());
+  const feed = at('bird', 2);
+  for (let i = 0; i < 3; i++) {
+    feed.move((i + 0.4) * more.FEED.trip); assert.ok(feed.worm.visible, `it brings worm ${i}`);
+    feed.move((i + 0.6) * more.FEED.trip); assert.ok(!feed.worm.visible, `and gives it away ${i}`);
+  }
+  assert.ok(feed.chicks.every((c) => c.userData.beak.scale.y < 0.5), 'all three have eaten');
+  const south = at('bird', 3); south.move(1); const from = south.flock.position.x; south.move(7);
+  assert.ok(from < -0.6 && south.flock.position.x > 0.5, 'from the yellow trees to the palm');
+  const lens = at('cloud', 2); lens.move(0.2); assert.ok(lens.drops.every(({ d }) => !d.visible));
+  lens.move(4); assert.ok(lens.drops.every(({ d, x, y }) => d.visible && Math.hypot(x, y) < lens.radius), 'the droplets are in the glass');
+  const bow = at('cloud', 3), arc = () => Math.max(...bow.arcs.map((a) => a.material.opacity)); // rain alone makes none
+  bow.move(1.9); assert.ok(arc() < 0.01 && !bow.sun.visible);
+  bow.move(6); assert.ok(arc() > 0.7 && bow.sun.visible);
+  assert.deepEqual(bow.arcs.map((a) => a.geometry.parameters.outerRadius).sort((a, b) => b - a), bow.arcs.map((a) => a.geometry.parameters.outerRadius), 'red on the outside');
+  const fire = at('lighthouse', 3); fire.move(0.1); const small = fire.flames[0].scale.y; fire.move(5); assert.ok(fire.flames[0].scale.y > small * 1.8);
+  const bees = at('tree', 2);
+  bees.move(1.7); assert.ok(bees.buds.every((b) => b.bloom.visible && !b.apple.visible));
+  bees.move(10); assert.ok(bees.buds.every((b) => !b.bloom.visible && b.apple.visible), 'apples where the bee has been');
+  const trunk = at('tree', 3), years = [0.1, 1.2, 2.45, 3.7, 4.95, 6.2].map((t) => { trunk.move(t); return trunk.rings.filter((r) => r.visible).length; });
+  assert.deepEqual(years, [0, 1, 2, 3, 4, 5], 'one ring a year');
+  const cat = at('house', 2); cat.move(2.4); assert.ok(cat.feathers[0].visible && !cat.feathers[1].visible && cat.head.rotation.y > 0.3, 'it turns to what its whiskers felt');
+  cat.move(5.8); assert.ok(cat.feathers[1].visible && cat.head.rotation.y < -0.3);
+  const purr = at('house', 3); purr.move(0.2); assert.ok(purr.eyes.scale.y > 0.9); purr.move(3); assert.ok(purr.eyes.scale.y < 0.1 && purr.waves.some((w) => w.material.opacity > 0.3));
+  const moored = at('boat', 2), stays = [], drifts = [];
+  for (let t = 3; t < 8.4; t += 0.3) { moored.move(t); stays.push(moored.boat.position.x); drifts.push(moored.leaf.position.x); }
+  assert.ok(Math.max(...stays) - Math.min(...stays) < 0.25 && Math.max(...drifts) - Math.min(...drifts) > 2, 'the leaf drifts away, the boat stays');
+  const vest = at('boat', 3);
+  for (let t = 0; t < 9; t += 0.1) { vest.move(t); assert.ok(vest.girl.position.y + 1.25 * vest.size > vest.water(vest.x, t) + 0.05, `her face is out of the water at ${t.toFixed(1)}`); }
+});
+
 test('no picture lets a thing out past its white rim', () => {
   const out = {}; // the worst of each picture, all in one message
-  for (const [kind, i] of [...KINDS.flatMap((kind) => [[kind, 0], [kind, 1]]), ['cloud', 'winter']]) {
+  for (const [kind, i] of [...KINDS.flatMap((kind) => ISLAND_SHOWS[kind].map((_, i) => [kind, i])), ['cloud', 'winter']]) {
     const p = at(kind, i), v = new THREE.Vector3();
     for (let t = 0; t < 14; t += 0.35) {
       p.move(t);
