@@ -47,8 +47,9 @@ row changes the game and adding a row adds a level. See [Adding or changing leve
      arrives, Chase says one sentence about what she can see ("Jest zima. Pada śnieg."), one of two by the day.
      No place, house or tree moves. In winter the butterfly and the flowers are gone, a tap on the lawn puffs snow, the
      cloud snows ("Zimą z chmury pada śnieg.") and a bird comes to the picnic instead of the ants; from autumn on the
-     ducklings are grown. The letter garden blooms all year: it shows what she knows, not the weather. The games
-     themselves stay in summer.
+     ducklings are grown. The letter garden blooms all year: it shows what she knows, not the weather. On
+     the sea map our island and the mainland wear the season too, with snow in the air in winter (not over a picture).
+     The games themselves stay in summer.
    - **A tap that hits nothing** opens a flower in the grass (seven at most: then the first one moves), makes rings on
      the sea, or puffs a little dust on a road or the sand. No pop and no sparkles.
    - For the parent: an egg hatches after about two weeks, a caterpillar takes weeks to become a butterfly, an apple

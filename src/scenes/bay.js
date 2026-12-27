@@ -7,6 +7,9 @@ import { makeBush, makeCloud, makeHills, makeTree } from '../world/nature.js';
 import { makeWater } from '../world/water.js';
 import { makeChannelBuoy, makeCrab, makeGull, makeLittleBoat, makeSeal as sealModel, makeTower } from '../world/sea-life.js';
 import { FRAME, SEA_SHOWS } from '../world/sea-facts.js';
+import { HILLS } from '../world/season.js';
+import { makeFalling } from '../world/falling.js';
+import { seasonNow } from '../session/session.js';
 import { say, sfx, hush, unlockAudio } from '../audio.js';
 import { SEA_LINES, SEA_TO, SEA_INVITE, SEA_FACTS, SEA_NAMES } from '../lang/pl.js';
 import { PLACES, placesIn } from '../places.js';
@@ -48,6 +51,8 @@ const ABOVE_MIDDLE = 0.052;
 /** How much water is seen round a stop, in radii: more where its picture happens on the water. */
 const VISIT_WIDTH = { island: 3.6, buoy: 3.9 };
 const WATER_Y = -0.3;
+/** The grass of our island, seen from the sea. */
+const GRASS = { spring: '#7ad06a', summer: '#6fcf62', autumn: '#b3ac52', winter: '#eef4fb' };
 const LAUNCH = {
   island: { x: 0, z: -8, r: 5 },
   boat: { x: 2.3, z: 1.4, y: -0.55, scale: 1.6 },
@@ -106,20 +111,21 @@ export function mapView(width, height, here = 'island', suggested = null, fov = 
   return fitView(mapPoints(here, suggested), width, height, face, FORWARD, fov);
 }
 
-function makeIsland(r) {
-  const g = new THREE.Group();
+/** Our island from the sea: it wears the season, as it does when she stands on it. */
+function makeIsland(r, season) {
+  const g = new THREE.Group(), snow = season === 'winter';
   g.add(patch(r, '#a5f3fc'));
   const base = new THREE.Group();
   base.add(mesh(new THREE.CylinderGeometry(r * 0.82, r, 0.55, 32), mat('#f4d88f', { roughness: 1 }), { y: 0.3, shadow: false }));
-  base.add(mesh(new THREE.CylinderGeometry(r * 0.66, r * 0.78, 0.5, 32), mat('#6fcf62', { roughness: 1 }), { y: 0.75, shadow: false }));
-  base.add(makeHome({ wall: '#f4d88f', at: [-r * 0.25, 1, r * 0.12], scale: r * 0.25 }));
+  base.add(mesh(new THREE.CylinderGeometry(r * 0.66, r * 0.78, 0.5, 32), mat(GRASS[season], { roughness: 1 }), { y: 0.75, shadow: false }));
+  base.add(makeHome({ wall: '#f4d88f', at: [-r * 0.25, 1, r * 0.12], scale: r * 0.25, snow }));
   g.add(base);
   for (const [x, z, scale, type, seed] of [[0.42, -0.26, 0.62, 'round', 5], [0.02, -0.46, 0.5, 'birch', 2], [0.5, 0.2, 0.4, 'apple', 7]]) {
-    const tree = makeTree({ type, scale: r * scale * 0.5, seed });
+    const tree = makeTree({ type, scale: r * scale * 0.5, seed, season });
     tree.position.set(x * r, 0.95, z * r);
     base.add(tree);
   }
-  const bush = makeBush({ scale: r * 0.18, seed: 3 });
+  const bush = makeBush({ scale: r * 0.18, seed: 3, season });
   bush.position.set(-r * 0.05, 0.98, r * 0.42);
   base.add(bush);
   paintWhole(base);
@@ -335,6 +341,7 @@ export class Bay extends AreaMap {
   }
 
   addBackdrop() {
+    const season = seasonNow();
     this.scene.background = new THREE.Color('#8fdcff');
     this.scene.add(new THREE.HemisphereLight('#f2fbff', '#6fb7a3', 1.6));
     const sun = new THREE.DirectionalLight('#fff2cf', 2.1);
@@ -345,7 +352,9 @@ export class Bay extends AreaMap {
     const sea = mesh(new THREE.PlaneGeometry(170, 150), water.material, { y: -0.35, z: -3, rx: -Math.PI / 2, shadow: false });
     sea.userData.tick = water.update;
     this.scene.add(sea);
-    const hills = makeHills({ radius: 58, count: 7, height: [4, 9], color: '#5cbf5a', seed: 8, trees: false });
+    const hills = makeHills({ radius: 58, count: 7, height: [4, 9], ...HILLS[season], seed: 8, trees: false });
+    this.snow = season === 'winter' ? makeFalling(season, { detail: 0 }) : null;
+    if (this.snow) this.scene.add(this.snow);
     hills.position.y = -1.6;
     this.scene.add(hills);
     for (let i = 0; i < 2; i++) {
@@ -375,7 +384,7 @@ export class Bay extends AreaMap {
 
   makeStop(kind) {
     const { at, r, height } = BAY_LAYOUT[kind];
-    const g = BUILD[kind](r);
+    const g = BUILD[kind](r, seasonNow());
     g.position.set(at[0], 0, at[2]);
     g.userData.foot = r;
     g.userData.top = height;
@@ -525,6 +534,7 @@ export class Bay extends AreaMap {
   }
 
   animateWorld(dt, t, now) {
+    if (this.snow) this.snow.visible = !this.show?.userData.framed; // (over a picture it would look like stars)
     const stirs = now < (this.stirUntil || 0) ? 1 : 0;
     this.stir = THREE.MathUtils.lerp(this.stir ?? 0, stirs, Math.min(1, dt * 6));
     const { buoy, port, shallows, seal, gulls } = Object.fromEntries(Object.entries(this.bodies).map(([k, g]) => [k, g.userData]));
@@ -568,7 +578,7 @@ export class Bay extends AreaMap {
     this.launchRoot.add(mesh(new THREE.PlaneGeometry(90, 70), water.material, { y: WATER_Y, rx: -Math.PI / 2, shadow: false }));
     const island = LAUNCH.island;
     this.launchRoot.add(mesh(new THREE.CylinderGeometry(island.r, island.r * 1.08, 0.7, 36), mat('#f4d88f', { roughness: 1 }), { y: WATER_Y + 0.05, z: island.z, shadow: false }));
-    this.launchRoot.add(mesh(new THREE.CylinderGeometry(island.r * 0.72, island.r * 0.78, 0.5, 36), mat('#6fcf62', { roughness: 1 }), { y: WATER_Y + 0.2, z: island.z - 0.6, shadow: false }));
+    this.launchRoot.add(mesh(new THREE.CylinderGeometry(island.r * 0.72, island.r * 0.78, 0.5, 36), mat(GRASS[seasonNow()], { roughness: 1 }), { y: WATER_Y + 0.2, z: island.z - 0.6, shadow: false }));
     this.launchRoot.add(mesh(rbox(2.0, 0.22, 7.6, 0.06), mat('#b45309', { roughness: 0.9 }), { y: WATER_Y + 0.44, z: -1.8, shadow: false }));
     for (const x of [-0.9, 0.9]) for (const z of [-4.4, -2.2, 0.2, 1.9]) {
       this.launchRoot.add(mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.1, 8), mat('#92400e'), { x, y: WATER_Y + 0.2, z, shadow: false }));

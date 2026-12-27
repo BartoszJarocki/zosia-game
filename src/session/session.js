@@ -9,6 +9,7 @@ import { SESSION, createSession, isStale, noteEvent, noteReplay, completeMission
 import { attention } from './attention.js';
 import { eventById } from '../adventure/events.js';
 import { completeEvent } from '../adventure/rewards.js';
+import { seasonOf } from '../world/season.js';
 
 const staleAfter = () => ({ newSessionAfterMs: (CONFIG.session?.newAfterMinutes ?? 15) * 60 * 1000 });
 let current = null;
@@ -16,8 +17,12 @@ let current = null;
 /**
  * Developer overrides (tests, #parent dev tools):
  *   suggest  a place to suggest next instead of the director's pick
+ *   season   a season for the island and the bay instead of the date's
  */
 export const dev = { suggest: null, suggestOnce: null, season: null };
+
+/** The season outside now. */
+export const seasonNow = () => dev.season || seasonOf(new Date());
 
 /** A new session (the start button). */
 export function startSession(now = Date.now()) {

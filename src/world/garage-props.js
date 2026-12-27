@@ -224,11 +224,12 @@ export function makeGarageCruiser() {
 
 /** Small garage for the island: a rolled-up door with a circle, a square and a triangle over it. Kept low, so the
  *  place's level stars float clear of it. */
-export function makeGarageLandmark() {
+export function makeGarageLandmark(season) {
   const g = new THREE.Group();
   g.add(mesh(cyl(2.7, 2.7, 0.12, 48), mat('#cbd5e1', { roughness: 0.95 }), { y: 0.06 }));
   g.add(mesh(rbox(2.8, 1.75, 1.9, 0.1), mat('#f8fafc', { roughness: 0.8 }), { y: 0.88, z: -0.5 }));
   g.add(mesh(rbox(3.1, 0.2, 2.2, 0.08), mat('#1e4fbf', { roughness: 0.45 }), { y: 1.82, z: -0.5 }));
+  if (season === 'winter') g.add(mesh(rbox(3.0, 0.14, 2.1, 0.06), mat('#f7fbff', { roughness: 0.9 }), { y: 1.97, z: -0.5, shadow: false }));
   g.add(mesh(rbox(1.7, 1.0, 0.08, 0.04), mat('#334155', { roughness: 0.95 }), { y: 0.52, z: 0.46 }));
   for (let i = 0; i < 3; i++) g.add(mesh(rbox(1.75, 0.1, 0.1, 0.04), mat('#94a3b8', { metalness: 0.3, roughness: 0.5 }), { y: 0.98 - i * 0.12, z: 0.5 }));
   g.add(mesh(cyl(0.2, 0.2, 0.1, 24), mat(COLOUR_HEX.red), { x: -0.62, y: 1.38, z: 0.48, rx: Math.PI / 2 }));
