@@ -67,7 +67,7 @@ const { ISLAND_SHOWS, CATERPILLAR, HATCH, DRINKS, APPLE, SEED, DROP, TRIP } = aw
 const { FRAME } = await import('../src/world/fact-stage.js');
 const { dev, startSession, getSession, missionDone } = await import('../src/session/session.js');
 const { getSkills, getWorld } = await import('../src/progress.js');
-const { letterPicture, GARDEN_SPOTS } = await import('../src/scenes/hub-garden.js');
+const { letterPicture, nearView, GARDEN_SPOTS } = await import('../src/scenes/hub-garden.js');
 const { wordChoices } = await import('../src/config.js');
 const { SEASONS, seasonOf } = await import('../src/world/season.js');
 const { WINTER_SHOWS } = await import('../src/world/island-facts.js');
@@ -418,9 +418,90 @@ test('a letter she has come to know grows a flower, once, and it stays', async (
   hub.exit();
 });
 
+/** The first tap on the garden: the camera leans in, and is where the engine would put it. */
+async function comeNear(hub, l = 'A') {
+  const obj = flowerOf(hub, l);
+  obj.userData.onTap(obj);
+  for (let i = 0; i < 4; i++) await flush();
+  stand(hub);
+}
+function stand(hub) {
+  camera.aspect = innerWidth / innerHeight;
+  const { pos, look, minWidth } = hub.view, dir = pos.clone().sub(look), d = Math.max(dir.length(), minWidth / 2 / Math.tan(THREE.MathUtils.degToRad(21)) / camera.aspect);
+  camera.position.copy(look).addScaledVector(dir.normalize(), d);
+  camera.lookAt(look); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+}
+/** What a finger at this spot of the 3D scene reaches: as the engine picks it, a real thing before a zone. */
+function reaches(hub, at) {
+  const p = at.clone().project(camera), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(p.x, p.y), camera);
+  const hits = ray.intersectObjects(hub.tappables.filter((o) => o.visible), true).map((h) => { let o = h.object; while (o && !o.userData.onTap) o = o.parent; return o; }).filter(Boolean);
+  return hits.find((o) => !o.userData.zone) ?? hits[0];
+}
+
+test('the first tap on the garden says no letter: it brings her near, tells what it is once, and a tap beside it takes her back', async () => {
+  getWorld().garden = [...ALL_LETTERS]; getSkills().letterAudio = {};
+  const hub = await island(), home = hub.view.pos.clone();
+  await comeNear(hub, 'K');
+  assert.equal(hub.near, true);
+  assert.equal(hub.living.open, null, 'no letter: from so far she cannot have meant one');
+  assert.deepEqual(globalThis.__lines, T.gardenNear());
+  assert.ok(hub.view.pos.distanceTo(hub.view.look) < home.distanceTo(hub.home.look) * 0.6);
+  hub.tapGround();
+  for (let i = 0; i < 4; i++) await flush();
+  assert.equal(hub.near, false);
+  assert.ok(hub.view.pos.distanceTo(home) < 1e-6);
+  globalThis.__lines = [];
+  await comeNear(hub);
+  assert.deepEqual(globalThis.__lines, [], 'told once a visit');
+  for (const update of hub.updaters) update(0.016, 1);
+  assert.equal(hub.near, true);
+  clock += 10000;
+  for (const update of hub.updaters) update(0.016, 1);
+  for (let i = 0; i < 4; i++) await flush();
+  assert.equal(hub.near, false, 'she looks elsewhere: back by itself');
+  hub.exit();
+});
+
+test('from the garden she can drive off, and the tap zone of a place beside it starts no drive', async () => {
+  getWorld().garden = [...ALL_LETTERS];
+  const hub = await island(), went = [];
+  hub.game.startMission = (kind) => went.push(kind);
+  const zoneOf = (kind) => hub.tappables.filter((o) => o.userData.zone).find((o) => o.position.x === hub.placeGroups[kind].position.x && o.position.z === hub.placeGroups[kind].position.z);
+  await comeNear(hub);
+  zoneOf('letters').userData.onTap();
+  for (let i = 0; i < 4; i++) await flush();
+  assert.deepEqual([went, hub.near], [[], false]);
+  await comeNear(hub);
+  await hub.go('letters');
+  assert.deepEqual(went, ['letters']);
+  assert.equal(hub.gliding, null, 'nothing else holds the camera');
+  hub.exit();
+});
+
+// (44 pt is Apple's least size of anything to tap; 1366 is her own iPad)
+test('near the garden every flower is a finger wide, below the picture, and answers with its own letter', async () => {
+  for (const known of [ALL_LETTERS, 'ABK', 'Z']) for (const size of [[1180, 820], [820, 1180], [1366, 1024], [1024, 1366], [1024, 768]]) {
+    getWorld().garden = [...known];
+    const hub = await island(size), [w, h] = size, at = [], name = `${known} at ${size}`;
+    await comeNear(hub, known[0]);
+    for (const l of known) {
+      const [x, z] = GARDEN_SPOTS[l], head = new THREE.Vector3(x, 1, z), px = (v) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; };
+      const [cx, cy] = px(head), top = px(head.clone().setY(1.5))[1];
+      assert.ok(cx > 20 && cx < w - 20 && cy < h - 20 && top > hub.living.pictureHeight(), `${l} of ${name}`);
+      for (const [dx, dy] of [[0, 0], [0.25, 0], [-0.25, 0], [0, 0.22], [0, -0.22]]) assert.equal(reaches(hub, head.clone().add(new THREE.Vector3(dx, dy, 0))), flowerOf(hub, l), `a tap on ${l} of ${name}`);
+      for (const [m, q] of at) assert.ok(Math.hypot(q[0] - cx, q[1] - cy) > (Math.max(w, h) === 1366 ? 64 : 44), `${l} and ${m} of ${name}: ${Math.round(Math.hypot(q[0] - cx, q[1] - cy))} px apart`);
+      at.push([l, [cx, cy]]);
+    }
+    hub.exit();
+  }
+  getWorld().garden = [];
+});
+
 test('a tap on a flower says its letter with a word and shows both; the next tap, its other word', async () => {
   getWorld().garden = [...ALL_LETTERS]; getSkills().letterAudio = {};
   const hub = await island(), segments = new Set(allSegments(LEVELS, ALL_LETTERS));
+  await comeNear(hub);
   for (const l of ALL_LETTERS) {
     const words = wordChoices(l), said = [];
     globalThis.__lines = said;

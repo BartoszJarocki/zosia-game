@@ -49,6 +49,7 @@ const THREE = await import('three');
 const { Stage, setStage, getStage, camera, renderer } = await import('../src/engine.js');
 const { glyphTexture } = await import('../src/textures.js');
 const { Hub } = await import('../src/scenes/hub.js');
+const { dev } = await import('../src/session/session.js');
 
 const texturesOf = (stage) => {
   const found = new Set();
@@ -73,6 +74,7 @@ test('a face that left its place during play is freed when she moves on', () => 
 
 test('coming back to the island paints only its two water colours and its picnic blanket anew', () => {
   const game = { hub() {}, startMission() {}, map() {} };
+  dev.suggest = 'letters'; // (the same story both times: a story's own picture is painted once, when it is first told)
   setStage(new Hub(game));
   const freed = new Set(), before = new Set();
   for (const t of texturesOf(getStage())) {
@@ -83,6 +85,7 @@ test('coming back to the island paints only its two water colours and its picnic
   setStage(new Hub(game));
   const anew = texturesOf(getStage()).filter((t) => !before.has(t.source) || freed.has(t.source));
   assert.deepEqual(anew.map((t) => t.image.width).sort((a, b) => a - b), [64, 256, 256]);
+  dev.suggest = null;
   setStage(new Stage());
 });
 

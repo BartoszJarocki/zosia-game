@@ -21,7 +21,7 @@ const GRASS_R = 23.6, SAND_R = 27;
 /** Where the things stand that are here only for their facts: [x, z, how much lawn they keep clear]. */
 export const LIVING_SPOTS = { flower: [-8.6, 7.6, 1.2], nest: [-13.4, 13.1, 1.8], tree: [18.4, -10.4, 2], cloud: [10.2, 3.4, 2.4] };
 const LAWN = ['#f472b6', '#a78bfa', '#fb923c', '#60a5fa', '#fde047'];
-const PICTURE = { far: 14, seconds: 6, after: 1.2 }; // (it stays at least this long, and this long after the line)
+const PICTURE = { far: 14, near: 4, wide: 0.62, high: 0.42, edge: 14, seconds: 6, after: 1.2 }; // (it stays at least this long, and this long after the line)
 
 /** Add them all. { boats, lighthouse, windmill, houses } come from the hub. nearRoad(x, z): bare earth there. */
 export function addLiving(hub, { boats = [], lighthouse, windmill, houses = [], nearRoad = () => false }) {
@@ -40,6 +40,7 @@ export function addLiving(hub, { boats = [], lighthouse, windmill, houses = [], 
 }
 
 const step = new THREE.Matrix4();
+const pictureWidth = () => Math.min(innerWidth * PICTURE.wide, innerHeight * PICTURE.high * FRAME.width / FRAME.height);
 
 class Living {
   constructor(hub) {
@@ -127,17 +128,21 @@ class Living {
     return this.open;
   }
 
-  /** Beside the thing on the screen, above it where there is room, and always whole. */
+  /** How far down the screen a picture reaches that hangs at the top (pixels). */
+  pictureHeight() { return PICTURE.edge + pictureWidth() * FRAME.height / FRAME.width; }
+
+  /** Beside the thing on the screen, above it where there is room, and always whole. In the garden it hangs at the top, clear of every flower. */
   fit() {
-    const { spot, from, closing } = this.open, W = innerWidth, H = innerHeight, high = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * PICTURE.far, px = high / H;
+    const { spot, from, closing } = this.open, { near } = this.hub, W = innerWidth, H = innerHeight, far = near ? PICTURE.near : PICTURE.far;
+    const high = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * far, px = high / H;
     const p = spot.clone().project(camera), x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H;
-    const w = Math.min(W * 0.62, H * 0.42 * FRAME.width / FRAME.height), h = w * FRAME.height / FRAME.width, gap = H * 0.06, edge = 14;
-    const above = y - gap - h > H * 0.1;
-    const cx = THREE.MathUtils.clamp(x, w / 2 + edge, W - w / 2 - edge), cy = THREE.MathUtils.clamp(above ? y - gap - h / 2 : y + gap + h / 2, h / 2 + edge, H - h / 2 - edge);
+    const w = pictureWidth(), h = w * FRAME.height / FRAME.width, gap = H * 0.06, { edge } = PICTURE;
+    const above = near || y - gap - h > H * 0.1;
+    const cx = THREE.MathUtils.clamp(x, w / 2 + edge, W - w / 2 - edge), cy = near ? h / 2 + edge : THREE.MathUtils.clamp(above ? y - gap - h / 2 : y + gap + h / 2, h / 2 + edge, H - h / 2 - edge);
     const now = performance.now(), k = ease.out(Math.min(1, (now - from) / 280)) * (closing ? 1 - Math.min(1, (now - closing) / 220) : 1);
     // it grows out of the thing and goes back into it, flat to the screen; its box leans along her line of sight, so its
     // back never shows beside the rim
-    const mx = (x + (cx - x) * k - W / 2) * px, my = (H / 2 - y - (cy - y) * k) * px, size = Math.max(0.001, k * w * px / FRAME.width), { far } = PICTURE;
+    const mx = (x + (cx - x) * k - W / 2) * px, my = (H / 2 - y - (cy - y) * k) * px, size = Math.max(0.001, k * w * px / FRAME.width);
     camera.updateMatrixWorld();
     this.frame.matrix.copy(camera.matrixWorld).multiply(step.makeTranslation(mx, my, -far))
       .multiply(step.set(1, 0, -mx / far, 0, 0, 1, -my / far, 0, 0, 0, 1, 0, 0, 0, 0, 1)).multiply(step.makeScale(size, size, size * 1.6)); // (deep enough for the rim to cover the edge of the painted back)
@@ -145,6 +150,7 @@ class Living {
     const unit = FRAME.width / w, side = above ? -1 : 1;
     this.tail.position.set(THREE.MathUtils.clamp((x - cx) * unit, -FRAME.width / 2 + 0.4, FRAME.width / 2 - 0.4), side * (FRAME.height / 2 - 0.02), 0.01);
     this.tail.rotation.z = side > 0 ? 0 : Math.PI;
+    this.tail.visible = !near; // (it would point at a flower in between)
     return !closing || now - closing < 220;
   }
 
@@ -435,14 +441,16 @@ function ground(hub, nearRoad) {
   const where = (e) => { at.x = e.clientX; at.y = e.clientY; };
   window.addEventListener('pointerdown', where, true); // (before the engine's own handler on the canvas)
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  hub.tappable(plane, () => {
+  hub.tapGround = () => {
     const near = strayTarget(realSpots(hub), at, Math.min(innerWidth, innerHeight), hub.stray);
     if (near) return near.userData.onTap(near);
+    if (hub.near) return hub.leanOut();
     ndc.set((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObject(plane)[0];
     if (hit) hub.touchGround(hit.point.clone());
-  });
+  };
+  hub.tappable(plane, hub.tapGround);
   const flowers = [];
   hub.touchGround = (p) => {
     const r = Math.hypot(p.x, p.z);
